@@ -143,6 +143,9 @@ const G = {
 const gun = createGun();
 gun.setKind(G.weapon);
 const input = { fire: false, joyX: 0, joyY: 0, dragDX: 0, dragDY: 0, gyroYaw: 0, gyroPitch: 0 };
+// phone orientation (AR look in the training mode)
+const ori = { ok: false, t: 0, yaw: 0, pitch: 0, yaw0: null, pOff: 0 };
+const oriLive = () => G.gyroOn && ori.ok && performance.now() - ori.t < 700;
 
 // ================================================================ waves
 const WAVES = [
@@ -538,10 +541,23 @@ function update(dt) {
     const sens = lerp(1, 0.45, G.aimBlend);
     const jx = input.joyX, jy = input.joyY;
     const curve = v => Math.sign(v) * Math.pow(Math.abs(v), 1.6);
-    dyaw = curve(jx) * 2.1 * sens * dt + input.dragDX * sens + input.gyroYaw;
-    dpit = -curve(jy) * 1.4 * sens * dt + input.dragDY * sens + input.gyroPitch;
-    view.yaw = wrapA(view.yaw + dyaw);
-    view.pitch = clamp(view.pitch + dpit, -1.2, 1.25);
+    const manY = curve(jx) * 2.1 * sens * dt + input.dragDX * sens;
+    const manP = -curve(jy) * 1.4 * sens * dt + input.dragDY * sens;
+    if (oriLive()) {
+      // AR: the virtual camera points exactly where the phone points (absolute orientation, no drift);
+      // stick / drag only add an offset on top
+      if (ori.yaw0 === null) ori.yaw0 = wrapA(ori.yaw - view.yaw);
+      ori.yaw0 = wrapA(ori.yaw0 - manY);
+      ori.pOff = clamp(ori.pOff + manP, -0.8, 0.8);
+      const ty = wrapA(ori.yaw - ori.yaw0), tp = clamp(ori.pitch + ori.pOff, -1.4, 1.4);
+      dyaw = wrapA(ty - view.yaw); dpit = tp - view.pitch;
+      view.yaw = ty; view.pitch = tp;
+    } else {
+      ori.yaw0 = null;
+      dyaw = manY + input.gyroYaw; dpit = manP + input.gyroPitch;
+      view.yaw = wrapA(view.yaw + dyaw);
+      view.pitch = clamp(view.pitch + dpit, -1.2, 1.25);
+    }
   }
   input.dragDX = input.dragDY = input.gyroYaw = input.gyroPitch = 0;
   G.sway.x = damp(G.sway.x, clamp(-dyaw / Math.max(dt, 1e-3) * 0.12, -1, 1), 8, dt);
@@ -1857,6 +1873,7 @@ function resetCombat() {
   if (G.odActive) { G.odActive = false; body.classList.remove('od'); D.od.classList.remove('active'); }
   for (const k in hudCache) delete hudCache[k];
   view.yaw = 0; view.pitch = 0;
+  ori.yaw0 = null; ori.pOff = 0;
   resetTracks();
 }
 function showPlayHud() {
@@ -2102,17 +2119,38 @@ async function startCamera() {
   await cam.play().catch(() => {});
 }
 
+// Must be called straight from a tap (iOS only shows its permission prompt inside a user gesture),
+// so callers start it before awaiting anything else.
+let motionOn = false;
 async function requestMotion() {
   try {
-    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-      const r = await DeviceMotionEvent.requestPermission();
-      if (r !== 'granted') return false;
+    const DOE = window.DeviceOrientationEvent, DME = window.DeviceMotionEvent;
+    if (!DOE && !DME) return false;
+    const ask = DOE && typeof DOE.requestPermission === 'function' ? DOE.requestPermission()
+      : DME && typeof DME.requestPermission === 'function' ? DME.requestPermission() : null;
+    // listen either way: some browsers expose requestPermission but still deliver events
+    if (!motionOn) {
+      motionOn = true;
+      window.addEventListener('deviceorientation', onOrient);
+      window.addEventListener('devicemotion', onMotion);
     }
-    if (typeof DeviceMotionEvent === 'undefined') return false;
-    window.addEventListener('devicemotion', onMotion);
+    if (ask) { const r = await ask.catch(() => 'denied'); return r === 'granted' || ori.ok; }
     return true;
-  } catch (e) { return false; }
+  } catch (e) { return ori.ok; }
 }
+// absolute device orientation -> direction the rear camera looks (W3C Z-X'-Y'' Euler angles)
+function onOrient(ev) {
+  if (ev.alpha == null || ev.beta == null || ev.gamma == null) return;
+  const d = Math.PI / 180, a = ev.alpha * d, b = ev.beta * d, g = ev.gamma * d;
+  const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cg = Math.cos(g), sg = Math.sin(g);
+  // rear camera looks along the device's -z axis
+  const fx = -(ca * sg + sa * sb * cg), fy = -(sa * sg - ca * sb * cg), fz = -cb * cg;
+  ori.yaw = Math.atan2(fx, fy);
+  ori.pitch = Math.asin(clamp(fz, -1, 1));
+  ori.ok = true; ori.t = performance.now();
+  if (!oriSeen) { oriSeen = true; if (G.gyroOn !== true && G.kind === 'pve' && isTouch && !G.gyroManualOff) setGyro(true); }
+}
+let oriSeen = false;
 let lastMotion = 0, motionSeen = false;
 function onMotion(ev) {
   const r = ev.rotationRate;
@@ -2122,6 +2160,7 @@ function onMotion(ev) {
   lastMotion = now;
   if (!motionSeen) { motionSeen = true; if (isTouch && G.gyroOn === null) setGyro(true); }
   if (!G.gyroOn || G.mode !== 'play' || !dt) return;
+  if (G.kind === 'pve' && oriLive()) return;           // orientation already drives the view
   const d2r = Math.PI / 180;
   const ang = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0;
   const a = (ang % 360 + 360) % 360;
@@ -2136,6 +2175,7 @@ function onMotion(ev) {
 }
 function setGyro(on) {
   G.gyroOn = on;
+  ori.yaw0 = null; ori.pOff = 0;
   D.gyro.classList.toggle('on', !!on);
   D.gyro.textContent = on ? 'GYRO ON' : 'GYRO OFF';
 }
@@ -2147,6 +2187,7 @@ async function begin(kind) {
   G.kind = kind;
   setModeClasses(kind);
   G.sim = false;
+  const motionAsk = kind === 'pve' && isTouch ? requestMotion() : null;   // still inside the tap
   try { await startCamera(); }
   catch (e) {
     if (kind === 'pve') G.sim = true;
@@ -2154,7 +2195,11 @@ async function begin(kind) {
   }
   body.classList.toggle('sim', G.sim);
   G.gyroOn = null;
-  if (kind === 'pve') { if (isTouch) setGyro(await requestMotion()); else setGyro(false); }
+  if (kind === 'pve') {
+    G.gyroManualOff = false; oriSeen = ori.ok;
+    setGyro(motionAsk ? (await motionAsk) || ori.ok : false);
+    if (isTouch) setTimeout(() => { if (!G.gyroOn && G.kind === 'pve' && G.mode === 'play') alertText('자이로 OFF — 스틱/드래그로 시점 이동', '#ffb21a'); }, 4000);
+  }
   else {
     // weapon sway only; skip the extra iOS permission prompt in camera-vs-people modes
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission !== 'function') window.addEventListener('devicemotion', onMotion);
@@ -2299,7 +2344,15 @@ press(D.fire, () => { input.fire = true; D.fire.classList.add('on'); }, () => { 
 press(D.aim, () => { G.aim = !G.aim; D.aim.classList.toggle('on', G.aim); Sfx.ui(G.aim ? 1500 : 1000); });
 press(D.od, activateOd);
 press(D.pause, pause);
-press(D.gyro, () => { setGyro(!G.gyroOn); Sfx.ui(); });
+D.gyro.addEventListener('pointerdown', e => e.stopPropagation());
+D.gyro.addEventListener('click', async e => {
+  e.preventDefault(); e.stopPropagation(); Sfx.ui();
+  if (G.gyroOn) { setGyro(false); G.gyroManualOff = true; return; }
+  G.gyroManualOff = false;
+  const ok = await requestMotion();
+  setGyro(ok);
+  if (!ok) alertText('자이로 권한이 거부됐어요 — 설정에서 동작 및 방향 접근 허용', '#ff3050');
+});
 press(D.barrier, activateBarrier);
 press(D.reload, () => { if (!startReload() && G.rl < 0) Sfx.ui(600); });
 
@@ -2408,7 +2461,11 @@ $('#btnVersus').addEventListener('click', () => begin('versus'));
 $('#btnSolo').addEventListener('click', () => begin('solo'));
 $('#btnPve').addEventListener('click', () => begin('pve'));
 $('#pResume').addEventListener('click', resume);
-$('#pRecenter').addEventListener('click', () => { view.pitch = 0.05; const live = G.enemies.find(e => e.alive); view.yaw = live ? live.a : view.yaw; Sfx.ui(); });
+$('#pRecenter').addEventListener('click', () => {
+  const live = G.enemies.find(e => e.alive), y = live ? live.a : view.yaw;
+  if (oriLive()) { ori.yaw0 = wrapA(ori.yaw - y); ori.pOff = 0; } else { view.pitch = 0.05; view.yaw = y; }
+  Sfx.ui();
+});
 $('#pSound').addEventListener('click', () => { Sfx.setMuted(!Sfx.muted); syncSoundLabels(); });
 $('#pQuit').addEventListener('click', () => {
   D.pauseScr.classList.add('hidden');
