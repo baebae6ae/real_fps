@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="요격선">
+<meta name="theme-color" content="#000000">
+<meta name="description" content="카메라로 보이는 현실 공간에 이형체가 강림한다. 브라우저 AR 슈팅 게임.">
+<title>요격선 INTERCEPT LINE</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700;900&family=Oswald:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="stage">
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="bg"></canvas>
+  <canvas id="fx"></canvas>
+</div>
+
+<div id="scanlines"></div>
+<div id="odFrame"></div>
+<div id="dangerFrame"></div>
+
+<!-- ============ HUD ============ -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <button id="btnPause" class="hbtn pause" aria-label="일시정지"><i></i><i></i></button>
+    <div class="hud-timer"><span id="timer">00:00</span><small id="timerMs">.00</small></div>
+    <div class="hud-score"><label>SCORE</label><span id="score">0000000</span></div>
+    <div class="hud-sync">
+      <label>SYNC</label>
+      <div class="sync-bar"><i id="syncFill"></i></div>
+      <span id="syncVal">100</span>
+    </div>
+  </div>
+
+  <div class="mission"><span id="missionTxt">KEEP THE TARGET IN VIEW</span></div>
+  <div id="waveLbl" class="wave-lbl">WAVE 01</div>
+
+  <div id="bossBar" class="boss-bar hidden">
+    <div class="bb-name"><b id="bossName">第七異形體</b><span id="bossTag">ORBIS</span><em id="bossState">PHASE BARRIER ACTIVE</em></div>
+    <div class="bb-track"><i id="bossHp"></i><i id="bossShield"></i></div>
+  </div>
+
+  <div class="heat">
+    <label>HEAT</label>
+    <div class="heat-track"><i id="heatFill"></i></div>
+    <span id="heatVal">000</span>
+  </div>
+
+  <div id="combo" class="combo"><b id="comboN">0</b><span>COMBO</span></div>
+
+  <div id="joy" class="joy"><div id="joyKnob" class="knob"></div></div>
+  <button id="btnAim" class="cbtn aim">AIM</button>
+  <button id="btnOd" class="cbtn od">
+    <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle id="odRing" class="ring" cx="50" cy="50" r="44"/></svg>
+    <span>LIMIT</span>
+  </button>
+  <button id="btnFire" class="cbtn fire"><span>FIRE</span></button>
+  <button id="btnGyro" class="hbtn gyro">GYRO</button>
+  <button id="btnBarrier" class="cbtn barrier"><svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle id="barRing" class="ring" cx="50" cy="50" r="44"/></svg><span>BARRIER</span></button>
+  <div id="wins" class="wins hidden"><div class="w-me"><i></i><i></i></div><div class="w-round" id="roundLbl">ROUND 1</div><div class="w-foe"><i></i><i></i></div></div>
+</div>
+
+<div id="alert" class="alert"></div>
+<div id="card" class="card"><div class="card-in"><small id="cardSmall">WAVE 01</small><b id="cardBig">제1파</b><span id="cardSub">정찰형 이형체 접근</span></div></div>
+
+<div id="warning" class="warning hidden">
+  <div class="stripe top"></div>
+  <div class="warn-center">
+    <div class="hexrow"><i>緊急</i><i>EMERGENCY</i><i>緊急</i></div>
+    <b>WARNING</b>
+    <span>거대 반응 접근 — 제7 이형체</span>
+    <div class="hexrow"><i>EMERGENCY</i><i>緊急</i><i>EMERGENCY</i></div>
+  </div>
+  <div class="stripe bottom"></div>
+</div>
+
+<!-- ============ SCREENS ============ -->
+<div id="title" class="screen title">
+  <div class="hexbg"></div>
+  <div class="title-top">TACTICAL INTERCEPT SYSTEM <span>//</span> HEX-LINE <span>ver.3.11</span></div>
+  <div class="title-main">
+    <div class="t-small">現實侵蝕</div>
+    <div class="t-big">요격선</div>
+    <div class="t-en">INTERCEPT&nbsp;LINE</div>
+    <div class="t-ep"><b>EPISODE:01</b> 그것은, 거실에 내려왔다.</div>
+  </div>
+  <div class="title-btns">
+    <button id="btnVersus" class="big-btn"><span>1:1 대전</span><small>폰 2대 · 카메라로 서로 쏘기</small></button>
+    <button id="btnSolo" class="big-btn alt"><span>원폰 모드</span><small>폰 1대 · 친구를 표적으로</small></button>
+    <button id="btnPve" class="big-btn ghost"><span>이형체 훈련</span><small>혼자 · AR 이형체 섬멸전</small></button>
+  </div>
+  <div id="titleMsg" class="title-msg hidden"></div>
+  <div class="title-note">
+    ※ 카메라에 비친 <b>사람의 몸</b>을 인식해서 판정합니다. 머리는 데미지 2배.<br>
+    밝은 곳에서, 상대의 상반신이 화면에 들어오게 해주세요.
+  </div>
+</div>
+
+<div id="boot" class="screen boot hidden"><pre id="bootLog"></pre></div>
+
+<div id="lobby" class="screen lobby hidden">
+  <div class="l-title">1:1 대전<small>VERSUS LINK</small></div>
+  <label class="l-field"><span>CALLSIGN</span><input id="lName" maxlength="10" placeholder="이름" autocomplete="off"></label>
+  <div id="lMenu" class="l-menu">
+    <button id="lHost" class="big-btn"><span>방 만들기</span><small>코드를 상대에게 알려주세요</small></button>
+    <div class="l-or">또는</div>
+    <div class="l-join">
+      <input id="lCode" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="코드 4자리" autocomplete="off">
+      <button id="lJoin" class="big-btn ghost"><span>참가</span></button>
+    </div>
+  </div>
+  <div id="lRoom" class="l-room hidden">
+    <small>ROOM CODE</small>
+    <b id="lCodeShow">----</b>
+    <div id="lStatus" class="l-status">상대 접속 대기 중…</div>
+    <button id="lStart" class="big-btn hidden"><span>대전 시작</span><small>3판 2선승 · 체력 500</small></button>
+  </div>
+  <button id="lBack" class="big-btn ghost back"><span>돌아가기</span></button>
+</div>
+
+<div id="pause" class="screen pausescr hidden">
+  <div class="p-title">PAUSE<small>作戰中斷</small></div>
+  <button id="pResume" class="big-btn"><span>재개</span></button>
+  <button id="pRecenter" class="big-btn ghost"><span>정면 재설정</span></button>
+  <button id="pSound" class="big-btn ghost"><span>사운드: ON</span></button>
+  <button id="pQuit" class="big-btn ghost"><span>작전 포기 · 나가기</span></button>
+</div>
+
+<div id="result" class="screen result hidden">
+  <div class="hexbg"></div>
+  <div class="r-head" id="rHead">MISSION COMPLETE</div>
+  <div class="r-sub" id="rSub">이형체 섬멸 확인. 거실의 평화는 지켜졌다.</div>
+  <div class="r-rank"><small>RANK</small><b id="rRank">S</b></div>
+  <div class="r-stats" id="rStats"></div>
+  <div class="title-btns">
+    <button id="rRetry" class="big-btn"><span id="rRetryTxt">재출격</span></button>
+    <button id="rTitle" class="big-btn ghost"><span>타이틀로</span></button>
+  </div>
+</div>
+
+<script src="lib/peerjs.min.js" defer></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
