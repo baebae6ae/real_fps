@@ -14,6 +14,13 @@
 | **원폰 모드** | 폰 1대 | 친구를 표적으로 60초 동안 데미지를 최대한 넣는 타임어택 |
 | **이형체 훈련** | 폰 1대 (PC 가능) | 혼자 하는 AR 웨이브 슈팅. 3웨이브 뒤 보스. 자이로나 스틱으로 시점 이동 |
 
+### 무기 (타이틀에서 선택)
+
+| 무기 | 특징 | 데미지 (몸 / 머리) |
+|---|---|---|
+| **HX-02 돌격소총** | 누르고 있으면 빠르게 연사. 홀로그램 조준경 | 25 / 50 |
+| **LX-09 저격소총** | 약 1초마다 한 발씩 쏘는 충전식 빔. AIM을 누르면 스코프가 열리고 탄이 퍼지지 않음 | 90 / 180 |
+
 ### 조작
 
 - **FIRE**: 누르고 있으면 연사. 쏠수록 HEAT가 쌓이고, 100이 되면 1.5초 동안 과열
@@ -65,12 +72,12 @@ python3 -m http.server 8000
 index.html            화면 구성 (타이틀, 플레이 방법, 로비, HUD, 결과)
 css/style.css         SF 스타일 UI
 js/main.js            게임 루프, 모드, 판정, 이펙트, HUD
-js/gun.js             1인칭 플라즈마 권총 (img/gun.svg 위에 발광·반동 효과)
-img/gun.svg           권총과 장갑 낀 두 손 일러스트
+js/gun.js             1인칭 무기 (three.js로 모델링한 3D 소총·저격총과 장갑 낀 손)
+js/gun2d.js           WebGL이 안 될 때 쓰는 2D 권총 (img/gun.svg)
 js/audio.js           효과음·BGM (WebAudio로 실시간 합성)
 js/pose.js            사람 몸 인식 (MediaPipe Pose Landmarker)
 js/net.js             1:1 P2P 연결 (PeerJS / WebRTC)
-lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, 포즈 모델
+lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, three.js r170, 포즈 모델
 ```
 
 ## 주의
@@ -83,3 +90,4 @@ lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, 포즈 모�
 
 - MediaPipe Tasks Vision / Pose Landmarker 모델: Apache License 2.0 (Google)
 - PeerJS: MIT License (`lib/peerjs.LICENSE`)
+- three.js: MIT License (`lib/three/LICENSE`)

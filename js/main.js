@@ -123,7 +123,7 @@ const TYPES = {
 
 // ================================================================ game state
 const G = {
-  mode: 'title', sim: false, gyroOn: false, t: 0, realT: 0,
+  mode: 'title', sim: false, gyroOn: false, t: 0, realT: 0, weapon: localStorage.getItem('yg-weapon') === 'sniper' ? 'sniper' : 'rifle',
   hp: 100, score: 0, combo: 0, comboT: 0, maxCombo: 0, shots: 0, hits: 0, kills: 0,
   heat: 0, overheated: false, overT: 0, coolDelay: 0, fireCd: 0,
   od: 0, odActive: false, odT: 0,
@@ -140,6 +140,7 @@ const G = {
   dmgTotal: 0, heads: 0, kos: 0, menuOpen: false, steam: [],
 };
 const gun = createGun();
+gun.setKind(G.weapon);
 const input = { fire: false, joyX: 0, joyY: 0, dragDX: 0, dragDY: 0, gyroYaw: 0, gyroPitch: 0 };
 
 // ================================================================ waves
@@ -265,9 +266,10 @@ function gainOd(v) {
 function fire() {
   const od = G.odActive;
   const person = G.kind !== 'pve';
-  G.fireCd = person ? (od ? 0.09 : PV.fireCd) : (od ? 0.07 : 0.105);
+  const WP = weapon();
+  G.fireCd = person ? (od ? WP.cdOd : WP.cd) : (od ? WP.pveCdOd : WP.pveCd);
   G.shots++;
-  const spread = (G.aimBlend > 0.6 ? 1.5 : (person ? 5 : 9) + G.heat * (person ? 0.08 : 0.14)) * (od ? 0.5 : 1);
+  const spread = (G.aimBlend > 0.6 ? WP.adsSpread : (person ? WP.spread : WP.spread * 1.8) + G.heat * (person ? 0.08 : 0.14)) * (od ? 0.5 : 1);
   const an = rand(0, TAU), rr = Math.sqrt(Math.random()) * spread;
   const tx = W / 2 + Math.cos(an) * rr, ty = H / 2 + Math.sin(an) * rr;
   if (person) { personShot(tx, ty, od); return; }
@@ -286,15 +288,7 @@ function fire() {
     if ((tx - e.sx) ** 2 + (ty - e.sy) ** 2 < r * r && e.sz < best) { best = e.sz; tgt = e; isBolt = false; }
   }
 
-  G.recoil = Math.min(1.4, G.recoil + (od ? 1 : 0.75));
-  G.gunFlash = 1;
-  G.shake = Math.max(G.shake, od ? 7 : 2.5);
-  Sfx.shot(od);
-  if (od) vib(12);
-  if (!od) {
-    G.heat += 6.2; G.coolDelay = 0.28;
-    if (G.heat >= 100) { G.heat = 100; G.overheated = true; G.overT = 1.5; alertText('OVERHEAT', '#ff2a40'); Sfx.overheat(); vib(60); }
-  }
+  shotFx(od);
   // view kick
   view.pitch += od ? 0.004 : 0.0025;
   view.yaw += rand(-0.002, 0.002);
@@ -311,20 +305,21 @@ function fire() {
       Sfx.hit(false);
       G.hitMarker = 0.14; G.hitCrit = false;
     } else {
-      hitEnemy(tgt, tx, ty, od ? 3 : 1);
+      hitEnemy(tgt, tx, ty, (od ? 3 : 1) * WP.pveDmg);
     }
   }
-  G.tracers.push({ x0: m.x, y0: m.y, x1: ex, y1: ey, t: 0, life: od ? 0.16 : 0.07, od, hit: !!tgt });
+  G.tracers.push({ x0: m.x, y0: m.y, x1: ex, y1: ey, t: 0, life: od ? 0.16 : WP.tracer, od, hit: !!tgt, beam: WP.beam });
 }
 
 function shotFx(od) {
-  G.recoil = Math.min(1.4, G.recoil + (od ? 1 : 0.75));
+  const WP = weapon();
+  G.recoil = Math.min(WP.beam ? 2 : 1.4, G.recoil + (od ? 1 : 0.75) * WP.kick);
   G.gunFlash = 1;
-  G.shake = Math.max(G.shake, od ? 7 : 2.5);
-  Sfx.shot(od);
-  if (od) vib(12);
+  G.shake = Math.max(G.shake, (od ? 7 : 2.5) * WP.kick);
+  if (WP.beam) { Sfx.snipe(od); vib(od ? 40 : 30); G.flash = Math.max(G.flash, 0.12); G.flashRGB = od ? [255, 60, 80] : [140, 255, 200]; }
+  else { Sfx.shot(od); if (od) vib(12); }
   if (!od) {
-    G.heat += G.kind === 'pve' ? 6.2 : PV.heatPer; G.coolDelay = 0.28;
+    G.heat += G.kind === 'pve' ? WP.pveHeat : WP.heat; G.coolDelay = WP.beam ? 0.6 : 0.28;
     if (G.heat >= 100) { G.heat = 100; G.overheated = true; G.overT = 1.5; alertText('OVERHEAT', '#ff2a40'); Sfx.overheat(); vib(60); }
   }
 }
@@ -500,7 +495,7 @@ function update(dt) {
   // ---- look
   const person = G.kind !== 'pve';
   G.aimBlend = damp(G.aimBlend, G.aim ? 1 : 0, 14, dt);
-  view.zoom = lerp(1, person ? 1.6 : 1.75, G.aimBlend);
+  view.zoom = lerp(1, person ? weapon().zoom : weapon().pveZoom, G.aimBlend);
   let dyaw, dpit;
   if (person) {
     // the real camera does the looking — gyro only drives weapon sway
@@ -702,10 +697,12 @@ function render(dt) {
   gun.draw(ctx, W, H, {
     aim: G.aimBlend, recoil: G.recoil, swayX: G.sway.x, swayY: G.sway.y, heat: G.heat / 100, overheated: G.overheated,
     od: G.odActive, flash: G.gunFlash, flashRGB: G.odActive ? [255, 60, 60] : [120, 255, 160], t: G.realT,
+    ready: clamp(1 - G.fireCd / (G.odActive ? weapon().cdOd : weapon().cd), 0, 1),
   });
   drawMuzzle();
   drawSteam();
   ctx.restore();
+  if (weapon().beam && G.aimBlend > 0.02) drawScope();
 
   drawOwnBarrier();
   drawScreenFx();
@@ -719,6 +716,7 @@ function drawPersons() {
   ctx.lineJoin = 'round';
   for (const p of G.persons) {
     const locked = G.personLock === p;
+    ctx.globalAlpha = p.alpha ?? 1;
     const base = locked ? '255,45,70' : vs ? '255,122,0' : '60,232,255';
     const b = { x0: clamp(p.box.x0, 4, W - 4), y0: clamp(p.box.y0, 4, H - 4), x1: clamp(p.box.x1, 4, W - 4), y1: clamp(p.box.y1, 4, H - 4) };
     const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
@@ -1207,6 +1205,21 @@ function drawTracers() {
       ctx.beginPath(); ctx.moveTo(t.x0, t.y0);
       for (let i = 1; i <= 8; i++) ctx.lineTo(lerp(t.x0, t.x1, i / 8) + (i < 8 ? rand(-10, 10) : 0), lerp(t.y0, t.y1, i / 8) + (i < 8 ? rand(-10, 10) : 0));
       ctx.stroke();
+    } else if (t.beam) {
+      // positron lance: instant full-length beam with a spiralling sheath
+      const a = 1 - k, dx = t.x1 - t.x0, dy = t.y1 - t.y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      for (const [w, c] of [[30 * a + 4, `rgba(60,255,190,${0.22 * a})`], [10 * a + 2, `rgba(170,255,230,${0.7 * a})`], [3, `rgba(255,255,255,${a})`]]) {
+        ctx.strokeStyle = c; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.y1); ctx.stroke();
+      }
+      ctx.strokeStyle = `rgba(140,255,210,${0.8 * a})`; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i <= 60; i++) {
+        const u = i / 60, amp = (1 - u * 0.7) * 10 * (0.6 + k), ph = u * 26 - t.t * 40;
+        const x = t.x0 + dx * u + nx * Math.sin(ph) * amp, y = t.y0 + dy * u + ny * Math.sin(ph) * amp;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.stroke();
     } else {
       ctx.strokeStyle = `rgba(120,255,160,${0.35 * (1 - k)})`; ctx.lineWidth = 9;
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
@@ -1214,7 +1227,7 @@ function drawTracers() {
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
     }
     if (t.hit && head >= 1) {
-      const r = (t.od ? 40 : 18) * (1 - k);
+      const r = (t.od || t.beam ? 40 : 18) * (1 - k);
       const g = ctx.createRadialGradient(t.x1, t.y1, 0, t.x1, t.y1, r);
       g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, t.od ? 'rgba(255,60,80,.8)' : 'rgba(160,255,190,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g; ctx.fillRect(t.x1 - r, t.y1 - r, r * 2, r * 2);
@@ -1266,6 +1279,7 @@ function drawIndicators() {
 function drawCrosshair() {
   const cx = W / 2, cy = H / 2;
   ctx.save();
+  ctx.globalAlpha = 1 - scopeAmount();
   // find target under crosshair for lock-on
   let lock = null, best = 1e9;
   for (const e of G.enemies) {
@@ -1343,11 +1357,72 @@ function drawCrosshair() {
   ctx.restore();
 }
 
+const scopeAmount = () => weapon().beam ? clamp((G.aimBlend - 0.35) / 0.5, 0, 1) : 0;
+function drawScope() {
+  const a = scopeAmount(); if (a <= 0) return;
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.46;
+  const lock = !!(G.personLock || G.lockE), col = G.odActive || lock ? '255,50,70' : '140,255,90';
+  const ready = clamp(1 - G.fireCd / (G.odActive ? weapon().cdOd : weapon().cd), 0, 1);
+  ctx.save(); ctx.globalAlpha = a;
+  // body of the scope: black outside the lens
+  ctx.fillStyle = 'rgba(3,4,7,.96)';
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(cx, cy, R, 0, TAU, true); ctx.fill('evenodd');
+  const v = ctx.createRadialGradient(cx, cy, R * 0.62, cx, cy, R);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.85, 'rgba(0,10,8,.35)'); v.addColorStop(1, 'rgba(0,0,0,.85)');
+  ctx.fillStyle = v; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(60,255,170,.05)'; ctx.fill();
+  // lens rim
+  ctx.strokeStyle = 'rgba(255,122,0,.85)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, cy, R - 1.5, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,122,0,.35)'; ctx.lineWidth = 1;
+  for (let i = 0; i < 72; i++) {
+    const an = i / 72 * TAU, l = i % 6 === 0 ? 12 : 5;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * (R - 4), cy + Math.sin(an) * (R - 4)); ctx.lineTo(cx + Math.cos(an) * (R - 4 - l), cy + Math.sin(an) * (R - 4 - l)); ctx.stroke();
+  }
+  // reticle: thin cross with gap, heavy outer posts, mil dots
+  ctx.strokeStyle = `rgba(${col},.95)`; ctx.fillStyle = `rgba(${col},.95)`; ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(cx - R * 0.6, cy); ctx.lineTo(cx - 10, cy); ctx.moveTo(cx + 10, cy); ctx.lineTo(cx + R * 0.6, cy);
+  ctx.moveTo(cx, cy - R * 0.6); ctx.lineTo(cx, cy - 10); ctx.moveTo(cx, cy + 10); ctx.lineTo(cx, cy + R * 0.6);
+  ctx.stroke();
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(cx - R, cy); ctx.lineTo(cx - R * 0.6, cy); ctx.moveTo(cx + R * 0.6, cy); ctx.lineTo(cx + R, cy);
+  ctx.moveTo(cx, cy + R * 0.6); ctx.lineTo(cx, cy + R);
+  ctx.stroke();
+  for (let i = 1; i <= 5; i++) {
+    const d = R * 0.1 * i;
+    for (const [x, y] of [[cx - d, cy], [cx + d, cy], [cx, cy + d], [cx, cy - d]]) { ctx.beginPath(); ctx.arc(x, y, i === 5 ? 2.4 : 1.6, 0, TAU); ctx.fill(); }
+  }
+  ctx.beginPath(); ctx.arc(cx, cy, 1.8, 0, TAU); ctx.fill();
+  // charge hexes converge on the centre when the capacitor is full
+  const hr = lerp(R * 0.42, 20, ready), rot = G.realT * (ready >= 1 ? 2 : 0.5);
+  ctx.lineWidth = ready >= 1 ? 2.2 : 1.2;
+  ctx.strokeStyle = ready >= 1 ? `rgba(${col},${0.7 + 0.3 * Math.sin(G.realT * 14)})` : 'rgba(255,178,26,.7)';
+  hexagon(cx, cy, hr, rot); ctx.stroke();
+  hexagon(cx, cy, hr * 0.8, -rot + 0.5); ctx.stroke();
+  // charge gauge arc
+  ctx.strokeStyle = 'rgba(255,178,26,.9)'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.86, Math.PI * 0.62, Math.PI * (0.62 + 0.4 * ready)); ctx.stroke();
+  // read-outs
+  ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 4;
+  ctx.font = `600 11px ${fontC}`; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(140,255,90,.9)';
+  const tx = cx - R * 0.62, ty = cy + R * 0.36;
+  ctx.fillText(`LX-09 · ZOOM x${view.zoom.toFixed(1)}`, tx, ty);
+  ctx.fillStyle = ready >= 1 ? `rgba(${col},1)` : 'rgba(255,178,26,1)';
+  ctx.fillText(ready >= 1 ? 'POSITRON READY' : `CHARGING ${Math.round(ready * 100)}%`, tx, ty + 14);
+  if (lock) {
+    ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,60,80,1)';
+    ctx.fillText(G.lockHead ? 'TARGET LOCK — HEAD' : 'TARGET LOCK', cx + R * 0.62, ty);
+  }
+  ctx.restore();
+}
+
 function drawMuzzle() {
   if (G.gunFlash <= 0) return;
   const m = gun.out.muzzle, k = G.gunFlash, od = G.odActive;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const r = (od ? 110 : 60) * k * (Math.min(W, H) / 420);
+  const r = (od ? 110 : 60) * k * (Math.min(W, H) / 420) * (weapon().beam ? 1.7 : 1);
   const g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, r);
   g.addColorStop(0, `rgba(255,255,255,${k})`);
   g.addColorStop(0.25, od ? `rgba(255,60,90,${k})` : `rgba(140,255,170,${k * 0.9})`);
@@ -1432,7 +1507,15 @@ function drawScreenFx() {
 
 
 // ================================================================ person modes (shoot real people through the camera)
-const PV = { hp: 500, body: 25, head: 50, fireCd: 0.15, heatPer: 8, roundTime: 90, soloTime: 60, barrierDur: 2.5, barrierCd: 12, odDur: 6, winsNeeded: 2 };
+// weapons: rifle = HX-02 full-auto carbine, sniper = LX-09 charged long rifle
+const WPN = {
+  rifle: { name: 'HX-02', body: 25, head: 50, cd: 0.15, cdOd: 0.09, pveCd: 0.105, pveCdOd: 0.07, heat: 8, pveHeat: 6.2, spread: 5, adsSpread: 1.5,
+    zoom: 1.6, pveZoom: 1.75, pveDmg: 1, kick: 1, tracer: 0.07, beam: false },
+  sniper: { name: 'LX-09', body: 90, head: 180, cd: 0.95, cdOd: 0.55, pveCd: 0.7, pveCdOd: 0.4, heat: 30, pveHeat: 24, spread: 16, adsSpread: 0,
+    zoom: 2.5, pveZoom: 2.8, pveDmg: 6, kick: 1.9, tracer: 0.28, beam: true },
+};
+const weapon = () => WPN[G.weapon] || WPN.rifle;
+const PV = { hp: 500, roundTime: 90, soloTime: 60, barrierDur: 2.5, barrierCd: 12, odDur: 6, winsNeeded: 2 };
 const net = new Net({ open: onNetOpen, data: onNetData, close: onNetClose, error: onNetError });
 const me = () => (net.isHost ? 'host' : 'guest');
 const other = () => (net.isHost ? 'guest' : 'host');
@@ -1440,24 +1523,82 @@ const other = () => (net.isHost ? 'guest' : 'host');
 const LIMBS = [[11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]];
 const BONES = [[11, 12], [11, 23], [12, 24], [23, 24], ...LIMBS];
 const JOINTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
-let smoothPts = [];
+// ---- person tracking
+// The detector runs ~15-25 times a second and sometimes misses a frame or two. Each person is kept as a
+// track: matched to new detections by torso position, held for a short while when a detection is missed,
+// moved forward with its measured velocity between detections, and smoothed on screen.
+const TRK = { list: [], nextId: 1, lastT: -1 };
+const TRACK_HOLD = 500;     // ms a person survives without being detected
+const TRACK_PREDICT = 140;  // ms of motion extrapolation at most
+function poseCenter(lm) {
+  let x = 0, y = 0;
+  for (const i of [11, 12, 23, 24]) { x += lm[i].x; y += lm[i].y; }
+  return { x: x / 4, y: y / 4 };
+}
+const poseScale = lm => Math.max(0.04, Math.hypot(lm[11].x - lm[12].x, lm[11].y - lm[12].y), Math.hypot(lm[11].x - lm[23].x, lm[11].y - lm[23].y) * 0.6);
+function ingestPoses(st) {
+  const dets = st.poses.map(lm => ({ lm, c: poseCenter(lm), s: poseScale(lm) }));
+  const pairs = [];
+  for (const tr of TRK.list) dets.forEach((d, j) => pairs.push([Math.hypot(tr.c.x - d.c.x, tr.c.y - d.c.y) / Math.max(tr.s, d.s), tr, j]));
+  pairs.sort((a, b) => a[0] - b[0]);
+  const doneT = new Set(), doneD = new Set();
+  for (const [dist, tr, j] of pairs) {
+    if (dist > 1.8 || doneT.has(tr) || doneD.has(j)) continue;
+    doneT.add(tr); doneD.add(j);
+    const d = dets[j], dtm = clamp(st.t - tr.last, 16, 400);
+    d.lm.forEach((l, i) => {
+      const r = tr.raw[i], v = l.visibility ?? 1;
+      const vx = (l.x - r.x) / dtm, vy = (l.y - r.y) / dtm;
+      const fast = Math.hypot(vx, vy) > 0.004;                   // > 4 screen-widths a second = detector glitch
+      tr.vel[i].x = fast ? 0 : lerp(tr.vel[i].x, vx, 0.55);
+      tr.vel[i].y = fast ? 0 : lerp(tr.vel[i].y, vy, 0.55);
+      r.x = l.x; r.y = l.y;
+      tr.vis[i] = v > tr.vis[i] ? lerp(tr.vis[i], v, 0.7) : lerp(tr.vis[i], v, 0.3);   // quick to show, slow to drop
+    });
+    tr.c = d.c; tr.s = d.s; tr.last = st.t; tr.hits++;
+  }
+  dets.forEach((d, j) => {
+    if (doneD.has(j)) return;
+    TRK.list.push({ id: TRK.nextId++, raw: d.lm.map(l => ({ x: l.x, y: l.y })), vel: d.lm.map(() => ({ x: 0, y: 0 })),
+      vis: d.lm.map(l => l.visibility ?? 1), c: d.c, s: d.s, last: st.t, born: st.t, hits: 1, disp: null });
+  });
+}
+function resetTracks() { TRK.list = []; TRK.lastT = -1; G.persons = []; G.personLock = null; G.lockId = 0; }
 
 function updatePersons(dt, ox, oy, zoom) {
   const now = performance.now();
-  const st = window.__fakePoses ? { t: now, poses: window.__fakePoses, vw: 1280, vh: 720 } : detectPose(cam, now);
-  if (!st.vw || now - st.t > 700 || !st.poses.length) { G.persons = []; smoothPts = []; G.personLock = null; return; }
+  const fake = !!window.__fakePoses;
+  const st = fake ? { t: now, poses: window.__fakePoses, vw: 1280, vh: 720 } : detectPose(cam, now);
+  if (st.vw && st.t !== TRK.lastT) { TRK.lastT = st.t; ingestPoses(st); }
+  TRK.list = TRK.list.filter(tr => now - tr.last < TRACK_HOLD);
+  if (!st.vw || !TRK.list.length) { G.persons = []; G.personLock = null; G.lockId = 0; return; }
   const s = Math.max(W / st.vw, H / st.vh) * zoom;
-  const k = 1 - Math.exp(-30 * dt);
-  if (smoothPts.length !== st.poses.length) smoothPts = [];
-  G.persons = st.poses.map((lm, i) => {
-    const pts = lm.map(l => ({ x: W / 2 + ox + (l.x - 0.5) * st.vw * s, y: H / 2 + oy + (l.y - 0.5) * st.vh * s, v: l.visibility ?? 1 }));
-    const prev = smoothPts[i];
-    if (prev) for (let j = 0; j < pts.length; j++) { pts[j].x = lerp(prev[j].x, pts[j].x, k); pts[j].y = lerp(prev[j].y, pts[j].y, k); }
-    smoothPts[i] = pts;
-    return buildPerson(pts, i);
-  });
+  const k = 1 - Math.exp(-24 * dt);
+  const persons = [];
+  for (const tr of TRK.list) {
+    // a brand-new track has to be seen twice (filters one-frame false positives), unless it is the only one
+    if (tr.hits < 2 && !fake && TRK.list.length > 1) continue;
+    const ahead = Math.min(now - tr.last, TRACK_PREDICT) * 0.85;
+    const pts = tr.raw.map((r, i) => {
+      const nx = r.x + tr.vel[i].x * ahead, ny = r.y + tr.vel[i].y * ahead;
+      return { x: W / 2 + ox + (nx - 0.5) * st.vw * s, y: H / 2 + oy + (ny - 0.5) * st.vh * s, v: tr.vis[i] };
+    });
+    if (tr.disp && tr.disp.length === pts.length) {
+      for (let i = 0; i < pts.length; i++) {
+        const q = tr.disp[i], jump = Math.hypot(pts[i].x - q.x, pts[i].y - q.y);
+        const kk = jump > Math.min(W, H) * 0.25 ? 1 : k;               // snap on big jumps, smooth small jitter
+        pts[i].x = lerp(q.x, pts[i].x, kk); pts[i].y = lerp(q.y, pts[i].y, kk);
+      }
+    }
+    tr.disp = pts;
+    const p = buildPerson(pts, persons.length);
+    p.id = tr.id;
+    p.alpha = 1 - clamp((now - tr.last - 200) / (TRACK_HOLD - 200), 0, 1);
+    persons.push(p);
+  }
+  G.persons = persons;
   const h = hitPerson(W / 2, H / 2);
-  G.personLock = h ? h.p : null; G.lockHead = !!(h && h.head);
+  G.personLock = h ? h.p : null; G.lockHead = !!(h && h.head); G.lockId = h ? h.p.id : 0;
 }
 
 function buildPerson(pts, idx) {
@@ -1495,11 +1636,13 @@ function inPoly(x, y, poly) {
 function hitPerson(x, y) {
   let body = null;
   for (const p of G.persons) {
-    if (Math.hypot(x - p.head.x, y - p.head.y) < p.head.r + 3) return { p, head: true, x, y };
+    // a little forgiveness everywhere, a bit more on the person already locked (sticky aim)
+    const g = (p.id && p.id === G.lockId ? 1.3 : 1.12) * (p.alpha < 1 ? 1.1 : 1);
+    if (Math.hypot(x - p.head.x, y - p.head.y) < p.head.r * g + 4) return { p, head: true, x, y };
     if (body) continue;
-    const t = p.torso;
-    const onTorso = inPoly(x, y, t) || [[0, 1], [1, 2], [2, 3], [3, 0]].some(([a, b]) => segDist(x, y, t[a], t[b]) < p.limbW * 0.5);
-    if (onTorso || segDist(x, y, p.neck[0], p.neck[1]) < p.limbW * 1.1 || p.limbs.some(([a, b]) => segDist(x, y, p.pts[a], p.pts[b]) < p.limbW)) body = { p, head: false, x, y };
+    const t = p.torso, lw = p.limbW * g;
+    const onTorso = inPoly(x, y, t) || [[0, 1], [1, 2], [2, 3], [3, 0]].some(([a, b]) => segDist(x, y, t[a], t[b]) < lw * 0.6);
+    if (onTorso || segDist(x, y, p.neck[0], p.neck[1]) < lw * 1.1 || p.limbs.some(([a, b]) => segDist(x, y, p.pts[a], p.pts[b]) < lw)) body = { p, head: false, x, y };
   }
   return body;
 }
@@ -1508,9 +1651,10 @@ function personShot(tx, ty, od) {
   shotFx(od);
   const m = gun.out.muzzle;
   const h = hitPerson(tx, ty);
-  G.tracers.push({ x0: m.x, y0: m.y, x1: tx, y1: ty, t: 0, life: od ? 0.16 : 0.07, od, hit: !!h });
+  const WP = weapon();
+  G.tracers.push({ x0: m.x, y0: m.y, x1: tx, y1: ty, t: 0, life: od ? 0.16 : WP.tracer, od, hit: !!h, beam: WP.beam });
   if (!h) return;
-  const dmg = (h.head ? PV.head : PV.body) * (od ? 2 : 1);
+  const dmg = (h.head ? WP.head : WP.body) * (od ? 2 : 1);
   const wp = unproject(tx, ty, 5);
   G.lastHit = { x: tx, y: ty };
   if (G.kind === 'versus' && G.foe.barrier) { blockedFx(); return; }
@@ -1617,12 +1761,13 @@ function resetCombat() {
     heat: 0, overheated: false, overT: 0, coolDelay: 0, fireCd: 0, combo: 0, comboT: 0,
     enemies: [], bolts: [], parts: [], rings: [], pillars: [], texts: [], tracers: [], ebeams: [], cracks: [], portals: [], steam: [],
     shake: 0, flash: 0, hurtFlash: 0, hitstop: 0, slowmo: 0, timeScale: 1, boss: null, ended: false, endAt: 0,
-    persons: [], personLock: null, menuOpen: false, syncT: 0, lastHit: null, rebootT: 0, overDone: false,
+    persons: [], personLock: null, lockId: 0, menuOpen: false, syncT: 0, lastHit: null, rebootT: 0, overDone: false,
   });
   G.bar = { active: false, t: 0, cd: 0 };
   if (G.odActive) { G.odActive = false; body.classList.remove('od'); D.od.classList.remove('active'); }
   for (const k in hudCache) delete hudCache[k];
   view.yaw = 0; view.pitch = 0;
+  resetTracks();
 }
 function showPlayHud() {
   G.mode = 'play';
@@ -1671,7 +1816,7 @@ function beginRound(n) {
   G.left = PV.roundTime;
   const final = n >= 3;
   D.vbRound.textContent = final ? 'FINAL ROUND' : 'ROUND ' + n;
-  D.vbMeTag.textContent = 'P' + (net && net.isHost ? 1 : 2); D.vbFoeTag.textContent = 'ENEMY';
+  D.vbMeTag.textContent = 'P' + (net && net.isHost ? 1 : 2) + ' · ' + weapon().name; D.vbFoeTag.textContent = (WPN[G.foe.weapon] || WPN.rifle).name + ' · ENEMY';
   updateWins();
   showPlayHud();
   showCard({ small: final ? 'FINAL ROUND' : 'ROUND ' + n, big: `제${n}전`, sub: `VS  ${G.foe.name}` });
@@ -1711,7 +1856,7 @@ function applyRoundEnd(winner, why) {
 function onHitReceived(m) {
   if (G.kind !== 'versus' || G.mode === 'result' || G.rstate !== 'fight') return;
   if (G.bar.active) { net.send({ t: 'blocked' }); Sfx.shield(); G.barFlash = 1; return; }
-  const dmg = clamp(Number(m.dmg) || 0, 0, PV.head * 2);
+  const dmg = clamp(Number(m.dmg) || 0, 0, WPN.sniper.head * 2);
   G.hp = Math.max(0, G.hp - dmg);
   versusHurt(dmg, !!m.head);
   net.send({ t: 'hp', hp: G.hp });
@@ -1748,14 +1893,14 @@ function showLobby(msg) {
   if (connected) updateSlots();
 }
 function onNetOpen() {
-  net.send({ t: 'hello', name: myName(), v: 1 });
+  net.send({ t: 'hello', name: myName(), v: 1, w: G.weapon });
   lobbyStatus('연결됨! 상대 정보 수신 중…', 'ok');
 }
 function onNetData(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
     case 'hello':
-      G.foe = { name: String(m.name || 'PILOT').slice(0, 10), hp: PV.hp, max: PV.hp, od: false, barrier: false };
+      G.foe = { name: String(m.name || 'PILOT').slice(0, 10), hp: PV.hp, max: PV.hp, od: false, barrier: false, weapon: m.w === 'sniper' ? 'sniper' : 'rifle' };
       G.foeKnown = true; updateSlots();
       if (net.isHost) { lobbyStatus(`「${G.foe.name}」 접속! 준비되면 시작하세요.`, 'ok'); D.lStart.classList.remove('hidden'); }
       else lobbyStatus(`「${G.foe.name}」의 방에 접속했어요. 호스트가 시작하길 기다리는 중…`, 'ok');
@@ -2157,6 +2302,14 @@ function syncSoundLabels() {
 $('#btnGuide').addEventListener('click', () => { Sfx.init(); Sfx.ui(1200); D.guide.classList.remove('hidden'); D.guide.querySelector('.s-body').scrollTop = 0; });
 $('#gClose').addEventListener('click', () => { Sfx.ui(800); D.guide.classList.add('hidden'); });
 D.sound.addEventListener('click', () => { Sfx.init(); Sfx.setMuted(!Sfx.muted); syncSoundLabels(); Sfx.ui(1200); });
+function setWeapon(w) {
+  G.weapon = w === 'sniper' ? 'sniper' : 'rifle';
+  localStorage.setItem('yg-weapon', G.weapon);
+  gun.setKind(G.weapon);
+  document.querySelectorAll('.arm').forEach(el => { const on = el.dataset.w === G.weapon; el.classList.toggle('on', on); el.setAttribute('aria-checked', on); });
+}
+document.querySelectorAll('.arm').forEach(el => el.addEventListener('click', () => { Sfx.init(); Sfx.reload(); setWeapon(el.dataset.w); }));
+setWeapon(G.weapon);
 $('#btnVersus').addEventListener('click', () => begin('versus'));
 $('#btnSolo').addEventListener('click', () => begin('solo'));
 $('#btnPve').addEventListener('click', () => begin('pve'));

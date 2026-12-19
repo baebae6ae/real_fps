@@ -32,6 +32,8 @@
     <symbol id="i-help" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M18.5 19a5.5 5.5 0 1 1 7.7 5c-1.5.7-2.2 1.8-2.2 3.5v1.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="35" r="1.8" fill="currentColor"/></symbol>
     <symbol id="i-sound" viewBox="0 0 48 48"><path d="M8 18h8l10-8v28l-10-8H8z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M32 17c3 4 3 10 0 14M37 12c6 7 6 17 0 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
     <symbol id="i-back" viewBox="0 0 48 48"><path d="M28 10 14 24l14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-rifle" viewBox="0 0 120 40"><path d="M4 13h9l4-4h50l6 4h20v5h12v4H93v3H73l-4 4H58l-3 9h-8l3-9H38v8H25v-8H15l-5 6H4z" fill="currentColor"/><path d="M46 9V4h14v5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M110 15h6v10h-6z" fill="currentColor"/></symbol>
+    <symbol id="i-sniper" viewBox="0 0 120 40"><path d="M2 19h12l6-4h36l4 3h26v-2h22v8H86v2H62l-4 4H50l-2 8h-7l2-8H26l-9 8H9l6-8H2z" fill="currentColor"/><path d="M30 13V8h28v5z" fill="currentColor"/><path d="M26 7h4v8h-4zM58 6h5v9h-5z" fill="currentColor"/><path d="M108 15h10v10h-10z" fill="currentColor"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 48 48"><path d="M18 10l14 14-14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
@@ -136,6 +138,20 @@
     <p class="h-tag">카메라 너머의 상대를 조준하라.</p>
   </div>
 
+  <div class="arms">
+    <div class="arms-lbl"><i></i>무기 선택<em>PRIMARY ARMS</em></div>
+    <div class="arms-row" role="radiogroup">
+      <button class="arm" data-w="rifle" role="radio">
+        <svg class="a-sil"><use href="#i-rifle"/></svg>
+        <span class="a-txt"><b>HX-02 <em>돌격소총</em></b><small>연사 · 몸 25 / 머리 50</small></span>
+      </button>
+      <button class="arm" data-w="sniper" role="radio">
+        <svg class="a-sil"><use href="#i-sniper"/></svg>
+        <span class="a-txt"><b>LX-09 <em>저격소총</em></b><small>한 방 · 몸 90 / 머리 180</small></span>
+      </button>
+    </div>
+  </div>
+
   <div class="modes">
     <button id="btnVersus" class="mode main">
       <span class="m-no">01</span>
@@ -176,10 +192,11 @@
         <h3><span>01</span>어떤 게임인가요?</h3>
         <p>폰 카메라에 비친 <b>진짜 사람의 몸</b>을 인식해요. 화면 가운데 조준점이 사람에게 닿은 채로 쏘면 명중합니다.</p>
         <div class="dmg">
-          <div><i class="hx head"></i><b>머리</b><span>50</span></div>
-          <div><i class="hx body"></i><b>몸통 · 팔다리</b><span>25</span></div>
-          <div><i class="hx od"></i><b>리미트 해제 중</b><span>×2</span></div>
+          <div><i class="hx head"></i><b>머리</b><span>50</span><small>저격 180</small></div>
+          <div><i class="hx body"></i><b>몸통 · 팔다리</b><span>25</span><small>저격 90</small></div>
+          <div><i class="hx od"></i><b>리미트 해제 중</b><span>×2</span><small>모든 무기</small></div>
         </div>
+        <p class="note">타이틀에서 무기를 고를 수 있어요. <b>HX-02 돌격소총</b>은 누르고 있으면 빠르게 연사하고, <b>LX-09 저격소총</b>은 약 1초마다 한 발씩 강력한 빔을 쏩니다. 저격소총은 <b>조준(AIM)</b>을 누르면 스코프가 열리고 탄이 퍼지지 않아요.</p>
       </section>
       <section>
         <h3><span>02</span>버튼</h3>

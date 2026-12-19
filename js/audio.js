@@ -69,6 +69,20 @@ export const Sfx = {
       noise(0.07, 0.32, 'bandpass', 3800, 900, 0.9);
     }
   },
+  // LX-09: capacitor snap + heavy positron boom
+  snipe(od) {
+    if (!ok()) return;
+    tone('square', 3200, 900, 0.05, 0.12);
+    tone('sawtooth', od ? 700 : 520, 40, 0.5, 0.36);
+    tone('sine', 90, 28, 0.7, 0.8);
+    noise(0.45, 0.6, 'lowpass', 5200, 180, 0.6);
+    noise(0.12, 0.35, 'bandpass', 2400, 800, 1.2);
+  },
+  reload() {
+    if (!ok()) return;
+    tone('sine', 300, 1400, 0.22, 0.07);
+    tone('triangle', 1800, 2200, 0.05, 0.06, undefined, T() + 0.2);
+  },
   hit(crit) {
     if (!ok()) return;
     tone('triangle', crit ? 2600 : 1900, 800, 0.06, crit ? 0.3 : 0.18);
