@@ -1,0 +1,156 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 640" width="600" height="640">
+  <defs>
+    <linearGradient id="topG" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#3a3e4b"/><stop offset="0.55" stop-color="#262934"/><stop offset="1" stop-color="#15171d"/>
+    </linearGradient>
+    <linearGradient id="chamL" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4a4f60"/><stop offset="1" stop-color="#2b2e39"/>
+    </linearGradient>
+    <linearGradient id="chamR" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#1c1e26"/><stop offset="1" stop-color="#0e0f13"/>
+    </linearGradient>
+    <linearGradient id="plateG" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#6a3cc4"/><stop offset="0.6" stop-color="#3d1f80"/><stop offset="1" stop-color="#1f0f45"/>
+    </linearGradient>
+    <linearGradient id="plateGR" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#4d2a92"/><stop offset="0.6" stop-color="#2c165e"/><stop offset="1" stop-color="#170a35"/>
+    </linearGradient>
+    <linearGradient id="rearG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#454a59"/><stop offset="0.08" stop-color="#30333f"/><stop offset="0.7" stop-color="#1d1f27"/><stop offset="1" stop-color="#121318"/>
+    </linearGradient>
+    <linearGradient id="rearSide" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset=".18" stop-color="#000" stop-opacity="0"/>
+      <stop offset=".82" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/>
+    </linearGradient>
+    <linearGradient id="sightG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b3f4c"/><stop offset=".25" stop-color="#16171c"/><stop offset="1" stop-color="#0b0c0f"/>
+    </linearGradient>
+    <linearGradient id="glassG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d1a1c"/><stop offset="1" stop-color="#030607"/>
+    </linearGradient>
+    <linearGradient id="frameG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#26282f"/><stop offset="1" stop-color="#101114"/>
+    </linearGradient>
+    <linearGradient id="gloveG" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2c2d33"/><stop offset=".5" stop-color="#18191d"/><stop offset="1" stop-color="#0b0b0d"/>
+    </linearGradient>
+    <linearGradient id="gloveL" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34353c"/><stop offset=".45" stop-color="#1a1b20"/><stop offset="1" stop-color="#09090b"/>
+    </linearGradient>
+    <linearGradient id="armG" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7d4ee0"/><stop offset=".5" stop-color="#4a24a0"/><stop offset="1" stop-color="#241055"/>
+    </linearGradient>
+    <linearGradient id="knG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a4c56"/><stop offset=".35" stop-color="#25262d"/><stop offset="1" stop-color="#121216"/>
+    </linearGradient>
+    <linearGradient id="fingerG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a3b42"/><stop offset=".4" stop-color="#202126"/><stop offset="1" stop-color="#0d0d10"/>
+    </linearGradient>
+    <radialGradient id="emitG" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#0b1412"/><stop offset=".7" stop-color="#10141a"/><stop offset="1" stop-color="#2c303b"/>
+    </radialGradient>
+  </defs>
+
+  <!-- ===== slide top (receding toward the muzzle) ===== -->
+  <path d="M206 266 L268 168 L332 168 L394 266 Z" fill="url(#topG)"/>
+  <path d="M206 266 L268 168 L275 168 L222 266 Z" fill="url(#chamL)"/>
+  <path d="M394 266 L332 168 L325 168 L378 266 Z" fill="url(#chamR)"/>
+  <!-- armour plates -->
+  <path d="M227 262 L276 174 L288 174 L263 262 Z" fill="url(#plateG)"/>
+  <path d="M373 262 L324 174 L312 174 L337 262 Z" fill="url(#plateGR)"/>
+  <path d="M227 262 L276 174" stroke="#a57cff" stroke-opacity=".6" stroke-width="1.4"/>
+  <path d="M263 262 L288 174" stroke="#000" stroke-opacity=".5" stroke-width="1.2"/>
+  <path d="M337 262 L312 174" stroke="#000" stroke-opacity=".5" stroke-width="1.2"/>
+  <g stroke="#0c0618" stroke-width="3" stroke-linecap="round">
+    <path d="M242 240 L256 240"/><path d="M247 226 L259 226"/><path d="M252 212 L262 212"/>
+    <path d="M358 240 L344 240"/><path d="M353 226 L341 226"/><path d="M348 212 L338 212"/>
+  </g>
+  <!-- centre rail with serrations -->
+  <path d="M285 262 L295 168 L305 168 L315 262 Z" fill="#101116"/>
+  <g stroke="#2e313c" stroke-width="2">
+    <path d="M286 252 L314 252"/><path d="M287 240 L313 240"/><path d="M288 229 L312 229"/><path d="M289 219 L311 219"/>
+    <path d="M290 210 L310 210"/><path d="M291 202 L309 202"/><path d="M292 195 L308 195"/><path d="M293 188 L307 188"/>
+    <path d="M293 182 L307 182"/><path d="M294 176 L306 176"/>
+  </g>
+  <!-- muzzle emitter -->
+  <path d="M268 168 L278 150 L322 150 L332 168 Z" fill="#1c1e25"/>
+  <path d="M278 150 L322 150 L318 145 L282 145 Z" fill="#3a3e4b"/>
+  <ellipse cx="300" cy="159" rx="15" ry="6" fill="url(#emitG)" stroke="#4a4f60" stroke-width="1.5"/>
+  <!-- front sight post (fluorescent) -->
+  <path d="M294 148 L306 148 L305 132 L295 132 Z" fill="#1a1b20"/>
+  <rect x="296" y="122" width="8" height="14" rx="1.5" fill="#ff8a1c"/>
+  <rect x="296" y="122" width="8" height="3" fill="#ffd08a"/>
+
+  <!-- ===== rear sight ===== -->
+  <path d="M222 268 L228 236 L286 236 L288 252 L312 252 L314 236 L372 236 L378 268 Z" fill="url(#sightG)"/>
+  <path d="M228 236 L286 236 M314 236 L372 236" stroke="#5a5f70" stroke-width="1.5"/>
+  <path d="M288 252 L312 252" stroke="#000" stroke-width="2"/>
+
+  <!-- ===== slide rear face ===== -->
+  <rect x="200" y="262" width="200" height="98" rx="16" fill="url(#rearG)"/>
+  <rect x="200" y="262" width="200" height="98" rx="16" fill="url(#rearSide)"/>
+  <path d="M216 263.5 L384 263.5" stroke="#6b7084" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- display glass -->
+  <rect x="244" y="284" width="112" height="44" rx="5" fill="url(#glassG)" stroke="#4b5163" stroke-width="1.5"/>
+  <path d="M248 287 L352 287" stroke="#fff" stroke-opacity=".07" stroke-width="3"/>
+  <!-- side vents -->
+  <g fill="#0b0c10" stroke="#3d4150" stroke-width="1">
+    <rect x="212" y="284" width="22" height="7" rx="3.5"/><rect x="212" y="298" width="22" height="7" rx="3.5"/><rect x="212" y="312" width="22" height="7" rx="3.5"/>
+    <rect x="366" y="284" width="22" height="7" rx="3.5"/><rect x="366" y="298" width="22" height="7" rx="3.5"/><rect x="366" y="312" width="22" height="7" rx="3.5"/>
+  </g>
+  <!-- screws + etching -->
+  <g fill="#0c0d10" stroke="#5a5f70" stroke-width="1">
+    <circle cx="214" cy="344" r="4"/><circle cx="386" cy="344" r="4"/>
+  </g>
+  <text x="300" y="347" text-anchor="middle" font-family="Arial Narrow,Arial,sans-serif" font-weight="700" font-size="10" letter-spacing="3" fill="#5c6072">PX-7 · HEX-LINE</text>
+
+  <!-- ===== frame under slide ===== -->
+  <path d="M214 356 L386 356 L374 408 L226 408 Z" fill="url(#frameG)"/>
+  <path d="M214 356 L386 356" stroke="#000" stroke-opacity=".7" stroke-width="3"/>
+  <path d="M232 380 L368 380" stroke="#2f323c" stroke-width="1.5"/>
+
+  <!-- ===== strong (right) hand: back of the glove wrapped round the grip ===== -->
+  <path d="M232 398 C236 384 262 376 300 376 C340 376 366 386 372 402 L392 470 C404 520 420 580 432 640 L196 640 C204 580 214 520 220 470 Z" fill="url(#gloveG)"/>
+  <!-- thumb resting along the right of the frame -->
+  <path d="M360 404 C366 388 376 372 386 362 C394 354 406 358 404 370 C401 386 394 404 384 424 Z" fill="url(#knG)"/>
+  <path d="M388 364 C394 358 401 360 401 366" stroke="#6a6d7a" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <!-- knuckle ridge of the strong hand -->
+  <g fill="url(#knG)" stroke="#4d505c" stroke-width="1">
+    <rect x="292" y="398" width="24" height="15" rx="7"/><rect x="318" y="402" width="22" height="14" rx="7"/><rect x="341" y="410" width="20" height="13" rx="6"/>
+  </g>
+  <!-- armour on the back of the hand -->
+  <path d="M250 470 C262 452 338 452 350 470 L360 548 C330 562 270 562 240 548 Z" fill="url(#armG)"/>
+  <path d="M250 470 C262 452 338 452 350 470" stroke="#b392ff" stroke-opacity=".7" stroke-width="1.6" fill="none"/>
+  <path d="M262 496 L338 496 M258 520 L342 520" stroke="#1a0b3a" stroke-width="2.5"/>
+  <circle cx="300" cy="483" r="5" fill="#0c0618" stroke="#b392ff" stroke-opacity=".6"/>
+  <!-- wrist cuff -->
+  <path d="M212 580 C260 600 344 600 412 580 L424 640 L204 640 Z" fill="#0e0e11"/>
+  <path d="M212 580 C260 600 344 600 412 580" stroke="#3a3c45" stroke-width="2" fill="none"/>
+  <path d="M220 596 C268 614 338 614 410 596" stroke="#7d4ee0" stroke-opacity=".5" stroke-width="2" fill="none" stroke-dasharray="6 5"/>
+
+  <!-- ===== support (left) hand: fingers wrapping over the front ===== -->
+  <path d="M60 640 C80 560 120 500 168 462 C188 446 206 426 218 404 L242 408 C238 440 232 470 226 500 C216 560 210 600 206 640 Z" fill="url(#gloveL)"/>
+  <!-- left thumb up the side of the frame -->
+  <path d="M218 424 C210 404 206 388 210 374 C214 362 226 362 230 374 C234 388 236 404 240 420 Z" fill="url(#knG)"/>
+  <path d="M212 376 C216 366 224 366 228 372" stroke="#6a6d7a" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <!-- fingers wrapping across the strong hand -->
+  <g>
+    <path d="M196 432 C216 420 256 418 284 424 C296 427 298 444 286 448 C258 452 220 454 200 452 C188 450 186 438 196 432 Z" fill="url(#fingerG)"/>
+    <path d="M190 462 C214 450 258 448 292 454 C306 457 306 476 292 479 C260 484 216 486 194 482 C180 479 180 467 190 462 Z" fill="url(#fingerG)"/>
+    <path d="M186 494 C210 482 252 480 286 486 C300 489 300 508 286 511 C254 516 212 518 190 514 C176 511 176 499 186 494 Z" fill="url(#fingerG)"/>
+    <path d="M184 524 C206 514 244 512 274 518 C287 521 286 538 274 541 C246 546 208 548 188 544 C174 541 174 530 184 524 Z" fill="url(#fingerG)"/>
+  </g>
+  <!-- knuckle guards -->
+  <g fill="url(#knG)" stroke="#5d606c" stroke-width="1">
+    <rect x="244" y="424" width="30" height="16" rx="6"/>
+    <rect x="252" y="455" width="32" height="17" rx="6"/>
+    <rect x="248" y="487" width="32" height="17" rx="6"/>
+    <rect x="238" y="518" width="28" height="16" rx="6"/>
+  </g>
+  <g stroke="#55586a" stroke-width="1.2" stroke-dasharray="3 3" fill="none">
+    <path d="M200 446 C230 448 262 446 282 442"/><path d="M196 476 C232 479 266 477 288 473"/><path d="M192 508 C230 511 262 509 282 505"/>
+  </g>
+  <!-- left forearm armour -->
+  <path d="M70 640 C92 586 120 548 156 520 L196 548 C178 576 162 606 150 640 Z" fill="url(#armG)" opacity=".85"/>
+  <path d="M156 520 L196 548" stroke="#b392ff" stroke-opacity=".6" stroke-width="1.5"/>
+</svg>

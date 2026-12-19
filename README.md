@@ -2,6 +2,8 @@
 
 폰 카메라로 비친 **진짜 사람**을 쏘는 SF 슈팅 게임. 브라우저에서 바로 실행되고, 앱 설치가 필요 없습니다.
 
+**▶ 플레이: https://baebae6ae.github.io/real_fps/**
+
 카메라 화면에서 사람의 몸(머리·몸통·팔다리)을 실시간으로 인식해서 판정합니다. 인식은 기기 안에서만 처리하고, 영상은 어디에도 전송하지 않습니다.
 
 ## 게임 모드
@@ -38,7 +40,7 @@
 
 1. GitHub 저장소에서 **Settings → Pages**로 이동
 2. **Build and deployment**의 Source를 `Deploy from a branch`로 선택
-3. Branch에서 이 코드가 있는 브랜치와 `/ (root)`를 고르고 **Save**
+3. Branch에서 `gh-pages`(또는 이 코드가 있는 브랜치)와 `/ (root)`를 고르고 **Save**
 4. 1~2분 뒤 `https://<아이디>.github.io/real_fps/` 주소가 생깁니다. 이 링크를 친구에게 보내면 됩니다.
 
 ### 앱처럼 쓰기
@@ -60,10 +62,11 @@ python3 -m http.server 8000
 ## 구조
 
 ```
-index.html            화면 구성 (HUD, 타이틀, 로비, 결과)
+index.html            화면 구성 (타이틀, 플레이 방법, 로비, HUD, 결과)
 css/style.css         SF 스타일 UI
 js/main.js            게임 루프, 모드, 판정, 이펙트, HUD
-js/gun.js             1인칭 플라즈마 카빈 (코드로 그리는 3D)
+js/gun.js             1인칭 플라즈마 권총 (img/gun.svg 위에 발광·반동 효과)
+img/gun.svg           권총과 장갑 낀 두 손 일러스트
 js/audio.js           효과음·BGM (WebAudio로 실시간 합성)
 js/pose.js            사람 몸 인식 (MediaPipe Pose Landmarker)
 js/net.js             1:1 P2P 연결 (PeerJS / WebRTC)

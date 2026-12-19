@@ -25,7 +25,12 @@ const D = {
   waveLbl: $('#waveLbl'), bossBar: $('#bossBar'), bossHp: $('#bossHp'), bossShield: $('#bossShield'), bossState: $('#bossState'),
   joy: $('#joy'), knob: $('#joyKnob'), aim: $('#btnAim'), fire: $('#btnFire'), od: $('#btnOd'), odRing: $('#odRing'),
   gyro: $('#btnGyro'), pause: $('#btnPause'), barrier: $('#btnBarrier'), barRing: $('#barRing'),
-  wins: $('#wins'), roundLbl: $('#roundLbl'), bossName: $('#bossName'), bossTag: $('#bossTag'),
+  wins: $('#wins'), bossName: $('#bossName'), bossTag: $('#bossTag'),
+  vsbar: $('#vsbar'), vbMeName: $('#vbMeName'), vbMeTag: $('#vbMeTag'), vbMeHp: $('#vbMeHp'), vbMeVal: $('#vbMeVal'),
+  vbTime: $('#vbTime'), vbRound: $('#vbRound'), vbFoeTag: $('#vbFoeTag'), vbFoeName: $('#vbFoeName'), vbFoeHp: $('#vbFoeHp'),
+  vbFoeBar: $('#vbFoeBar'), vbFoeVal: $('#vbFoeVal'),
+  lSlot1: $('#lSlot1'), lSlot2: $('#lSlot2'), lErr: $('#lErr'),
+  guide: $('#guide'), sound: $('#btnSound'), titleMsg: $('#titleMsg'),
   lobby: $('#lobby'), lName: $('#lName'), lCode: $('#lCode'), lMenu: $('#lMenu'), lRoom: $('#lRoom'), lCodeShow: $('#lCodeShow'),
   lStatus: $('#lStatus'), lStart: $('#lStart'),
   alert: $('#alert'), card: $('#card'), cardSmall: $('#cardSmall'), cardBig: $('#cardBig'), cardSub: $('#cardSub'),
@@ -628,10 +633,23 @@ function updateHud() {
   if (hudCache.od !== od) { hudCache.od = od; D.odRing.style.strokeDashoffset = 276.5 * (1 - od / 100); }
   D.od.classList.toggle('ready', G.od >= 100 && !G.odActive);
   if (G.kind !== 'pve') {
-    const fh = Math.max(0, G.foe.hp) / G.foe.max * 100;
-    if (hudCache.fh !== fh) { hudCache.fh = fh; D.bossHp.style.width = fh + '%'; }
-    const bs = G.foe.barrier ? 100 : 0;
-    if (hudCache.bs !== bs) { hudCache.bs = bs; D.bossShield.style.width = bs + '%'; }
+    if (hudCache.vhp !== hp) {
+      hudCache.vhp = hp; const pc = hp / G.maxHp * 100;
+      D.vbMeHp.style.width = pc + '%'; if (G.kind === 'versus') D.vbMeVal.textContent = hp;
+      D.vbMeHp.parentNode.parentNode.classList.toggle('low', pc <= 30);
+    }
+    if (G.kind === 'solo') setTxt(D.vbMeVal, 'vdmg', 'DMG ' + G.dmgTotal.toLocaleString());
+    const sec = Math.ceil(Math.max(0, G.left));
+    setTxt(D.vbTime, 'vt', String(sec));
+    D.vbTime.classList.toggle('hurry', G.rstate === 'fight' && sec <= 10);
+    const fhp = Math.max(0, Math.ceil(G.foe.hp));
+    if (hudCache.fhp !== fhp || hudCache.fmax !== G.foe.max) {
+      hudCache.fhp = fhp; hudCache.fmax = G.foe.max; const fh = fhp / G.foe.max * 100;
+      D.vbFoeHp.style.width = fh + '%'; D.vbFoeVal.textContent = fhp;
+      D.vbFoeHp.parentNode.parentNode.classList.toggle('low', fh <= 30);
+    }
+    D.vbFoeBar.classList.toggle('on', !!G.foe.barrier);
+    setTxt(D.vbFoeName, 'fn', G.foe.name);
     if (G.kind === 'versus') {
       const bc = G.bar.cd > 0 ? G.bar.cd / PV.barrierCd : 0;
       D.barRing.style.strokeDashoffset = 276.5 * bc;
@@ -1613,8 +1631,10 @@ function showPlayHud() {
   D.hud.classList.remove('hidden');
   for (const el of [D.result, D.pauseScr, D.lobby, D.warning]) el.classList.add('hidden');
   D.combo.classList.remove('on');
-  D.bossBar.classList.toggle('hidden', G.kind === 'pve');
+  D.bossBar.classList.add('hidden');
+  D.vsbar.classList.toggle('hidden', G.kind === 'pve');
   D.wins.classList.toggle('hidden', G.kind !== 'versus');
+  if (G.kind !== 'pve') D.vbMeName.textContent = myName();
 }
 function setModeClasses(kind) {
   body.classList.toggle('person', kind !== 'pve');
@@ -1629,7 +1649,7 @@ function beginSolo() {
   G.hp = G.maxHp = PV.hp;
   G.foe = { name: 'TARGET', hp: PV.hp, max: PV.hp, od: false, barrier: false };
   G.rstate = 'countdown'; G.rT = 3.4; G.left = PV.soloTime; G.roundNo = 1;
-  D.bossName.textContent = '標的'; D.bossTag.textContent = 'TARGET'; D.bossState.textContent = 'HUMAN PATTERN';
+  D.vbMeTag.textContent = 'SHOOTER'; D.vbFoeTag.textContent = 'TARGET'; D.vbRound.textContent = '표적 사격 · 60초';
   showPlayHud();
   showCard({ small: 'ONE-PHONE MODE', big: '표적 사격', sub: `${PV.soloTime}초 안에 최대 데미지를` });
   setMission('KEEP THE TARGET IN VIEW');
@@ -1650,8 +1670,8 @@ function beginRound(n) {
   G.foe.hp = G.foe.max = PV.hp; G.foe.barrier = false; G.foe.od = false;
   G.left = PV.roundTime;
   const final = n >= 3;
-  D.roundLbl.textContent = final ? 'FINAL ROUND' : 'ROUND ' + n;
-  D.bossName.textContent = G.foe.name; D.bossTag.textContent = 'ENEMY PILOT'; D.bossState.textContent = '';
+  D.vbRound.textContent = final ? 'FINAL ROUND' : 'ROUND ' + n;
+  D.vbMeTag.textContent = 'P' + (net && net.isHost ? 1 : 2); D.vbFoeTag.textContent = 'ENEMY';
   updateWins();
   showPlayHud();
   showCard({ small: final ? 'FINAL ROUND' : 'ROUND ' + n, big: `제${n}전`, sub: `VS  ${G.foe.name}` });
@@ -1701,6 +1721,19 @@ function onHitReceived(m) {
 // ---------------- networking / lobby
 const myName = () => (D.lName.value.trim() || 'PILOT').slice(0, 10);
 function lobbyStatus(txt, cls = '') { D.lStatus.textContent = txt; D.lStatus.className = 'l-status ' + cls; }
+function lobbyErr(txt) { D.lErr.textContent = txt || ''; D.lErr.classList.toggle('hidden', !txt); }
+function fillSlot(el, name, ready) {
+  el.classList.toggle('on', ready);
+  el.querySelector('b').textContent = name;
+  const i = el.querySelector('i');
+  i.className = ready ? '' : 'wait';
+  i.innerHTML = ready ? 'READY' : '<em></em><em></em><em></em>';
+}
+function updateSlots() {
+  const foe = net.connected && G.foe && G.foeKnown ? G.foe.name : null;
+  if (net.isHost) { fillSlot(D.lSlot1, myName(), true); fillSlot(D.lSlot2, foe || '대기 중', !!foe); }
+  else { fillSlot(D.lSlot1, foe || '접속 중', !!foe); fillSlot(D.lSlot2, myName(), true); }
+}
 function showLobby(msg) {
   G.mode = 'lobby'; G.kind = 'versus'; setModeClasses('versus');
   D.hud.classList.add('hidden'); D.result.classList.add('hidden'); D.pauseScr.classList.add('hidden');
@@ -1710,7 +1743,9 @@ function showLobby(msg) {
   D.lMenu.classList.toggle('hidden', connected);
   D.lRoom.classList.toggle('hidden', !connected);
   D.lStart.classList.toggle('hidden', !(connected && net.isHost));
-  if (msg) lobbyStatus(msg, 'err');
+  lobbyErr(connected ? '' : msg);
+  if (msg && connected) lobbyStatus(msg, 'err');
+  if (connected) updateSlots();
 }
 function onNetOpen() {
   net.send({ t: 'hello', name: myName(), v: 1 });
@@ -1721,6 +1756,7 @@ function onNetData(m) {
   switch (m.t) {
     case 'hello':
       G.foe = { name: String(m.name || 'PILOT').slice(0, 10), hp: PV.hp, max: PV.hp, od: false, barrier: false };
+      G.foeKnown = true; updateSlots();
       if (net.isHost) { lobbyStatus(`「${G.foe.name}」 접속! 준비되면 시작하세요.`, 'ok'); D.lStart.classList.remove('hidden'); }
       else lobbyStatus(`「${G.foe.name}」의 방에 접속했어요. 호스트가 시작하길 기다리는 중…`, 'ok');
       Sfx.ui(1600);
@@ -1753,13 +1789,13 @@ function onNetClose() {
   if (G.kind !== 'versus') return;
   const inGame = G.mode === 'play' || G.mode === 'result';
   Sfx.stopMusic();
+  G.foeKnown = false;
   showLobby(inGame ? '상대와의 연결이 끊어졌어요.' : '연결이 종료됐어요.');
-  D.lMenu.classList.remove('hidden'); D.lRoom.classList.add('hidden');
 }
 function onNetError(e) {
   if (G.kind !== 'versus' || G.mode !== 'lobby') return;
-  lobbyStatus(netErrorText(e), 'err');
-  if (!net.connected) { D.lMenu.classList.remove('hidden'); D.lRoom.classList.remove('hidden'); }
+  if (net.connected) { lobbyStatus(netErrorText(e), 'err'); return; }
+  D.lMenu.classList.remove('hidden'); D.lRoom.classList.add('hidden'); lobbyErr(netErrorText(e));
 }
 
 function endSolo() {
@@ -1770,7 +1806,7 @@ function endSolo() {
   const rank = d >= 3000 ? 'S' : d >= 2000 ? 'A' : d >= 1200 ? 'B' : d >= 500 ? 'C' : 'D';
   showResult({
     head: 'TIME UP', sub: d >= 500 ? '표적 제압 완료. 거실의 평화는 지켜졌다.' : '표적 제압 실패. …다시 출격하라.', fail: d < 500, rank,
-    stats: [['TOTAL DAMAGE', d.toLocaleString()], ['K.O.', G.kos], ['HEADSHOTS', G.heads], ['ACCURACY', (acc * 100).toFixed(1) + '%'], ['MAX COMBO', G.maxCombo]],
+    stats: [['TOTAL DAMAGE · 총 데미지', d.toLocaleString()], ['K.O. · 격파', G.kos], ['HEADSHOT · 헤드샷', G.heads], ['ACCURACY · 명중률', (acc * 100).toFixed(1) + '%'], ['MAX COMBO · 최대 콤보', G.maxCombo]],
     retry: '재출격',
   });
 }
@@ -1783,7 +1819,7 @@ function endVersus() {
   showResult({
     head: win ? 'VICTORY' : 'DEFEAT', sub: win ? `「${G.foe.name}」 격파. 거실의 제공권을 확보했다.` : `「${G.foe.name}」에게 패배. …거실은 함락되었다.`, fail: !win,
     rank: win ? 'WIN' : 'LOSE',
-    stats: [['RESULT', `${G.wins.me} - ${G.wins.foe}`], ['DAMAGE', G.dmgTotal.toLocaleString()], ['HEADSHOTS', G.heads], ['ACCURACY', (acc * 100).toFixed(1) + '%'], ['MAX COMBO', G.maxCombo]],
+    stats: [['RESULT · 전적', `${G.wins.me} - ${G.wins.foe}`], ['DAMAGE · 데미지', G.dmgTotal.toLocaleString()], ['HEADSHOT · 헤드샷', G.heads], ['ACCURACY · 명중률', (acc * 100).toFixed(1) + '%'], ['MAX COMBO · 최대 콤보', G.maxCombo]],
     retry: '재대전',
   });
 }
@@ -1975,7 +2011,7 @@ function endGame(win) {
   showResult({
     head: win ? 'MISSION COMPLETE' : 'SIGNAL LOST', fail: !win, rank,
     sub: win ? '이형체 섬멸 확인. 거실의 평화는 지켜졌다.' : '싱크로 단절. …거실은 함락되었다.',
-    stats: [['SCORE', total.toLocaleString() + (win ? `  (+${(timeBonus + hpBonus).toLocaleString()} BONUS)` : '')], ['TIME', fmtTime(G.t)], ['KILLS', G.kills], ['ACCURACY', (acc * 100).toFixed(1) + '%'], ['MAX COMBO', G.maxCombo]],
+    stats: [['SCORE · 점수', total.toLocaleString() + (win ? `  (+${(timeBonus + hpBonus).toLocaleString()} BONUS)` : '')], ['TIME · 시간', fmtTime(G.t)], ['KILLS · 격파', G.kills], ['ACCURACY · 명중률', (acc * 100).toFixed(1) + '%'], ['MAX COMBO · 최대 콤보', G.maxCombo]],
     retry: '재출격',
   });
   if (win) Sfx.ui(1200);
@@ -2112,12 +2148,21 @@ function keyJoy() {
   input.joyY = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
 }
 
+function syncSoundLabels() {
+  const on = !Sfx.muted;
+  D.sound.querySelector('span').textContent = '사운드 ' + (on ? 'ON' : 'OFF');
+  D.sound.classList.toggle('off', !on);
+  $('#pSound span').textContent = '사운드: ' + (on ? 'ON' : 'OFF');
+}
+$('#btnGuide').addEventListener('click', () => { Sfx.init(); Sfx.ui(1200); D.guide.classList.remove('hidden'); D.guide.querySelector('.s-body').scrollTop = 0; });
+$('#gClose').addEventListener('click', () => { Sfx.ui(800); D.guide.classList.add('hidden'); });
+D.sound.addEventListener('click', () => { Sfx.init(); Sfx.setMuted(!Sfx.muted); syncSoundLabels(); Sfx.ui(1200); });
 $('#btnVersus').addEventListener('click', () => begin('versus'));
 $('#btnSolo').addEventListener('click', () => begin('solo'));
 $('#btnPve').addEventListener('click', () => begin('pve'));
 $('#pResume').addEventListener('click', resume);
 $('#pRecenter').addEventListener('click', () => { view.pitch = 0.05; const live = G.enemies.find(e => e.alive); view.yaw = live ? live.a : view.yaw; Sfx.ui(); });
-$('#pSound').addEventListener('click', e => { Sfx.setMuted(!Sfx.muted); e.currentTarget.querySelector('span').textContent = '사운드: ' + (Sfx.muted ? 'OFF' : 'ON'); });
+$('#pSound').addEventListener('click', () => { Sfx.setMuted(!Sfx.muted); syncSoundLabels(); });
 $('#pQuit').addEventListener('click', () => {
   D.pauseScr.classList.add('hidden');
   if (G.kind === 'pve') { G.mode = 'play'; endGame(false); } else goTitle();
@@ -2141,7 +2186,8 @@ D.lName.addEventListener('change', () => localStorage.setItem('yg-name', myName(
 $('#lHost').addEventListener('click', () => {
   Sfx.ui(1200); localStorage.setItem('yg-name', myName());
   D.lMenu.classList.add('hidden'); D.lRoom.classList.remove('hidden'); D.lStart.classList.add('hidden');
-  D.lCodeShow.textContent = '····';
+  D.lCodeShow.textContent = '····'; G.foeKnown = false; lobbyErr('');
+  net.isHost = true; updateSlots();
   lobbyStatus('서버 연결 중…');
   net.host(code => { D.lCodeShow.textContent = code; lobbyStatus('상대 폰에서 이 코드를 입력하세요. 접속 대기 중…'); });
 });
@@ -2150,7 +2196,8 @@ $('#lJoin').addEventListener('click', () => {
   if (!/^\d{4}$/.test(code)) { D.lCode.focus(); Sfx.ui(300); return; }
   Sfx.ui(1200); localStorage.setItem('yg-name', myName());
   D.lMenu.classList.add('hidden'); D.lRoom.classList.remove('hidden'); D.lStart.classList.add('hidden');
-  D.lCodeShow.textContent = code;
+  D.lCodeShow.textContent = code; G.foeKnown = false; lobbyErr('');
+  net.isHost = false; updateSlots();
   lobbyStatus('방에 접속 중…');
   net.join(code);
 });
