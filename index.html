@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="요격선">
+<meta name="apple-mobile-web-app-title" content="HEXA STRIKE">
 <meta name="theme-color" content="#000000">
 <meta name="description" content="폰 카메라로 비친 진짜 사람을 쏘는 SF 슈팅 게임. 설치 없이 브라우저에서 바로.">
-<title>요격선 INTERCEPT LINE</title>
+<title>헥사 스트라이크 HEXA STRIKE</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -34,6 +34,7 @@
     <symbol id="i-back" viewBox="0 0 48 48"><path d="M28 10 14 24l14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-rifle" viewBox="0 0 120 40"><path d="M4 13h9l4-4h50l6 4h20v5h12v4H93v3H73l-4 4H58l-3 9h-8l3-9H38v8H25v-8H15l-5 6H4z" fill="currentColor"/><path d="M46 9V4h14v5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M110 15h6v10h-6z" fill="currentColor"/></symbol>
     <symbol id="i-sniper" viewBox="0 0 120 40"><path d="M2 19h12l6-4h36l4 3h26v-2h22v8H86v2H62l-4 4H50l-2 8h-7l2-8H26l-9 8H9l6-8H2z" fill="currentColor"/><path d="M30 13V8h28v5z" fill="currentColor"/><path d="M26 7h4v8h-4zM58 6h5v9h-5z" fill="currentColor"/><path d="M108 15h10v10h-10z" fill="currentColor"/></symbol>
+ <symbol id="i-reload" viewBox="0 0 48 48"><path d="M18 8h12l-1.5 20h-9z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M21 13h6M21 18h6" stroke="currentColor" stroke-width="2"/><path d="M9 30a15 15 0 0 0 28 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M39 29l-1.6 8-7.4-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 48 48"><path d="M18 10l14 14-14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   </defs>
 </svg>
@@ -88,11 +89,11 @@
     <div class="bb-track"><i id="bossHp"></i><i id="bossShield"></i></div>
   </div>
 
-  <div class="heat">
-    <label>HEAT</label>
-    <div class="heat-track"><i id="heatFill"></i></div>
-    <span id="heatVal">000</span>
-    <em>과열</em>
+  <div id="ammo" class="ammo">
+    <label id="ammoLbl">AMMO</label>
+    <div class="a-num"><b id="ammoN">30</b><span id="ammoMax">/30</span></div>
+    <div id="ammoTicks" class="a-ticks"></div>
+    <em>탄약</em>
   </div>
 
   <div id="combo" class="combo"><b id="comboN">0</b><span>COMBO</span></div>
@@ -102,6 +103,10 @@
   <button id="btnOd" class="cbtn od">
     <svg class="ring-svg" viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle id="odRing" class="ring" cx="50" cy="50" r="44"/></svg>
     <svg class="ic"><use href="#i-limit"/></svg><b>LIMIT</b><small>리미트</small>
+  </button>
+  <button id="btnReload" class="cbtn reload">
+    <svg class="ring-svg" viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle id="rlRing" class="ring" cx="50" cy="50" r="44"/></svg>
+    <svg class="ic"><use href="#i-reload"/></svg><b>RELOAD</b><small>재장전</small>
   </button>
   <button id="btnFire" class="cbtn fire"><svg class="ic"><use href="#i-fire"/></svg><b>FIRE</b><small>사격</small></button>
   <button id="btnGyro" class="hbtn gyro">GYRO</button>
@@ -128,13 +133,13 @@
 <!-- ============ TITLE ============ -->
 <div id="title" class="screen title">
   <div class="bg-fx"><div class="hexbg"></div><div class="emblem"></div><div class="glow"></div></div>
-  <div class="sysbar"><span>HEX-LINE</span><i></i><span class="dim">TACTICAL INTERCEPT SYSTEM</span><span class="rec">● LIVE</span></div>
-  <div class="vtext">迎撃態勢 — INTERCEPT READY</div>
+  <div class="sysbar"><span>HEX-LINE</span><i></i><span class="dim">REAL-WORLD COMBAT SYSTEM</span><span class="rec">● LIVE</span></div>
+  <div class="vtext">六角擊 — HEXA STRIKE</div>
 
   <div class="hero">
-    <div class="h-kicker"><span>現實侵蝕</span><i></i><span class="en">REALITY EROSION</span></div>
-    <h1 class="h-title">요격선</h1>
-    <div class="h-en">INTERCEPT <span>LINE</span></div>
+    <div class="h-kicker"><span>六角擊</span><i></i><span class="en">헥사 스트라이크</span></div>
+    <h1 class="h-title">HEXA</h1>
+    <div class="h-en">STRIKE</div>
     <p class="h-tag">카메라 너머의 상대를 조준하라.</p>
   </div>
 
@@ -201,9 +206,10 @@
       <section>
         <h3><span>02</span>버튼</h3>
         <ul class="keys">
-          <li><span class="k fire"><svg><use href="#i-fire"/></svg></span><div><b>사격 FIRE</b><p>누르고 있으면 연사돼요. 쏠수록 <em>HEAT</em>가 차고, 100이 되면 1.5초 동안 과열돼서 못 쏩니다.</p></div></li>
+          <li><span class="k fire"><svg><use href="#i-fire"/></svg></span><div><b>사격 FIRE</b><p>누르고 있으면 연사돼요. 탄창은 <em>돌격소총 30발</em>, <em>저격소총 5발</em>. 다 쓰면 자동으로 재장전해요.</p></div></li>
+          <li><span class="k"><svg><use href="#i-reload"/></svg></span><div><b>재장전 RELOAD</b><p>언제든 눌러서 탄창을 갈아 끼워요 (돌격 1.35초 · 저격 1.6초). 재장전 중엔 못 쏘니까 타이밍이 중요! 대전에선 상대가 재장전하면 화면 위에 표시돼요.</p></div></li>
           <li><span class="k"><svg><use href="#i-aim"/></svg></span><div><b>조준 AIM</b><p>화면을 확대하고 탄이 덜 퍼져요. 한 번 더 누르면 해제.</p></div></li>
-          <li><span class="k red"><svg><use href="#i-limit"/></svg></span><div><b>리미트 해제 LIMIT</b><p>맞힐수록 게이지가 차요. 가득 차면 6초 동안 데미지 2배, 과열 없음.</p></div></li>
+          <li><span class="k red"><svg><use href="#i-limit"/></svg></span><div><b>리미트 해제 LIMIT</b><p>맞힐수록 게이지가 차요. 가득 차면 6초 동안 데미지 2배 + 탄약 무한 + 연사 속도 업.</p></div></li>
           <li><span class="k amber"><svg><use href="#i-barrier"/></svg></span><div><b>방벽 BARRIER</b><p>1:1 대전 전용. 2.5초 동안 모든 공격을 막아요. 다시 쓰려면 12초.</p></div></li>
         </ul>
       </section>

@@ -1,5 +1,5 @@
 import { Sfx } from './audio.js';
-import { createGun } from './gun.js';
+import { createGun, RL } from './gun.js';
 import { loadPose, detectPose, poseState } from './pose.js';
 import { Net, netErrorText } from './net.js';
 
@@ -20,7 +20,8 @@ const bctx = bg.getContext('2d'), ctx = cv.getContext('2d');
 const D = {
   hud: $('#hud'), timer: $('#timer'), timerMs: $('#timerMs'), score: $('#score'),
   syncFill: $('#syncFill'), syncVal: $('#syncVal'), syncBar: $('.sync-bar'),
-  heatFill: $('#heatFill'), heatVal: $('#heatVal'), heat: $('.heat'),
+  ammo: $('#ammo'), ammoN: $('#ammoN'), ammoMax: $('#ammoMax'), ammoTicks: $('#ammoTicks'), ammoLbl: $('#ammoLbl'),
+  reload: $('#btnReload'), rlRing: $('#rlRing'),
   combo: $('#combo'), comboN: $('#comboN'), mission: $('#missionTxt'), missionBox: $('.mission'),
   waveLbl: $('#waveLbl'), bossBar: $('#bossBar'), bossHp: $('#bossHp'), bossShield: $('#bossShield'), bossState: $('#bossState'),
   joy: $('#joy'), knob: $('#joyKnob'), aim: $('#btnAim'), fire: $('#btnFire'), od: $('#btnOd'), odRing: $('#odRing'),
@@ -125,7 +126,7 @@ const TYPES = {
 const G = {
   mode: 'title', sim: false, gyroOn: false, t: 0, realT: 0, weapon: localStorage.getItem('yg-weapon') === 'sniper' ? 'sniper' : 'rifle',
   hp: 100, score: 0, combo: 0, comboT: 0, maxCombo: 0, shots: 0, hits: 0, kills: 0,
-  heat: 0, overheated: false, overT: 0, coolDelay: 0, fireCd: 0,
+  ammo: 30, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0,
   od: 0, odActive: false, odT: 0,
   aim: false, aimBlend: 0,
   wave: -1, waveT: 0, waveQueue: [], waveActive: false, betweenT: 0,
@@ -269,7 +270,7 @@ function fire() {
   const WP = weapon();
   G.fireCd = person ? (od ? WP.cdOd : WP.cd) : (od ? WP.pveCdOd : WP.pveCd);
   G.shots++;
-  const spread = (G.aimBlend > 0.6 ? WP.adsSpread : (person ? WP.spread : WP.spread * 1.8) + G.heat * (person ? 0.08 : 0.14)) * (od ? 0.5 : 1);
+  const spread = (G.aimBlend > 0.6 ? WP.adsSpread : (person ? WP.spread : WP.spread * 1.8) + G.recoil * (person ? 3 : 5)) * (od ? 0.5 : 1);
   const an = rand(0, TAU), rr = Math.sqrt(Math.random()) * spread;
   const tx = W / 2 + Math.cos(an) * rr, ty = H / 2 + Math.sin(an) * rr;
   if (person) { personShot(tx, ty, od); return; }
@@ -318,11 +319,43 @@ function shotFx(od) {
   G.shake = Math.max(G.shake, (od ? 7 : 2.5) * WP.kick);
   if (WP.beam) { Sfx.snipe(od); vib(od ? 40 : 30); G.flash = Math.max(G.flash, 0.12); G.flashRGB = od ? [255, 60, 80] : [140, 255, 200]; }
   else { Sfx.shot(od); if (od) vib(12); }
+  // LIMIT RELEASE = bottomless magazine
   if (!od) {
-    G.heat += G.kind === 'pve' ? WP.pveHeat : WP.heat; G.coolDelay = WP.beam ? 0.6 : 0.28;
-    if (G.heat >= 100) { G.heat = 100; G.overheated = true; G.overT = 1.5; alertText('OVERHEAT', '#ff2a40'); Sfx.overheat(); vib(60); }
+    G.ammo = Math.max(0, G.ammo - 1);
+    if (G.ammo === 0) G.autoRl = WP.beam ? 0.35 : 0.18;           // let the last shot land, then reload by itself
+    else if (G.ammo <= Math.ceil(WP.mag * 0.25)) Sfx.lowAmmo();
   }
 }
+
+// ---- magazine / reload
+function startReload() {
+  const WP = weapon();
+  if (G.rl >= 0 || G.ammo >= WP.mag || G.mode !== 'play' || G.ended) return false;
+  if (G.kind !== 'pve' && G.rstate !== 'fight') return false;
+  G.rl = 0; G.autoRl = 0;
+  Sfx.reloadStart();
+  if (G.kind === 'versus') net.send({ t: 'rl' });
+  return true;
+}
+function updateReload(dt) {
+  const WP = weapon();
+  if (G.autoRl > 0) { G.autoRl -= dt; if (G.autoRl <= 0) startReload(); }
+  if (G.rl < 0) return;
+  const p0 = G.rl;
+  G.rl += dt / WP.reload;
+  const p = G.rl;
+  if (p0 < RL.eject && p >= RL.eject) { Sfx.magOut(); vib(25); G.shake = Math.max(G.shake, 5); }
+  if (p0 < RL.seat && p >= RL.seat) {
+    G.ammo = WP.mag;
+    Sfx.magIn(); vib([20, 20, 45]);
+    G.shake = Math.max(G.shake, 11); G.recoil = Math.min(2, G.recoil + 0.4);
+    G.flash = Math.max(G.flash, 0.14); G.flashRGB = G.odActive ? [255, 60, 80] : [150, 255, 190];
+    G.rlFlash = 1;
+  }
+  if (p0 < RL.rack && p >= RL.rack) { Sfx.rack(); G.shake = Math.max(G.shake, 6); G.recoil = Math.min(2, G.recoil + 0.6); }
+  if (p >= 1) G.rl = -1;
+}
+const reloadBusy = () => G.rl >= 0 && G.rl < RL.ready;
 
 function hitEnemy(e, sx, sy, dmg) {
   const T = e.T;
@@ -494,7 +527,7 @@ function update(dt) {
 
   // ---- look
   const person = G.kind !== 'pve';
-  G.aimBlend = damp(G.aimBlend, G.aim ? 1 : 0, 14, dt);
+  G.aimBlend = damp(G.aimBlend, G.aim && G.rl < 0 ? 1 : 0, 14, dt);
   view.zoom = lerp(1, person ? weapon().zoom : weapon().pveZoom, G.aimBlend);
   let dyaw, dpit;
   if (person) {
@@ -517,21 +550,19 @@ function update(dt) {
 
   // ---- weapon
   G.fireCd -= dt;
-  if (G.overheated) {
-    G.overT -= dt;
-    G.heat = Math.max(0, G.heat - dt * 30);
-    if (Math.random() < dt * 30) ventSteam();
-    if (G.overT <= 0) { G.overheated = false; G.heat = Math.min(G.heat, 40); Sfx.ui(1000); }
-  } else {
-    G.coolDelay -= dt;
-    if (G.coolDelay <= 0) G.heat = Math.max(0, G.heat - dt * 48);
+  updateReload(dt);
+  G.rlFlash = Math.max(0, G.rlFlash - dt * 1.4);
+  if (input.fire && G.fireCd <= 0 && canShoot() && !reloadBusy()) {
+    if (G.ammo > 0 || G.odActive) {
+      if (G.rl >= 0) G.rl = -1;          // fire cancels the last bit of the settle animation
+      fire();
+    } else if (G.rl < 0 && G.autoRl <= 0) { Sfx.dry(); G.fireCd = 0.25; startReload(); }
   }
-  if (input.fire && G.fireCd <= 0 && (!G.overheated || G.odActive) && canShoot()) fire();
   G.recoil = damp(G.recoil, 0, 16, dt);
   G.gunFlash = Math.max(0, G.gunFlash - dt * 22);
 
   if (G.odActive) {
-    G.odT -= dt; G.od = Math.max(0, G.odT / G.odMax * 100); G.heat = 0; G.overheated = false;
+    G.odT -= dt; G.od = Math.max(0, G.odT / G.odMax * 100);
     if (G.odT <= 0) { G.odActive = false; body.classList.remove('od'); D.od.classList.remove('active'); }
   }
 
@@ -603,10 +634,6 @@ function update(dt) {
   updateHud();
 }
 
-function ventSteam() {
-  const m = gun.out.muzzle;
-  (G.steam ||= []).push({ x: m.x + rand(-30, 30), y: m.y + rand(0, 60), vx: rand(-40, 40), vy: rand(-140, -60), r: rand(10, 24), t: 0, life: rand(0.6, 1.1) });
-}
 
 // ================================================================ HUD
 const hudCache = {};
@@ -621,9 +648,25 @@ function updateHud() {
     hudCache.hp = hp; const pc = hp / G.maxHp * 100;
     D.syncFill.style.width = pc + '%'; D.syncVal.textContent = G.maxHp === 100 ? hp : hp; D.syncBar.classList.toggle('low', pc <= 30);
   }
-  const ht = Math.round(G.heat);
-  if (hudCache.ht !== ht) { hudCache.ht = ht; D.heatFill.style.height = `calc(${ht}% - 2px)`; D.heatVal.textContent = String(ht).padStart(3, '0'); }
-  D.heat.classList.toggle('over', G.overheated);
+  // ammo counter + reload button ring
+  const WP = weapon(), am = G.odActive ? -1 : G.ammo;
+  if (hudCache.am !== am || hudCache.amx !== WP.mag) {
+    hudCache.am = am; hudCache.amx = WP.mag;
+    D.ammoN.textContent = am < 0 ? '∞' : String(am).padStart(2, '0');
+    D.ammoMax.textContent = '/' + WP.mag;
+    if (D.ammoTicks.childElementCount !== WP.mag) D.ammoTicks.innerHTML = '<i></i>'.repeat(WP.mag);
+    const kids = D.ammoTicks.children;
+    for (let i = 0; i < kids.length; i++) kids[i].classList.toggle('off', am >= 0 && i >= am);
+  }
+  const st = G.rl >= 0 ? (G.rl < RL.seat ? 'rl' : 'ok') : G.odActive ? 'inf' : G.ammo === 0 ? 'empty' : G.ammo <= Math.ceil(WP.mag * 0.25) ? 'low' : '';
+  if (hudCache.ast !== st) {
+    hudCache.ast = st;
+    D.ammo.className = 'ammo ' + st;
+    D.ammoLbl.textContent = { rl: 'RELOADING', ok: 'LOCKED', inf: 'LIMIT ∞', empty: 'EMPTY', low: 'LOW AMMO', '': 'AMMO' }[st];
+    D.reload.classList.toggle('need', st === 'low' || st === 'empty');
+  }
+  D.reload.classList.toggle('busy', G.rl >= 0);
+  D.rlRing.style.strokeDashoffset = 276.5 * (G.rl >= 0 ? 1 - Math.min(1, G.rl / RL.ready) : 1);
   const od = Math.round(G.od);
   if (hudCache.od !== od) { hudCache.od = od; D.odRing.style.strokeDashoffset = 276.5 * (1 - od / 100); }
   D.od.classList.toggle('ready', G.od >= 100 && !G.odActive);
@@ -644,6 +687,14 @@ function updateHud() {
       D.vbFoeHp.parentNode.parentNode.classList.toggle('low', fh <= 30);
     }
     D.vbFoeBar.classList.toggle('on', !!G.foe.barrier);
+    if (G.kind === 'versus') {
+      const frl = performance.now() < (G.foe.rlUntil || 0);
+      if (hudCache.frl !== frl) {
+        hudCache.frl = frl;
+        D.vbFoeTag.textContent = frl ? 'RELOADING — 지금이야!' : (WPN[G.foe.weapon] || WPN.rifle).name + ' · ENEMY';
+        D.vbFoeTag.classList.toggle('rl', frl);
+      }
+    }
     setTxt(D.vbFoeName, 'fn', G.foe.name);
     if (G.kind === 'versus') {
       const bc = G.bar.cd > 0 ? G.bar.cd / PV.barrierCd : 0;
@@ -695,9 +746,10 @@ function render(dt) {
   ctx.save();
   ctx.translate(shx * 0.5, shy * 0.5);
   gun.draw(ctx, W, H, {
-    aim: G.aimBlend, recoil: G.recoil, swayX: G.sway.x, swayY: G.sway.y, heat: G.heat / 100, overheated: G.overheated,
+    aim: G.aimBlend, recoil: G.recoil, swayX: G.sway.x, swayY: G.sway.y,
     od: G.odActive, flash: G.gunFlash, flashRGB: G.odActive ? [255, 60, 60] : [120, 255, 160], t: G.realT,
     ready: clamp(1 - G.fireCd / (G.odActive ? weapon().cdOd : weapon().cd), 0, 1),
+    ammo: G.ammo, mag: weapon().mag, rl: G.rl, env: G.sim ? bg : cam, dt: Math.min(0.05, dt),
   });
   drawMuzzle();
   drawSteam();
@@ -1293,7 +1345,7 @@ function drawCrosshair() {
   const aim = G.aimBlend;
   const red = !!lock || !!G.personLock;
   const col = G.odActive ? '255,60,80' : red ? '255,50,70' : '140,255,90';
-  const spread = lerp(16 + G.heat * 0.16, 6, aim) + G.recoil * 10;
+  const spread = lerp(16, 6, aim) + G.recoil * 10;
   ctx.strokeStyle = `rgba(${col},.95)`; ctx.fillStyle = `rgba(${col},.95)`; ctx.lineWidth = 2;
   // cross ticks
   for (let i = 0; i < 4; i++) {
@@ -1354,7 +1406,45 @@ function drawCrosshair() {
     ctx.fillText(`RNG ${lock.sz.toFixed(1)}m`, lx, ly + 12);
     ctx.fillText(lock.shield > 0 ? 'BARRIER ' + Math.ceil(lock.shield / lock.maxShield * 100) + '%' : 'HP ' + Math.ceil(lock.hp / lock.maxHp * 100) + '%', lx, ly + 24);
   }
+  drawReloadReticle(cx, cy);
   ctx.restore();
+}
+
+// reload progress around the crosshair + "RELOADED" pop + low ammo nag
+function drawReloadReticle(cx, cy) {
+  const WP = weapon();
+  ctx.textAlign = 'center';
+  if (G.rl >= 0 && G.rl < RL.ready) {
+    const p = Math.min(1, G.rl / RL.seat), R = 30;
+    const empty = G.rl < RL.seat;
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.18)';
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = empty ? 'rgba(255,178,26,.95)' : 'rgba(140,255,90,.95)';
+    ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + TAU * p); ctx.stroke();
+    // segmented cells filling up
+    for (let i = 0; i < 12; i++) {
+      const a = -Math.PI / 2 + i / 12 * TAU + 0.08, on = i / 12 < p;
+      ctx.strokeStyle = on ? (empty ? 'rgba(255,178,26,.9)' : 'rgba(140,255,90,.9)') : 'rgba(255,255,255,.12)';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(cx, cy, R + 8, a, a + TAU / 12 - 0.16); ctx.stroke();
+    }
+    ctx.font = `700 12px ${fontC}`; ctx.fillStyle = empty ? '#ffb21a' : '#8cff5a';
+    if (empty && Math.sin(G.realT * 18) > -0.3) ctx.fillText('RELOADING', cx, cy + R + 26);
+  } else if (G.rlFlash > 0) {
+    const k = G.rlFlash, s = 1 + (1 - k) * 0.25;
+    ctx.save(); ctx.globalAlpha *= Math.min(1, k * 2.5);
+    ctx.translate(cx, cy + 50); ctx.scale(s, s);
+    ctx.font = `italic 800 20px ${fontC}`; ctx.fillStyle = G.odActive ? '#ff4060' : '#8cff5a';
+    ctx.shadowColor = 'rgba(140,255,90,.8)'; ctx.shadowBlur = 12;
+    ctx.fillText('RELOADED', 0, 0);
+    ctx.shadowBlur = 0; ctx.font = `600 10px ${fontC}`; ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.fillText(`${WP.name} · ${G.ammo}/${WP.mag}`, 0, 14);
+    ctx.restore();
+  } else if (!G.odActive && G.ammo <= Math.ceil(WP.mag * 0.25)) {
+    ctx.font = `700 11px ${fontC}`;
+    ctx.fillStyle = G.ammo === 0 ? '#ff3050' : '#ffb21a';
+    if (G.ammo > 0 || Math.sin(G.realT * 14) > 0) ctx.fillText(G.ammo === 0 ? 'EMPTY — RELOAD' : `LOW AMMO · ${G.ammo}`, cx, cy + 62);
+  }
 }
 
 const scopeAmount = () => weapon().beam ? clamp((G.aimBlend - 0.35) / 0.5, 0, 1) : 0;
@@ -1509,9 +1599,9 @@ function drawScreenFx() {
 // ================================================================ person modes (shoot real people through the camera)
 // weapons: rifle = HX-02 full-auto carbine, sniper = LX-09 charged long rifle
 const WPN = {
-  rifle: { name: 'HX-02', body: 25, head: 50, cd: 0.15, cdOd: 0.09, pveCd: 0.105, pveCdOd: 0.07, heat: 8, pveHeat: 6.2, spread: 5, adsSpread: 1.5,
+  rifle: { name: 'HX-02', body: 25, head: 50, cd: 0.15, cdOd: 0.09, pveCd: 0.105, pveCdOd: 0.07, mag: 30, reload: 1.35, spread: 5, adsSpread: 1.5,
     zoom: 1.6, pveZoom: 1.75, pveDmg: 1, kick: 1, tracer: 0.07, beam: false },
-  sniper: { name: 'LX-09', body: 90, head: 180, cd: 0.95, cdOd: 0.55, pveCd: 0.7, pveCdOd: 0.4, heat: 30, pveHeat: 24, spread: 16, adsSpread: 0,
+  sniper: { name: 'LX-09', body: 90, head: 180, cd: 0.95, cdOd: 0.55, pveCd: 0.7, pveCdOd: 0.4, mag: 5, reload: 1.6, spread: 16, adsSpread: 0,
     zoom: 2.5, pveZoom: 2.8, pveDmg: 6, kick: 1.9, tracer: 0.28, beam: true },
 };
 const weapon = () => WPN[G.weapon] || WPN.rifle;
@@ -1758,7 +1848,7 @@ function personUpdate(dt) {
 
 function resetCombat() {
   Object.assign(G, {
-    heat: 0, overheated: false, overT: 0, coolDelay: 0, fireCd: 0, combo: 0, comboT: 0,
+    ammo: weapon().mag, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0, combo: 0, comboT: 0,
     enemies: [], bolts: [], parts: [], rings: [], pillars: [], texts: [], tracers: [], ebeams: [], cracks: [], portals: [], steam: [],
     shake: 0, flash: 0, hurtFlash: 0, hitstop: 0, slowmo: 0, timeScale: 1, boss: null, ended: false, endAt: 0,
     persons: [], personLock: null, lockId: 0, menuOpen: false, syncT: 0, lastHit: null, rebootT: 0, overDone: false,
@@ -1816,7 +1906,7 @@ function beginRound(n) {
   G.left = PV.roundTime;
   const final = n >= 3;
   D.vbRound.textContent = final ? 'FINAL ROUND' : 'ROUND ' + n;
-  D.vbMeTag.textContent = 'P' + (net && net.isHost ? 1 : 2) + ' · ' + weapon().name; D.vbFoeTag.textContent = (WPN[G.foe.weapon] || WPN.rifle).name + ' · ENEMY';
+  D.vbMeTag.textContent = 'P' + (net && net.isHost ? 1 : 2) + ' · ' + weapon().name; D.vbFoeTag.textContent = (WPN[G.foe.weapon] || WPN.rifle).name + ' · ENEMY'; G.foe.rlUntil = 0; hudCache.frl = false;
   updateWins();
   showPlayHud();
   showCard({ small: final ? 'FINAL ROUND' : 'ROUND ' + n, big: `제${n}전`, sub: `VS  ${G.foe.name}` });
@@ -1920,6 +2010,7 @@ function onNetData(m) {
       G.foe.barrier = !!m.bar; G.foe.od = !!m.od;
       break;
     case 'od': if (G.mode === 'play') { alertText('WARNING — 敵 LIMIT RELEASE', '#ff2050'); Sfx.alarm(2); } break;
+    case 'rl': G.foe.rlUntil = performance.now() + 1500; break;
     case 'ko': if (net.isHost) hostRoundEnd(me(), 'ko'); break;
     case 'roundEnd': if (!net.isHost) applyRoundEnd(m.winner, m.why); break;
     case 'rematch':
@@ -2210,6 +2301,7 @@ press(D.od, activateOd);
 press(D.pause, pause);
 press(D.gyro, () => { setGyro(!G.gyroOn); Sfx.ui(); });
 press(D.barrier, activateBarrier);
+press(D.reload, () => { if (!startReload() && G.rl < 0) Sfx.ui(600); });
 
 // joystick
 let joyId = null;
@@ -2277,6 +2369,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); activateOd(); }
   if (e.code === 'Escape' || e.code === 'KeyP') { (G.mode === 'paused' || G.menuOpen) ? resume() : pause(); }
   if (e.code === 'KeyQ') activateBarrier();
+  if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyF' || e.code === 'Enter') input.fire = true;
   if (e.code === 'ShiftLeft') G.aim = true;
   keyJoy();
@@ -2306,6 +2399,7 @@ function setWeapon(w) {
   G.weapon = w === 'sniper' ? 'sniper' : 'rifle';
   localStorage.setItem('yg-weapon', G.weapon);
   gun.setKind(G.weapon);
+  G.ammo = weapon().mag; G.rl = -1;
   document.querySelectorAll('.arm').forEach(el => { const on = el.dataset.w === G.weapon; el.classList.toggle('on', on); el.setAttribute('aria-checked', on); });
 }
 document.querySelectorAll('.arm').forEach(el => el.addEventListener('click', () => { Sfx.init(); Sfx.reload(); setWeapon(el.dataset.w); }));

@@ -83,6 +83,50 @@ export const Sfx = {
     tone('sine', 300, 1400, 0.22, 0.07);
     tone('triangle', 1800, 2200, 0.05, 0.06, undefined, T() + 0.2);
   },
+  // ---- magazine reload: release whine -> blow-out -> slam -> charge-up rack
+  reloadStart() {
+    if (!ok()) return;
+    tone('square', 900, 2400, 0.12, 0.05);
+    noise(0.06, 0.25, 'bandpass', 3000, 2000, 3);
+    tone('sine', 1200, 300, 0.18, 0.07, sfx, T() + 0.05);
+  },
+  magOut() {
+    if (!ok()) return;
+    noise(0.04, 0.6, 'highpass', 4000, 2500, 1);                 // latch
+    tone('square', 260, 90, 0.08, 0.25);
+    noise(0.55, 0.5, 'bandpass', 6000, 900, 0.7, sfx, T() + 0.02); // pressurised vent
+    tone('sawtooth', 180, 40, 0.35, 0.25, sfx, T() + 0.02);         // energy dumping
+    tone('sine', 2400, 600, 0.3, 0.06, sfx, T() + 0.03);
+  },
+  magIn() {
+    if (!ok()) return;
+    tone('sine', 140, 45, 0.28, 0.95);                             // body thump
+    noise(0.05, 0.9, 'lowpass', 6000, 900, 0.8);                    // metal slam
+    tone('square', 700, 320, 0.05, 0.25);
+    noise(0.03, 0.5, 'highpass', 6000, 4000, 1, sfx, T() + 0.06);   // lock click
+    tone('triangle', 2600, 2600, 0.04, 0.12, sfx, T() + 0.06);
+    tone('sawtooth', 120, 1800, 0.32, 0.14, sfx, T() + 0.08);       // cells energise
+    tone('sine', 600, 3200, 0.3, 0.07, sfx, T() + 0.1);
+  },
+  rack() {
+    if (!ok()) return;
+    noise(0.05, 0.7, 'bandpass', 2500, 1200, 1.5);
+    tone('square', 480, 180, 0.06, 0.25);
+    noise(0.04, 0.6, 'highpass', 5000, 3000, 1, sfx, T() + 0.07);
+    tone('square', 1900, 1900, 0.05, 0.1, sfx, T() + 0.08);
+    noise(0.35, 0.25, 'highpass', 7000, 2500, 0.6, sfx, T() + 0.08); // vent hiss
+    tone('sine', 1500, 2600, 0.12, 0.06, sfx, T() + 0.14);
+    tone('sine', 2600, 2600, 0.12, 0.05, sfx, T() + 0.26);
+  },
+  dry() {
+    if (!ok()) return;
+    noise(0.03, 0.4, 'highpass', 5000, 3500, 1);
+    tone('square', 1300, 900, 0.03, 0.08);
+  },
+  lowAmmo() {
+    if (!ok()) return;
+    tone('square', 3000, 3000, 0.025, 0.035);
+  },
   hit(crit) {
     if (!ok()) return;
     tone('triangle', crit ? 2600 : 1900, 800, 0.06, crit ? 0.3 : 0.18);
@@ -152,11 +196,6 @@ export const Sfx = {
     if (!ok()) return;
     tone('square', 1800, 3600, 0.12, 0.12);
     tone('square', 2400, 4800, 0.12, 0.08, sfx, T() + 0.07);
-  },
-  overheat() {
-    if (!ok()) return;
-    noise(1.1, 0.4, 'highpass', 5000, 1500, 0.5);
-    tone('square', 900, 200, 0.4, 0.12);
   },
   odStart() {
     if (!ok()) return;

@@ -1,7 +1,7 @@
 {
-  "name": "요격선 INTERCEPT LINE",
-  "short_name": "요격선",
-  "description": "카메라로 보이는 현실 공간에 이형체가 강림한다. 브라우저 AR 슈팅 게임.",
+  "name": "헥사 스트라이크 HEXA STRIKE",
+  "short_name": "HEXA STRIKE",
+  "description": "폰 카메라에 비친 진짜 사람을 쏘는 SF 슈팅 게임. 설치 없이 브라우저에서 바로.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
@@ -9,8 +9,20 @@
   "background_color": "#000000",
   "theme_color": "#000000",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
   ]
 }

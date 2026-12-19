@@ -62,7 +62,7 @@ body.glitch #hud{animation:glitch .25s steps(2) 2}
 .hud-timer{font-weight:600;font-style:italic;font-size:22px;line-height:40px;text-shadow:0 0 6px rgba(0,0,0,.8);letter-spacing:.04em}
 .hud-timer small{font-size:13px;opacity:.75}
 .hud-score{display:flex;flex-direction:column;line-height:1;margin-top:4px}
-.hud-score label,.hud-sync label,.heat label{font-size:10px;letter-spacing:.2em;color:var(--amber);font-weight:600}
+.hud-score label,.hud-sync label,.ammo label{font-size:10px;letter-spacing:.2em;color:var(--amber);font-weight:600}
 .hud-score span{font-size:20px;font-weight:700;letter-spacing:.06em;text-shadow:0 0 8px rgba(255,140,0,.6)}
 .hud-sync{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:3px;margin-top:4px}
 .sync-bar{width:120px;height:10px;transform:skewX(-25deg);border:1px solid rgba(140,255,58,.7);background:rgba(0,0,0,.4)}
@@ -81,6 +81,7 @@ body.glitch #hud{animation:glitch .25s steps(2) 2}
 .vb-side.me .vb-name em{color:var(--green)}
 .vb-side.foe{align-items:flex-end}
 .vb-side.foe .vb-name em{color:var(--red)}
+.vb-side.foe .vb-name em.rl{color:var(--amber);animation:blink .3s infinite}
 .vb-track{position:relative;width:100%;height:12px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);overflow:hidden}
 .vb-side.me .vb-track{transform:skewX(-28deg)}
 .vb-side.foe .vb-track{transform:skewX(28deg)}
@@ -120,14 +121,24 @@ body.person .mission{top:calc(var(--sat) + 92px)}
 #bossHp{background:linear-gradient(90deg,#8a0016,var(--red));box-shadow:0 0 12px var(--red);width:100%}
 #bossShield{background:repeating-linear-gradient(90deg,var(--amber) 0 6px,var(--orange) 6px 8px);opacity:.85;width:100%;height:40%;top:auto}
 
-.heat{position:absolute;left:calc(var(--sal) + 12px);top:50%;transform:translateY(-62%);display:flex;flex-direction:column;align-items:center;gap:5px}
-.heat-track{width:10px;height:min(30vh,210px);border:1px solid rgba(255,255,255,.5);position:relative;background:rgba(0,0,0,.4)}
-.heat-track::before{content:"";position:absolute;left:-6px;right:-6px;top:20%;height:1px;background:var(--red);z-index:1}
-.heat-track::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 9px,rgba(0,0,0,.6) 9px 11px)}
-.heat-track i{position:absolute;left:1px;right:1px;bottom:1px;height:0;background:linear-gradient(0deg,var(--cyan),var(--amber) 60%,var(--red));box-shadow:0 0 8px var(--amber)}
-.heat.over .heat-track{border-color:var(--red);animation:blink .2s infinite}
-#heatVal{font-size:13px;font-weight:700;font-style:italic}
-#hud .heat em{font-size:10px}
+.ammo{position:absolute;left:calc(var(--sal) + 12px);top:50%;transform:translateY(-62%);display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.ammo label{white-space:nowrap}
+.a-num{font-family:var(--cond);line-height:1;white-space:nowrap}
+.a-num b{font-size:34px;font-weight:700;font-style:italic;color:#fff;text-shadow:0 0 12px rgba(140,255,58,.45)}
+.a-num span{font-size:13px;font-weight:600;color:rgba(255,255,255,.55);margin-left:2px}
+.a-ticks{display:flex;flex-direction:column-reverse;gap:2px;width:16px;height:min(24vh,170px);padding:2px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35)}
+.a-ticks i{flex:1;min-height:1px;background:var(--green);box-shadow:0 0 6px rgba(140,255,58,.7);transition:background .1s}
+.a-ticks i.off{background:rgba(255,255,255,.08);box-shadow:none}
+#hud .ammo em{font-size:10px;color:rgba(255,255,255,.6)}
+.ammo.low .a-num b{color:var(--amber);text-shadow:0 0 12px rgba(255,178,26,.6)}
+.ammo.low .a-ticks i:not(.off){background:var(--amber);box-shadow:0 0 6px var(--amber)}
+.ammo.empty .a-num b{color:var(--red);animation:blink .3s infinite}
+.ammo.empty .a-ticks{border-color:var(--red)}
+.ammo.rl label{color:#fff;animation:blink .25s infinite}
+.ammo.rl .a-ticks i{background:rgba(255,255,255,.08);box-shadow:none}
+.ammo.ok .a-num b{color:var(--green);text-shadow:0 0 18px var(--green)}
+.ammo.inf .a-num b{color:var(--red);text-shadow:0 0 14px var(--red)}
+.ammo.inf .a-ticks i{background:var(--red);box-shadow:0 0 6px var(--red)}
 
 .combo{position:absolute;right:calc(var(--sar) + 16px);top:36%;text-align:right;opacity:0;transition:opacity .2s;transform-origin:right center}
 .combo.on{opacity:1}
@@ -166,6 +177,11 @@ body.person .mission{top:calc(var(--sat) + 92px)}
 .cbtn.od.ready{color:#fff;border-color:var(--red);background:radial-gradient(circle,rgba(255,40,70,.55),rgba(80,0,10,.4));animation:odready .5s infinite alternate}
 .cbtn.od.active{color:#fff;border-color:#fff;background:rgba(255,20,50,.75)}
 @keyframes odready{from{box-shadow:0 0 6px var(--red)}to{box-shadow:0 0 30px var(--red),0 0 4px #fff inset}}
+.cbtn.reload{right:calc(var(--sar) + 152px);bottom:calc(var(--sab) + 34px);width:70px;height:70px;border-color:rgba(140,255,58,.7);color:var(--green)}
+.cbtn.reload b{font-size:10px}
+.cbtn.reload .ring{stroke:var(--green);stroke-dashoffset:276.5;filter:drop-shadow(0 0 4px var(--green))}
+.cbtn.reload.need{border-color:var(--amber);color:var(--amber);background:rgba(255,150,30,.18);animation:odready .5s infinite alternate}
+.cbtn.reload.busy{background:rgba(140,255,58,.18);color:#fff}
 .cbtn.barrier{display:none;left:calc(var(--sal) + 32px);bottom:calc(var(--sab) + 160px);width:76px;height:76px;border-color:rgba(255,178,26,.9);color:var(--amber)}
 .cbtn.barrier .ring{stroke:var(--amber);stroke-dashoffset:0}
 .cbtn.barrier.cool{opacity:.5}
@@ -261,11 +277,11 @@ body.person #pRecenter{display:none}
 .hero{position:relative;width:100%;max-width:460px;margin-top:auto;padding:0 4px}
 .h-kicker{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-weight:900;font-size:15px;letter-spacing:.45em}
 .h-kicker i{flex:0 0 26px;height:2px;background:var(--red)}
-.h-kicker .en{font-family:var(--cond);font-weight:500;font-size:10px;letter-spacing:.35em;color:rgba(255,255,255,.5)}
-.h-title{font-family:var(--serif);font-weight:900;font-size:clamp(84px,27vw,150px);line-height:1;letter-spacing:-.03em;margin:8px 0 2px -4px;
-  transform:scaleX(.86);transform-origin:left;color:#fff;text-shadow:0 0 50px rgba(255,140,60,.3);animation:titleflick 6s infinite}
+.h-kicker .en{font-family:var(--sans);font-weight:700;font-size:11px;letter-spacing:.3em;color:rgba(255,255,255,.6)}
+.h-title{font-family:var(--cond);font-weight:700;font-style:italic;font-size:clamp(96px,33vw,170px);line-height:.92;letter-spacing:.01em;margin:6px 0 0 -6px;
+  transform:skewX(-4deg);transform-origin:left;color:#fff;text-shadow:0 0 50px rgba(255,140,60,.3);animation:titleflick 6s infinite}
 @keyframes titleflick{0%,93%,100%{opacity:1}94%{opacity:.35}95%{opacity:1}97%{opacity:.6}}
-.h-en{white-space:nowrap;font-family:var(--serif);font-weight:900;font-size:clamp(18px,6vw,30px);letter-spacing:.3em;color:#fff}
+.h-en{white-space:nowrap;font-family:var(--cond);font-weight:700;font-style:italic;font-size:clamp(34px,12.5vw,62px);line-height:1;letter-spacing:.38em;color:var(--orange);text-shadow:0 0 30px rgba(255,122,0,.45)}
 .h-en span{color:var(--orange)}
 .h-tag{margin-top:10px;font-size:14px;font-weight:500;color:rgba(255,255,255,.65)}
 
@@ -427,9 +443,9 @@ button.opt{background:linear-gradient(100deg,var(--orange),#e05200);color:#14080
   .title{display:grid;grid-template-columns:1fr minmax(0,400px);grid-template-rows:auto 1fr auto;column-gap:28px;align-items:center;justify-items:stretch}
   .sysbar{grid-column:1/3}
   .hero{grid-column:1;grid-row:2;margin:0}
-  .h-title{font-size:min(26vh,110px)}
+  .h-title{font-size:min(28vh,120px)}
   .h-tag{margin-top:4px}
-  .h-en{font-size:min(5.5vh,22px);letter-spacing:.22em}
+  .h-en{font-size:min(10vh,44px);letter-spacing:.34em}
   .title{grid-template-rows:auto 1fr auto auto}
   .hero{align-self:end}
   .arms{grid-column:1;grid-row:3;margin:4px 0 0}
@@ -459,7 +475,9 @@ button.opt{background:linear-gradient(100deg,var(--orange),#e05200);color:#14080
   .r-btns{flex-direction:row}
   .r-btns .cta{padding:10px}
   .r-btns .ghost-btn{padding:10px}
-  .heat-track{height:28vh}
+  .a-ticks{height:26vh}
+  #hud .ammo em{display:none}
+  .a-num b{font-size:26px}
   .cbtn.aim{bottom:calc(var(--sab) + 150px)}
   body.person .cbtn.aim{bottom:calc(var(--sab) + 24px)}
   .cbtn.barrier{bottom:calc(var(--sab) + 134px)}

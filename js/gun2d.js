@@ -96,7 +96,7 @@ export function createGun() {
     ctx.font = '700 9px "Oswald",Arial,sans-serif';
     ctx.fillStyle = s.overheated ? `rgba(${rgb},1)` : s.od ? 'rgba(255,90,100,1)' : 'rgba(140,255,170,.9)';
     ctx.textAlign = 'left';
-    ctx.fillText(s.overheated ? 'OVERHEAT' : s.od ? 'LIMIT' : 'PLASMA', 252, 296);
+    ctx.fillText(s.overheated ? 'RELOAD' : s.od ? 'LIMIT' : 'PLASMA', 252, 296);
     ctx.textAlign = 'right';
     ctx.fillText(String(Math.round((1 - heat) * 100)).padStart(3, '0'), 348, 296);
 

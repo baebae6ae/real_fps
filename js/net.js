@@ -1,5 +1,5 @@
 // 1:1 peer-to-peer link between two phones (WebRTC via PeerJS; only the handshake goes through the free PeerJS server).
-const PREFIX = 'yogyeokseon-v1-';
+const PREFIX = 'hexastrike-v2-';
 
 function peerOptions() {
   // ?peer=host:port lets you point at a self-hosted PeerJS server (used for local testing)
