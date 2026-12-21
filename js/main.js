@@ -4,7 +4,7 @@ import { loadPose, detectPose, poseState } from './pose.js';
 import { Net, netErrorText } from './net.js';
 
 // ================================================================ utils
-const TAU = Math.PI * 2;
+const TAU = Math.PI * 2, PI = Math.PI;
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -124,9 +124,10 @@ const TYPES = {
 
 // ================================================================ game state
 const G = {
-  mode: 'title', sim: false, gyroOn: false, t: 0, realT: 0, weapon: localStorage.getItem('yg-weapon') === 'sniper' ? 'sniper' : 'rifle',
+  mode: 'title', sim: false, gyroOn: false, t: 0, realT: 0, weapon: localStorage.getItem('yg-weapon') || 'rifle',
   hp: 100, score: 0, combo: 0, comboT: 0, maxCombo: 0, shots: 0, hits: 0, kills: 0,
   ammo: 30, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0,
+  charge: 0, chargeFull: false, arc: { on: false, tick: 0, tgt: null, id: 0, x: 0, y: 0, chain: [] }, missiles: [], lastShot: -9,
   od: 0, odActive: false, odT: 0,
   aim: false, aimBlend: 0,
   wave: -1, waveT: 0, waveQueue: [], waveActive: false, betweenT: 0,
@@ -267,7 +268,7 @@ function gainOd(v) {
   if (!was && G.od >= 100) { alertText('LIMIT RELEASE READY', '#ff2050'); Sfx.ui(1800); }
 }
 
-function fire() {
+function fire(k = 1) {
   const od = G.odActive;
   const person = G.kind !== 'pve';
   const WP = weapon();
@@ -276,58 +277,335 @@ function fire() {
   const spread = (G.aimBlend > 0.6 ? WP.adsSpread : (person ? WP.spread : WP.spread * 1.8) + G.recoil * (person ? 3 : 5)) * (od ? 0.5 : 1);
   const an = rand(0, TAU), rr = Math.sqrt(Math.random()) * spread;
   const tx = W / 2 + Math.cos(an) * rr, ty = H / 2 + Math.sin(an) * rr;
-  if (person) { personShot(tx, ty, od); return; }
+  if (WP.fx === 'pellet') { firePellets(WP, od, person); return; }
+  if (WP.fx === 'missile') { launchMissile(WP, od, person, tx, ty); return; }
+  if (person) { personShot(tx, ty, od, k); return; }
 
-  // hit test: nearest target whose screen disc contains the shot point
-  const assist = (od ? 1.6 : 1.12) * (G.aimBlend > 0.6 ? 1.12 : 1);
-  let tgt = null, best = 1e9, isBolt = false;
+  shotFx(od, k);
+  // view kick
+  view.pitch += (od ? 0.004 : 0.0025) * (WP.fx === 'rail' ? 1 + k * 2 : 1);
+  view.yaw += rand(-0.002, 0.002);
+  const m = gun.out.muzzle;
+  if (WP.fx === 'rail') {
+    // the slug goes through everything under the crosshair, at any depth
+    const hits = pveTargetsAt(tx, ty, (od ? 1.6 : 1.25) * (1 + k * 0.3), true);
+    const dmg = lerp(WP.pveDmg, WP.pveDmgMax, k) * (od ? 3 : 1);
+    for (const h of hits) { if (h.bolt) killBolt(h.o); else hitEnemy(h.o, tx, ty, dmg); }
+    pushTracer(m.x, m.y, tx, ty, od, hits.length > 0, k);
+    return;
+  }
+  const h = pveTargetsAt(tx, ty, (od ? 1.6 : 1.12) * (G.aimBlend > 0.6 ? 1.12 : 1), false)[0];
+  if (h) { if (h.bolt) killBolt(h.o); else hitEnemy(h.o, tx, ty, (od ? 3 : 1) * WP.pveDmg); }
+  pushTracer(m.x, m.y, tx, ty, od, !!h, k);
+}
+
+// enemies / bolts whose screen disc contains the point; nearest first (all of them when `pierce`)
+function pveTargetsAt(tx, ty, assist, pierce) {
+  const out = [];
   for (const b of G.bolts) {
-    if (!b.on) continue;
+    if (!b.on || !b.alive) continue;
     const r = Math.max(14, b.sr * 1.6) * assist;
-    if ((tx - b.sx) ** 2 + (ty - b.sy) ** 2 < r * r && b.sz < best) { best = b.sz; tgt = b; isBolt = true; }
+    if ((tx - b.sx) ** 2 + (ty - b.sy) ** 2 < r * r) out.push({ o: b, bolt: true, z: b.sz });
   }
   for (const e of G.enemies) {
     if (!e.alive || !e.on || e.state === 'spawn') continue;
     const r = Math.max(16, e.sr * 1.05) * assist;
-    if ((tx - e.sx) ** 2 + (ty - e.sy) ** 2 < r * r && e.sz < best) { best = e.sz; tgt = e; isBolt = false; }
+    if ((tx - e.sx) ** 2 + (ty - e.sy) ** 2 < r * r) out.push({ o: e, bolt: false, z: e.sz });
   }
-
-  shotFx(od);
-  // view kick
-  view.pitch += od ? 0.004 : 0.0025;
-  view.yaw += rand(-0.002, 0.002);
-
-  const m = gun.out.muzzle;
-  let ex = tx, ey = ty;
-  if (tgt) {
-    if (isBolt) {
-      tgt.alive = false;
-      sparks(tgt, '255,140,60', 16, 10);
-      G.rings.push({ x: tgt.x, y: tgt.y, z: tgt.z, r0: 0.2, r1: 2.2, t: 0, life: 0.3, rgb: '255,140,60', w: 3 });
-      addText(tgt.x, tgt.y, tgt.z, 'INTERCEPT', '#ffb21a', 14, 0.6);
-      G.score += 80; addCombo(); gainOd(3); G.hits++;
-      Sfx.hit(false);
-      G.hitMarker = 0.14; G.hitCrit = false;
-    } else {
-      hitEnemy(tgt, tx, ty, (od ? 3 : 1) * WP.pveDmg);
-    }
-  }
-  G.tracers.push({ x0: m.x, y0: m.y, x1: ex, y1: ey, t: 0, life: od ? 0.16 : WP.tracer, od, hit: !!tgt, beam: WP.beam });
+  out.sort((a, b) => a.z - b.z);
+  return pierce ? out : out.slice(0, 1);
+}
+function killBolt(b) {
+  b.alive = false;
+  sparks(b, '255,140,60', 16, 10);
+  G.rings.push({ x: b.x, y: b.y, z: b.z, r0: 0.2, r1: 2.2, t: 0, life: 0.3, rgb: '255,140,60', w: 3 });
+  addText(b.x, b.y, b.z, 'INTERCEPT', '#ffb21a', 14, 0.6);
+  G.score += 80; addCombo(); gainOd(3); G.hits++;
+  Sfx.hit(false);
+  G.hitMarker = 0.14; G.hitCrit = false;
+}
+function pushTracer(x0, y0, x1, y1, od, hit, k = 1) {
+  const WP = weapon();
+  G.tracers.push({ x0, y0, x1, y1, t: 0, life: od && WP.fx !== 'rail' ? 0.16 : WP.tracer * (WP.fx === 'rail' ? 0.6 + 0.4 * k : 1), od, hit, fx: WP.fx, k });
 }
 
-function shotFx(od) {
+function shotFx(od, k = 1) {
   const WP = weapon();
-  G.recoil = Math.min(WP.beam ? 2 : 1.4, G.recoil + (od ? 1 : 0.75) * WP.kick);
-  G.gunFlash = 1;
-  G.shake = Math.max(G.shake, (od ? 7 : 2.5) * WP.kick);
-  if (WP.beam) { Sfx.snipe(od); vib(od ? 40 : 30); G.flash = Math.max(G.flash, 0.12); G.flashRGB = od ? [255, 60, 80] : [140, 255, 200]; }
-  else { Sfx.shot(od); if (od) vib(12); }
-  // LIMIT RELEASE = bottomless magazine
-  if (!od) {
-    G.ammo = Math.max(0, G.ammo - 1);
-    if (G.ammo === 0) G.autoRl = WP.beam ? 0.35 : 0.18;           // let the last shot land, then reload by itself
-    else if (G.ammo <= Math.ceil(WP.mag * 0.25)) Sfx.lowAmmo();
+  const kick = WP.kick * (WP.fx === 'rail' ? lerp(0.45, 1.25, k) : 1);
+  G.recoil = Math.min(WP.fx === 'pulse' ? 1.4 : 2, G.recoil + (od ? 1 : 0.75) * kick);
+  G.gunFlash = 1; G.lastShot = G.t;
+  G.shake = Math.max(G.shake, (od ? 7 : 2.5) * kick);
+  const rgb = od ? [255, 60, 80] : WP.rgb;
+  switch (WP.fx) {
+    case 'lance': Sfx.snipe(od); vib(od ? 40 : 30); G.flash = Math.max(G.flash, 0.12); G.flashRGB = od ? rgb : [140, 255, 200]; break;
+    case 'rail': Sfx.rail(k, od); vib(Math.round(15 + 35 * k)); G.flash = Math.max(G.flash, 0.06 + 0.16 * k); G.flashRGB = rgb; G.hitstop = Math.max(G.hitstop, 0.03 * k); break;
+    case 'pellet': Sfx.scatter(od); Sfx.pump(0.24); vib(od ? 35 : 25); G.flash = Math.max(G.flash, 0.08); G.flashRGB = rgb; break;
+    case 'missile': Sfx.launch(); vib(12); break;
+    default: Sfx.shot(od); if (od) vib(12);
   }
+  useAmmo(od);
+}
+// LIMIT RELEASE = bottomless magazine
+function useAmmo(od) {
+  if (od) return;
+  const WP = weapon();
+  G.ammo = Math.max(0, G.ammo - 1);
+  if (G.ammo === 0) G.autoRl = WP.fx === 'lance' || WP.fx === 'rail' ? 0.35 : 0.18;   // let the last shot land, then reload by itself
+  else if (G.ammo <= Math.ceil(WP.mag * 0.25) && (WP.fx !== 'arc' || G.ammo % 3 === 0)) Sfx.lowAmmo();
+}
+
+// ---- trigger handling per weapon type
+let chargeSnd = null, arcSnd = null;
+function dryFire() { if (G.rl < 0 && G.autoRl <= 0) { Sfx.dry(); G.fireCd = 0.25; startReload(); } }
+function updateTrigger(dt) {
+  const WP = weapon();
+  const ready = canShoot() && !reloadBusy() && G.fireCd <= 0;
+  const loaded = G.ammo > 0 || G.odActive;
+  if (WP.mode === 'charge') {
+    // hold: rails charge up · release: fire (a quick tap fires a weak shot)
+    if (input.fire && ready && loaded) {
+      if (G.charge === 0) { chargeSnd = Sfx.railCharge(); if (G.rl >= 0) G.rl = -1; }
+      G.charge = Math.min(1, G.charge + dt / (WP.chargeT * (G.odActive ? 0.55 : 1)));
+      chargeSnd.set(G.charge);
+      if (G.charge >= 1 && !G.chargeFull) { G.chargeFull = true; Sfx.lockOn(); vib(10); }
+    } else if (G.charge > 0) {
+      const k = Math.max(0.08, G.charge);
+      stopCharge();
+      if (!input.fire && canShoot() && !reloadBusy()) fire(k);
+    } else if (input.fire && ready && !loaded) dryFire();
+    return;
+  }
+  if (WP.mode === 'arc') {
+    if (input.fire && canShoot() && !reloadBusy() && loaded) {
+      if (!G.arc.on) { G.arc.on = true; G.arc.tick = 0; G.arc.id = 0; G.arc.tgt = null; arcSnd = Sfx.arcStart(); if (G.rl >= 0) G.rl = -1; }
+      G.arc.tick -= dt;
+      let n = 0;
+      while (G.arc.on && G.arc.tick <= 0 && n++ < 3) { G.arc.tick += WP.tick * (G.odActive ? 0.6 : 1); arcTick(WP); }
+      if (G.arc.on && !G.odActive && G.ammo <= 0) stopArc();
+    } else {
+      if (G.arc.on) stopArc();
+      if (input.fire && ready && !loaded) dryFire();
+    }
+    return;
+  }
+  if (input.fire && ready) {
+    if (loaded) {
+      if (G.rl >= 0) G.rl = -1;          // fire cancels the last bit of the settle animation
+      fire();
+    } else dryFire();
+  }
+}
+function stopCharge() { G.charge = 0; G.chargeFull = false; if (chargeSnd) { chargeSnd.stop(); chargeSnd = null; } }
+function stopArc() { G.arc.on = false; G.arc.tgt = null; G.arc.chain = []; if (arcSnd) { arcSnd.stop(); arcSnd = null; } }
+function stopWeaponLoops() { stopCharge(); stopArc(); }
+
+// ---- SG-04: pellets
+function firePellets(WP, od, person) {
+  shotFx(od);
+  const u = Math.min(W, H) / 400;
+  const R = (G.aimBlend > 0.6 ? WP.adsSpread : WP.spread) * u * (od ? 0.75 : 1) * (person ? 1 : 1.3);
+  const m = gun.out.muzzle, rot = rand(0, TAU);
+  const byTarget = new Map();
+  let anyHit = false;
+  for (let i = 0; i < WP.pellets; i++) {
+    const a = rot + (i / (WP.pellets - 1)) * TAU, r = i === 0 ? rand(0, R * 0.15) : R * rand(0.45, 1);
+    const x = W / 2 + Math.cos(a) * r, y = H / 2 + Math.sin(a) * r * 0.85;
+    let hit = false;
+    if (person) {
+      const h = hitPerson(x, y);
+      if (h) {
+        hit = true;
+        const acc = byTarget.get(h.p) || { h, dmg: 0, n: 0, head: false, x, y };
+        acc.dmg += (h.head ? WP.head : WP.body) * (od ? 2 : 1); acc.n++; acc.head = acc.head || h.head;
+        if (h.head) { acc.x = x; acc.y = y; }
+        byTarget.set(h.p, acc);
+      }
+    } else {
+      const t = pveTargetsAt(x, y, od ? 1.4 : 1.05, false)[0];
+      if (t) {
+        hit = true;
+        const acc = byTarget.get(t.o) || { t, dmg: 0, n: 0, x, y };
+        acc.dmg += WP.pveDmg * (od ? 3 : 1); acc.n++;
+        if (Math.hypot(x - W / 2, y - H / 2) < Math.hypot(acc.x - W / 2, acc.y - H / 2)) { acc.x = x; acc.y = y; }
+        byTarget.set(t.o, acc);
+      }
+    }
+    anyHit = anyHit || hit;
+    G.tracers.push({ x0: m.x + rand(-4, 4), y0: m.y + rand(-4, 4), x1: x, y1: y, t: 0, life: WP.tracer * rand(0.8, 1.3), od, hit, fx: 'pellet', k: 1 });
+  }
+  if (!person) { view.pitch += od ? 0.006 : 0.004; view.yaw += rand(-0.003, 0.003); }
+  // one damage event per target, so the opponent's phone gets one hit message per blast
+  for (const acc of byTarget.values()) {
+    if (person) personDamage({ ...acc.h, head: acc.head }, Math.round(acc.dmg), acc.x, acc.y, { tag: acc.n > 1 ? `×${acc.n}` : '' });
+    else if (acc.t.bolt) killBolt(acc.t.o);
+    else hitEnemy(acc.t.o, acc.x, acc.y, acc.dmg);
+  }
+}
+
+// ---- AC-7: arc lightning
+// target nearest the crosshair inside the lock radius (sticky to the current one)
+function arcPick(WP) {
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) * WP.lockR;
+  if (G.kind !== 'pve') {
+    let best = null, bd = 1e9;
+    for (const p of G.persons) {
+      const under = hitPerson(cx, cy);
+      const dh = Math.hypot(p.head.x - cx, p.head.y - cy) - p.head.r, db = Math.hypot(p.cx - cx, p.cy - cy) - p.sw * 0.5;
+      let d = under && under.p === p ? -1 : Math.min(dh, db);
+      if (p.id && p.id === G.arc.id) d -= R * 0.35;
+      if (d < R && d < bd) { bd = d; best = p; }
+    }
+    return best ? { p: best } : null;
+  }
+  let best = null, bd = 1e9;
+  for (const b of G.bolts) {
+    if (!b.on || !b.alive) continue;
+    const d = Math.hypot(b.sx - cx, b.sy - cy) - 10;
+    if (d < R * 1.2 && d < bd) { bd = d - R; best = { b }; }       // incoming bolts take priority
+  }
+  for (const e of G.enemies) {
+    if (!e.alive || !e.on || e.state === 'spawn') continue;
+    let d = Math.hypot(e.sx - cx, e.sy - cy) - e.sr;
+    if (e === G.arc.tgt?.e) d -= R * 0.35;
+    if (d < R && d < bd) { bd = d; best = { e }; }
+  }
+  return best;
+}
+function arcTick(WP) {
+  const od = G.odActive;
+  G.shots++;
+  G.gunFlash = Math.max(G.gunFlash, 0.55); G.lastShot = G.t;
+  G.recoil = Math.min(0.6, G.recoil + WP.kick);
+  G.shake = Math.max(G.shake, od ? 2.5 : 1.2);
+  useAmmo(od);
+  const tg = arcPick(WP);
+  const prevId = G.arc.id;
+  G.arc.tgt = tg; G.arc.chain = [];
+  if (arcSnd) arcSnd.set(!!tg);
+  if (!tg) { G.arc.id = 0; return; }
+  if (Math.random() < 0.5) Sfx.zap();
+  if (tg.p) {
+    const p = tg.p;
+    G.arc.id = p.id || 0;
+    if (p.id !== prevId) Sfx.lockOn();
+    const cx = W / 2, cy = H / 2;
+    const head = Math.hypot(p.head.x - cx, p.head.y - cy) < p.head.r * 1.6;
+    const x = head ? p.head.x : p.cx + rand(-0.15, 0.15) * p.sw, y = head ? p.head.y : p.cy + rand(-0.2, 0.2) * p.sw;
+    G.arc.x = x; G.arc.y = y;
+    personDamage({ p, head, x, y }, (head ? WP.head : WP.body) * (od ? 2 : 1), x, y, { quiet: true });
+    return;
+  }
+  if (tg.b) { G.arc.x = tg.b.sx; G.arc.y = tg.b.sy; killBolt(tg.b); G.arc.tgt = null; return; }
+  const e = tg.e, dmg = WP.pveDmg * (od ? 3 : 1);
+  G.arc.x = e.sx; G.arc.y = e.sy;
+  if (e !== G.lastArcE) { Sfx.lockOn(); G.lastArcE = e; }
+  hitEnemy(e, e.sx + rand(-0.2, 0.2) * e.sr, e.sy + rand(-0.2, 0.2) * e.sr, dmg, true);
+  // chain to the nearest neighbours
+  let from = e;
+  const used = new Set([e]);
+  for (let c = 0; c < WP.chain; c++) {
+    let nb = null, nd = Math.min(W, H) * 0.45;
+    for (const o of G.enemies) {
+      if (used.has(o) || !o.alive || !o.on || o.state === 'spawn') continue;
+      const d = Math.hypot(o.sx - from.sx, o.sy - from.sy);
+      if (d < nd) { nd = d; nb = o; }
+    }
+    if (!nb) break;
+    used.add(nb); G.arc.chain.push(nb);
+    hitEnemy(nb, nb.sx, nb.sy, dmg * 0.6, true);
+    from = nb;
+  }
+}
+
+// ---- MX-6: homing micro-missiles
+function missileLock(WP, person) {
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) * WP.lockR;
+  if (person) {
+    const under = hitPerson(cx, cy);
+    if (under) return { p: under.p, id: under.p.id };
+    let best = null, bd = R;
+    for (const p of G.persons) { const d = Math.hypot(p.cx - cx, p.cy - cy) - p.sw * 0.5; if (d < bd) { bd = d; best = p; } }
+    return best ? { p: best, id: best.id } : null;
+  }
+  let best = null, bd = R;
+  for (const e of G.enemies) {
+    if (!e.alive || !e.on || e.state === 'spawn') continue;
+    const d = Math.hypot(e.sx - cx, e.sy - cy) - e.sr;
+    if (d < bd) { bd = d; best = e; }
+  }
+  return best ? { e: best } : null;
+}
+function launchMissile(WP, od, person, tx, ty) {
+  shotFx(od);
+  const m = gun.out.muzzle, lock = missileLock(WP, person);
+  const side = G.missiles.length % 2 ? 1 : -1;
+  const ms = {
+    x0: m.x, y0: m.y, x: m.x, y: m.y, t: 0, life: WP.flight * rand(0.9, 1.1), od, lock,
+    tx: lock ? (lock.p ? lock.p.cx : lock.e.sx) : tx, ty: lock ? (lock.p ? lock.p.cy : lock.e.sy) : ty,
+    cx: m.x + side * rand(0.12, 0.3) * W - (m.x - W / 2) * 0.4, cy: m.y - rand(0.35, 0.6) * H,
+    trail: [], lost: false, wob: rand(0, TAU),
+  };
+  if (!lock) { ms.tx = tx; ms.ty = ty; }
+  G.missiles.push(ms);
+  if (!person) { view.pitch += 0.002; }
+}
+function missileTarget(ms) {
+  const L = ms.lock;
+  if (!L || ms.lost) return;
+  if (L.p) {
+    const p = G.persons.find(q => q.id && q.id === L.id) || (G.persons.length === 1 && !L.id ? G.persons[0] : null);
+    if (p) { ms.tx = p.cx; ms.ty = p.cy - p.sw * 0.1; L.p = p; } else ms.lost = true;
+  } else if (L.e) {
+    if (L.e.alive && L.e.on) { ms.tx = L.e.sx; ms.ty = L.e.sy; } else ms.lost = true;
+  }
+}
+function updateMissiles(dt) {
+  if (!G.missiles.length) return;
+  const WP = wpnOf('swarm'), person = G.kind !== 'pve';
+  for (const ms of G.missiles) {
+    ms.t += dt;
+    missileTarget(ms);
+    const k = Math.min(1, ms.t / ms.life), e = k * k * (3 - 2 * k) * 0.35 + k * 0.65;
+    const ix = (1 - e) * (1 - e) * ms.x0 + 2 * (1 - e) * e * ms.cx + e * e * ms.tx;
+    const iy = (1 - e) * (1 - e) * ms.y0 + 2 * (1 - e) * e * ms.cy + e * e * ms.ty;
+    const wob = Math.sin(ms.t * 30 + ms.wob) * 6 * (1 - k);
+    ms.px = ms.x; ms.py = ms.y; ms.x = ix + wob; ms.y = iy - wob * 0.5;
+    ms.trail.push(ms.x, ms.y); if (ms.trail.length > 36) ms.trail.splice(0, 2);
+    if (k >= 1) { ms.done = true; missileImpact(ms, WP, person); }
+  }
+  G.missiles = G.missiles.filter(m => !m.done);
+}
+function missileImpact(ms, WP, person) {
+  const x = ms.tx, y = ms.ty;
+  Sfx.impact(false);
+  G.shake = Math.max(G.shake, 7);
+  if (person) {
+    const wp = unproject(x, y, 5);
+    blastFx(wp, 0.35, ms.od);
+    let h = hitPerson(x, y);
+    if (!h && ms.lock && !ms.lost && ms.lock.p) h = { p: ms.lock.p, head: false };
+    if (h) personDamage({ ...h, head: false }, WP.body * (ms.od ? 2 : 1), x, y, { blast: true });
+    return;
+  }
+  let tgt = ms.lock && !ms.lost ? ms.lock.e : null;
+  if (!tgt) { const t = pveTargetsAt(x, y, 1.2, false)[0]; if (t && t.bolt) { killBolt(t.o); return; } tgt = t ? t.o : null; }
+  if (tgt) {
+    blastFx(tgt, tgt.T.size * 0.5, ms.od);
+    const dmg = WP.pveDmg * (ms.od ? 3 : 1);
+    hitEnemy(tgt, tgt.sx, tgt.sy, dmg);
+    // splash
+    for (const o of G.enemies) {
+      if (o === tgt || !o.alive) continue;
+      if (Math.hypot(o.x - tgt.x, o.y - tgt.y, o.z - tgt.z) < tgt.T.size * 2 + 3) hitEnemy(o, o.sx, o.sy, dmg * 0.5, true);
+    }
+  } else blastFx(unproject(x, y, 18), 1.2, ms.od);
+}
+function blastFx(p, s, od) {
+  burst(p.x, p.y, p.z, 26, { kind: 'spark', speed: [s * 3, s * 12], life: [0.2, 0.6], size: [0.04, 0.1], rgb: '255,210,140', drag: 2, grav: -6 });
+  burst(p.x, p.y, p.z, 8, { kind: 'smoke', speed: [s * 0.5, s * 2], life: [0.6, 1.2], size: [s * 0.8, s * 1.6], rgb: '70,60,60', drag: 1.5, up: 0.4 });
+  burst(p.x, p.y, p.z, 6, { kind: 'ember', speed: [s, s * 5], life: [0.4, 0.9], size: [s * 0.2, s * 0.4], rgb: od ? '255,60,80' : '255,150,50', drag: 2 });
+  G.rings.push({ x: p.x, y: p.y, z: p.z, r0: s * 0.3, r1: s * 4, t: 0, life: 0.35, rgb: od ? '255,80,100' : '255,170,60', w: 4, hex: true, rot: rand(0, TAU) });
+  G.flash = Math.max(G.flash, 0.12); G.flashRGB = [255, 180, 110];
 }
 
 // ---- magazine / reload
@@ -360,20 +638,21 @@ function updateReload(dt) {
 }
 const reloadBusy = () => G.rl >= 0 && G.rl < RL.ready;
 
-function hitEnemy(e, sx, sy, dmg) {
+// soft: rapid small hits (arc lightning, splash) — lighter effects, less score / LIMIT gain
+function hitEnemy(e, sx, sy, dmg, soft = false) {
   const T = e.T;
   const dd = Math.hypot(sx - e.sx, sy - e.sy) / Math.max(1, e.sr);
   const crit = e.shield <= 0 && dd < 0.38;
   const d = dmg * (crit ? 2 : 1);
   const wp = unproject(sx, sy, Math.max(2, e.sz - T.size * 0.7));
-  G.hits++; addCombo();
-  G.score += Math.round(10 * (1 + G.combo * 0.1));
-  gainOd(2.2);
+  G.hits++; if (!soft || Math.random() < 0.3) addCombo();
+  G.score += Math.round(10 * (1 + G.combo * 0.1) * (soft ? 0.5 : 1));
+  gainOd(soft ? 0.7 : 2.2);
   if (e.shield > 0) {
     e.shield -= d; e.shieldFlash = 1;
-    G.rings.push({ x: wp.x, y: wp.y, z: wp.z, r0: 0.1, r1: T.size * 1.3, t: 0, life: 0.45, rgb: '255,150,30', w: 2.5, hex: true, rot: rand(0, TAU) });
-    sparks(wp, '255,170,60', 8, 9);
-    Sfx.shield();
+    if (!soft || Math.random() < 0.35) G.rings.push({ x: wp.x, y: wp.y, z: wp.z, r0: 0.1, r1: T.size * 1.3, t: 0, life: 0.45, rgb: '255,150,30', w: 2.5, hex: true, rot: rand(0, TAU) });
+    sparks(wp, '255,170,60', soft ? 3 : 8, 9);
+    if (!soft || Math.random() < 0.3) Sfx.shield();
     G.hitMarker = 0.12; G.hitCrit = false;
     if (e.shield <= 0) {
       e.shield = 0;
@@ -387,9 +666,9 @@ function hitEnemy(e, sx, sy, dmg) {
     }
   } else {
     e.hp -= d; e.hitFlash = 1;
-    sparks(wp, crit ? '255,230,120' : '200,240,255', crit ? 18 : 10, crit ? 16 : 12);
-    addText(wp.x + rand(-0.4, 0.4), wp.y + 0.3, wp.z, (crit ? 'CRIT ' : '') + d * 37, crit ? '#ffcf3a' : '#ffffff', crit ? 22 : 15, 0.6);
-    Sfx.hit(crit);
+    sparks(wp, soft ? '170,180,255' : crit ? '255,230,120' : '200,240,255', soft ? 4 : crit ? 18 : 10, crit ? 16 : 12);
+    if (!soft || Math.random() < 0.4) addText(wp.x + rand(-0.4, 0.4), wp.y + 0.3, wp.z, (crit ? 'CRIT ' : '') + Math.round(d * 37), crit ? '#ffcf3a' : soft ? '#b8c0ff' : '#ffffff', soft ? 12 : crit ? 22 : 15, 0.5);
+    if (!soft) Sfx.hit(crit);
     G.hitMarker = 0.14; G.hitCrit = crit;
     if (crit) vib(8);
     if (e.hp <= 0) { kill(e); return; }
@@ -568,12 +847,8 @@ function update(dt) {
   G.fireCd -= dt;
   updateReload(dt);
   G.rlFlash = Math.max(0, G.rlFlash - dt * 1.4);
-  if (input.fire && G.fireCd <= 0 && canShoot() && !reloadBusy()) {
-    if (G.ammo > 0 || G.odActive) {
-      if (G.rl >= 0) G.rl = -1;          // fire cancels the last bit of the settle animation
-      fire();
-    } else if (G.rl < 0 && G.autoRl <= 0) { Sfx.dry(); G.fireCd = 0.25; startReload(); }
-  }
+  updateTrigger(dt);
+  updateMissiles(dt);
   G.recoil = damp(G.recoil, 0, 16, dt);
   G.gunFlash = Math.max(0, G.gunFlash - dt * 22);
 
@@ -670,9 +945,10 @@ function updateHud() {
     hudCache.am = am; hudCache.amx = WP.mag;
     D.ammoN.textContent = am < 0 ? '∞' : String(am).padStart(2, '0');
     D.ammoMax.textContent = '/' + WP.mag;
-    if (D.ammoTicks.childElementCount !== WP.mag) D.ammoTicks.innerHTML = '<i></i>'.repeat(WP.mag);
+    const nt = Math.min(WP.mag, 25), lit = am < 0 ? nt : Math.ceil(am / WP.mag * nt);
+    if (D.ammoTicks.childElementCount !== nt) D.ammoTicks.innerHTML = '<i></i>'.repeat(nt);
     const kids = D.ammoTicks.children;
-    for (let i = 0; i < kids.length; i++) kids[i].classList.toggle('off', am >= 0 && i >= am);
+    for (let i = 0; i < kids.length; i++) kids[i].classList.toggle('off', i >= lit);
   }
   const st = G.rl >= 0 ? (G.rl < RL.seat ? 'rl' : 'ok') : G.odActive ? 'inf' : G.ammo === 0 ? 'empty' : G.ammo <= Math.ceil(WP.mag * 0.25) ? 'low' : '';
   if (hudCache.ast !== st) {
@@ -707,7 +983,7 @@ function updateHud() {
       const frl = performance.now() < (G.foe.rlUntil || 0);
       if (hudCache.frl !== frl) {
         hudCache.frl = frl;
-        D.vbFoeTag.textContent = frl ? 'RELOADING — 지금이야!' : (WPN[G.foe.weapon] || WPN.rifle).name + ' · ENEMY';
+        D.vbFoeTag.textContent = frl ? 'RELOADING — 지금이야!' : wpnOf(G.foe.weapon).name + ' · ENEMY';
         D.vbFoeTag.classList.toggle('rl', frl);
       }
     }
@@ -752,6 +1028,7 @@ function render(dt) {
   drawPillars();
   drawEnemyBeams();
   drawTracers();
+  drawMissiles();
   drawTexts();
   ctx.restore();
 
@@ -763,14 +1040,16 @@ function render(dt) {
   ctx.translate(shx * 0.5, shy * 0.5);
   gun.draw(ctx, W, H, {
     aim: G.aimBlend, recoil: G.recoil, swayX: G.sway.x, swayY: G.sway.y,
-    od: G.odActive, flash: G.gunFlash, flashRGB: G.odActive ? [255, 60, 60] : [120, 255, 160], t: G.realT,
+    od: G.odActive, flash: G.gunFlash, flashRGB: G.odActive ? [255, 60, 60] : weapon().rgb, t: G.realT,
+    charge: G.charge, arc: G.arc.on ? (G.arc.tgt ? 1 : 0.5) : 0, since: G.t - G.lastShot,
     ready: clamp(1 - G.fireCd / (G.odActive ? weapon().cdOd : weapon().cd), 0, 1),
     ammo: G.ammo, mag: weapon().mag, rl: G.rl, env: G.sim ? bg : cam, dt: Math.min(0.05, dt),
   });
   drawMuzzle();
+  drawArc();
   drawSteam();
   ctx.restore();
-  if (weapon().beam && G.aimBlend > 0.02) drawScope();
+  if (weapon().scope && G.aimBlend > 0.02) drawScope();
 
   drawOwnBarrier();
   drawScreenFx();
@@ -1265,7 +1544,38 @@ function drawTracers() {
     const head = Math.min(1, t.t / (t.life * 0.35));
     const x1 = lerp(t.x0, t.x1, head), y1 = lerp(t.y0, t.y1, head);
     const x0 = lerp(t.x0, t.x1, Math.max(0, head - 0.75)), y0 = lerp(t.y0, t.y1, Math.max(0, head - 0.75));
-    if (t.od) {
+    if (t.fx === 'rail') {
+      // rail slug: instant, thick and blinding, with hex shock rings strung along it, fading slowly
+      const a = 1 - k, q = 0.5 + 0.5 * t.k, dx = t.x1 - t.x0, dy = t.y1 - t.y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      const cc = t.od ? '255,70,90' : '80,190,255', ch = t.od ? '255,200,210' : '200,240,255';
+      for (const [w, c] of [[(46 * a + 6) * q, `rgba(${cc},${0.2 * a})`], [(16 * a + 3) * q, `rgba(${cc},${0.65 * a})`], [(4 * a + 1.5) * q, `rgba(255,255,255,${a})`]]) {
+        ctx.strokeStyle = c; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.y1); ctx.stroke();
+      }
+      ctx.strokeStyle = `rgba(${ch},${0.7 * a})`; ctx.lineWidth = 1.5;
+      const n = Math.round(4 + t.k * 6);
+      for (let i = 1; i <= n; i++) {
+        const u = i / (n + 1), r = (6 + 26 * u) * q * (1 + k * 1.5);
+        ctx.save(); ctx.translate(t.x0 + dx * u, t.y0 + dy * u); ctx.rotate(Math.atan2(dy, dx));
+        ctx.scale(0.35, 1); hexagon(0, 0, r, 0); ctx.restore(); ctx.stroke();
+      }
+      // ionised crackle around the beam
+      ctx.strokeStyle = `rgba(${ch},${0.8 * a})`; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const u = i / 24, j = rand(-1, 1) * (4 + 14 * t.k) * a;
+        const x = t.x0 + dx * u + nx * j, y = t.y0 + dy * u + ny * j;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+    } else if (t.fx === 'pellet') {
+      const c = t.od ? '255,80,100' : '255,190,80';
+      ctx.strokeStyle = `rgba(${c},${0.4 * (1 - k)})`; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,245,220,${1 - k})`; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      if (head >= 1) { ctx.fillStyle = `rgba(${c},${1 - k})`; hexagon(t.x1, t.y1, 4 + 6 * k, k * 3); ctx.fill(); }
+    } else if (t.od) {
       // jagged plasma lance
       ctx.strokeStyle = `rgba(255,40,70,${0.45 * (1 - k)})`; ctx.lineWidth = 26 * (1 - k);
       ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.y1); ctx.stroke();
@@ -1273,7 +1583,7 @@ function drawTracers() {
       ctx.beginPath(); ctx.moveTo(t.x0, t.y0);
       for (let i = 1; i <= 8; i++) ctx.lineTo(lerp(t.x0, t.x1, i / 8) + (i < 8 ? rand(-10, 10) : 0), lerp(t.y0, t.y1, i / 8) + (i < 8 ? rand(-10, 10) : 0));
       ctx.stroke();
-    } else if (t.beam) {
+    } else if (t.fx === 'lance') {
       // positron lance: instant full-length beam with a spiralling sheath
       const a = 1 - k, dx = t.x1 - t.x0, dy = t.y1 - t.y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
       for (const [w, c] of [[30 * a + 4, `rgba(60,255,190,${0.22 * a})`], [10 * a + 2, `rgba(170,255,230,${0.7 * a})`], [3, `rgba(255,255,255,${a})`]]) {
@@ -1295,14 +1605,168 @@ function drawTracers() {
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
     }
     if (t.hit && head >= 1) {
-      const r = (t.od || t.beam ? 40 : 18) * (1 - k);
+      const r = (t.fx === 'rail' ? 30 + 40 * t.k : t.fx === 'pellet' ? 12 : t.od || t.fx === 'lance' ? 40 : 18) * (1 - k);
       const g = ctx.createRadialGradient(t.x1, t.y1, 0, t.x1, t.y1, r);
-      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, t.od ? 'rgba(255,60,80,.8)' : 'rgba(160,255,190,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, t.od ? 'rgba(255,60,80,.8)' : t.fx === 'rail' ? 'rgba(90,200,255,.8)' : t.fx === 'pellet' ? 'rgba(255,190,80,.8)' : 'rgba(160,255,190,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g; ctx.fillRect(t.x1 - r, t.y1 - r, r * 2, r * 2);
     }
   }
   ctx.restore();
 }
+
+// AC-7 lightning: midpoint-displaced bolts, re-rolled every frame
+function boltPts(x0, y0, x1, y1, disp, n = 5) {
+  let pts = [[x0, y0], [x1, y1]];
+  for (let it = 0; it < n; it++) {
+    const nx = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+      const dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1, j = rand(-1, 1) * disp;
+      nx.push([(ax + bx) / 2 - dy / l * j, (ay + by) / 2 + dx / l * j], [bx, by]);
+    }
+    pts = nx; disp *= 0.55;
+  }
+  return pts;
+}
+function strokeBolt(pts, rgb, w, a) {
+  for (const [lw, al, c] of [[w * 5, 0.18, rgb], [w * 2, 0.6, rgb], [w * 0.8, 1, '255,255,255']]) {
+    ctx.strokeStyle = `rgba(${c},${al * a})`; ctx.lineWidth = lw;
+    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
+  }
+}
+function arcEnd() {
+  const tg = G.arc.tgt;
+  if (!tg) return null;
+  if (tg.e) return tg.e.alive ? [tg.e.sx, tg.e.sy] : null;
+  if (tg.p) {
+    const p = G.persons.find(q => q.id && q.id === G.arc.id) || tg.p;
+    const head = Math.hypot(p.head.x - W / 2, p.head.y - H / 2) < p.head.r * 1.6;
+    return head ? [p.head.x, p.head.y] : [p.cx, p.cy];
+  }
+  return null;
+}
+function drawArc() {
+  if (!G.arc.on) return;
+  const m = gun.out.muzzle, u = Math.min(W, H) / 400;
+  const rgb = G.odActive ? '255,80,110' : '160,170,255';
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const end = arcEnd();
+  if (end) {
+    const [x1, y1] = end, L = Math.hypot(x1 - m.x, y1 - m.y);
+    for (let i = 0; i < 2; i++) strokeBolt(boltPts(m.x, m.y, x1 + rand(-6, 6) * u, y1 + rand(-6, 6) * u, L * 0.16), rgb, (i ? 1.2 : 2.2) * u, i ? 0.6 : 1);
+    // side branches
+    const main = boltPts(m.x, m.y, x1, y1, L * 0.14, 4);
+    for (let b = 0; b < 3; b++) {
+      const [bx, by] = main[Math.floor(rand(0.2, 0.9) * main.length)], a = rand(0, TAU), l = rand(20, 60) * u;
+      strokeBolt(boltPts(bx, by, bx + Math.cos(a) * l, by + Math.sin(a) * l, l * 0.3, 3), rgb, 0.8 * u, 0.7);
+    }
+    // impact corona
+    const r = (26 + rand(0, 14)) * u, g = ctx.createRadialGradient(x1, y1, 0, x1, y1, r);
+    g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.35, `rgba(${rgb},.6)`); g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g; ctx.fillRect(x1 - r, y1 - r, r * 2, r * 2);
+    for (let i = 0; i < 4; i++) { const a = rand(0, TAU), l = rand(14, 40) * u; strokeBolt(boltPts(x1, y1, x1 + Math.cos(a) * l, y1 + Math.sin(a) * l, l * 0.4, 2), rgb, 0.7 * u, 0.8); }
+    // chained neighbours
+    let fx = x1, fy = y1;
+    for (const e of G.arc.chain) {
+      if (!e.alive) continue;
+      strokeBolt(boltPts(fx, fy, e.sx, e.sy, Math.hypot(e.sx - fx, e.sy - fy) * 0.18), rgb, 1.4 * u, 0.85);
+      fx = e.sx; fy = e.sy;
+    }
+  } else {
+    // nothing to bite: the arc writhes out a short way towards the crosshair
+    for (let i = 0; i < 3; i++) {
+      const k = rand(0.25, 0.55), a = rand(-0.5, 0.5);
+      const dx = W / 2 - m.x, dy = H / 2 - m.y;
+      const x1 = m.x + (dx * Math.cos(a) - dy * Math.sin(a)) * k, y1 = m.y + (dx * Math.sin(a) + dy * Math.cos(a)) * k;
+      strokeBolt(boltPts(m.x, m.y, x1, y1, Math.hypot(x1 - m.x, y1 - m.y) * 0.25, 4), rgb, 1.1 * u, 0.7);
+    }
+  }
+  // coil glow at the muzzle
+  const r = 40 * u * (0.8 + Math.random() * 0.4), g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, r);
+  g.addColorStop(0, 'rgba(255,255,255,.8)'); g.addColorStop(0.3, `rgba(${rgb},.5)`); g.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = g; ctx.fillRect(m.x - r, m.y - r, r * 2, r * 2);
+  ctx.restore();
+}
+
+// MX-6 missiles: smoke ribbon + hot exhaust + target diamond
+function drawMissiles() {
+  if (!G.missiles.length) return;
+  const u = Math.min(W, H) / 400;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const ms of G.missiles) {
+    const tr = ms.trail, n = tr.length / 2;
+    if (n > 1) {
+      for (let i = 1; i < n; i++) {
+        const a = i / n;
+        ctx.strokeStyle = `rgba(200,200,210,${0.28 * a})`; ctx.lineWidth = (3 + (1 - a) * 10) * u;
+        ctx.beginPath(); ctx.moveTo(tr[i * 2 - 2], tr[i * 2 - 1]); ctx.lineTo(tr[i * 2], tr[i * 2 + 1]); ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'lighter';
+      const s0 = Math.max(0, n - 7);
+      ctx.strokeStyle = ms.od ? 'rgba(255,80,100,.9)' : 'rgba(255,170,60,.9)'; ctx.lineWidth = 3 * u;
+      ctx.beginPath(); ctx.moveTo(tr[s0 * 2], tr[s0 * 2 + 1]);
+      for (let i = s0 + 1; i < n; i++) ctx.lineTo(tr[i * 2], tr[i * 2 + 1]);
+      ctx.stroke();
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    const r = 14 * u * (0.8 + Math.random() * 0.4), g = ctx.createRadialGradient(ms.x, ms.y, 0, ms.x, ms.y, r);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, ms.od ? 'rgba(255,60,90,.8)' : 'rgba(255,160,60,.8)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(ms.x - r, ms.y - r, r * 2, r * 2);
+    ctx.globalCompositeOperation = 'source-over';
+    if (ms.lock && !ms.lost) {
+      const k = Math.min(1, ms.t / ms.life), rr = (26 - 12 * k) * u;
+      ctx.strokeStyle = `rgba(255,${Math.round(120 + 100 * Math.sin(G.realT * 30))},60,.9)`; ctx.lineWidth = 1.6;
+      ctx.save(); ctx.translate(ms.tx, ms.ty); ctx.rotate(PI / 4 + k * 2);
+      ctx.strokeRect(-rr / 2, -rr / 2, rr, rr); ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+// weapon-specific reticle parts: rail charge ring, arc / missile lock cone
+function drawWeaponReticle(cx, cy) {
+  const WP = weapon(), u = Math.min(W, H) / 400;
+  if (WP.mode === 'charge') {
+    const k = G.charge;
+    const c = G.odActive ? '255,70,90' : '90,200,255';
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgba(${c},${0.25 + 0.5 * k})`;
+    if (k > 0) {
+      const r = lerp(70, 16, easeOutQ(k)) * u, rot = G.realT * (2 + k * 8);
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx, cy, r, rot + i * TAU / 3, rot + i * TAU / 3 + TAU / 6); ctx.stroke(); }
+      ctx.lineWidth = 4; ctx.strokeStyle = `rgba(${c},.95)`;
+      ctx.beginPath(); ctx.arc(cx, cy, 34 * u, -PI / 2, -PI / 2 + TAU * k); ctx.stroke();
+      ctx.font = `700 ${Math.round(11 * Math.max(1, u * 0.9))}px ${fontC}`; ctx.textAlign = 'center';
+      ctx.fillStyle = k >= 1 ? (Math.sin(G.realT * 20) > 0 ? '#fff' : `rgb(${c})`) : `rgb(${c})`;
+      ctx.fillText(k >= 1 ? 'FULL CHARGE — RELEASE' : `CHARGE ${Math.round(k * 100)}%`, cx, cy - 46 * u);
+    } else if (G.rl < 0 && G.ammo > 0) {
+      ctx.font = `600 10px ${fontC}`; ctx.textAlign = 'center'; ctx.fillStyle = `rgba(${c},.75)`;
+      ctx.fillText('HOLD TO CHARGE', cx, cy - 40 * u);
+    }
+  } else if (WP.mode === 'arc' || WP.fx === 'missile') {
+    const R = Math.min(W, H) * WP.lockR;
+    const c = G.odActive ? '255,70,90' : WP.fx === 'missile' ? '255,170,70' : '160,170,255';
+    ctx.setLineDash([4, 6]); ctx.lineWidth = 1; ctx.strokeStyle = `rgba(${c},.35)`;
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    let pt = null;
+    if (WP.mode === 'arc') pt = arcEnd();
+    else if (G.mode === 'play') {
+      const L = missileLock(WP, G.kind !== 'pve');
+      if (L) pt = L.p ? [L.p.cx, L.p.cy] : [L.e.sx, L.e.sy];
+    }
+    if (pt) {
+      const [x, y] = pt, r = 22 * u, sp = G.realT * 3;
+      ctx.strokeStyle = `rgba(${c},.95)`; ctx.lineWidth = 2;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(sp);
+      for (let i = 0; i < 4; i++) { ctx.rotate(PI / 2); ctx.beginPath(); ctx.moveTo(r, -r * 0.4); ctx.lineTo(r, -r); ctx.lineTo(r * 0.6, -r); ctx.stroke(); }
+      ctx.restore();
+      ctx.font = `700 10px ${fontC}`; ctx.textAlign = 'left'; ctx.fillStyle = `rgb(${c})`;
+      ctx.fillText(WP.mode === 'arc' ? 'ARC LINK' : 'MISSILE LOCK', x + r + 6, y - r * 0.5);
+    }
+  }
+}
+const easeOutQ = t => 1 - (1 - t) * (1 - t);
 
 function drawTexts() {
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1361,7 +1825,8 @@ function drawCrosshair() {
   const aim = G.aimBlend;
   const red = !!lock || !!G.personLock;
   const col = G.odActive ? '255,60,80' : red ? '255,50,70' : '140,255,90';
-  const spread = lerp(16, 6, aim) + G.recoil * 10;
+  const WPc = weapon();
+  const spread = WPc.fx === 'pellet' ? lerp(WPc.spread, WPc.adsSpread, aim) * Math.min(W, H) / 400 + G.recoil * 6 : lerp(16, 6, aim) + G.recoil * 10;
   ctx.strokeStyle = `rgba(${col},.95)`; ctx.fillStyle = `rgba(${col},.95)`; ctx.lineWidth = 2;
   // cross ticks
   for (let i = 0; i < 4; i++) {
@@ -1422,6 +1887,7 @@ function drawCrosshair() {
     ctx.fillText(`RNG ${lock.sz.toFixed(1)}m`, lx, ly + 12);
     ctx.fillText(lock.shield > 0 ? 'BARRIER ' + Math.ceil(lock.shield / lock.maxShield * 100) + '%' : 'HP ' + Math.ceil(lock.hp / lock.maxHp * 100) + '%', lx, ly + 24);
   }
+  drawWeaponReticle(cx, cy);
   drawReloadReticle(cx, cy);
   ctx.restore();
 }
@@ -1463,7 +1929,7 @@ function drawReloadReticle(cx, cy) {
   }
 }
 
-const scopeAmount = () => weapon().beam ? clamp((G.aimBlend - 0.35) / 0.5, 0, 1) : 0;
+const scopeAmount = () => weapon().scope ? clamp((G.aimBlend - 0.35) / 0.5, 0, 1) : 0;
 function drawScope() {
   const a = scopeAmount(); if (a <= 0) return;
   const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.46;
@@ -1528,15 +1994,16 @@ function drawMuzzle() {
   if (G.gunFlash <= 0) return;
   const m = gun.out.muzzle, k = G.gunFlash, od = G.odActive;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const r = (od ? 110 : 60) * k * (Math.min(W, H) / 420) * (weapon().beam ? 1.7 : 1);
+  const WP = weapon(), c = WP.rgb.join(',');
+  const r = (od ? 110 : 60) * k * (Math.min(W, H) / 420) * ({ lance: 1.7, rail: 1.9, pellet: 1.6, arc: 0.9, missile: 1.1 }[WP.fx] || 1);
   const g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, r);
   g.addColorStop(0, `rgba(255,255,255,${k})`);
-  g.addColorStop(0.25, od ? `rgba(255,60,90,${k})` : `rgba(140,255,170,${k * 0.9})`);
+  g.addColorStop(0.25, od ? `rgba(255,60,90,${k})` : `rgba(${c},${k * 0.9})`);
   g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g; ctx.fillRect(m.x - r, m.y - r, r * 2, r * 2);
   // star spikes
   ctx.translate(m.x, m.y); ctx.rotate(rand(0, TAU));
-  ctx.fillStyle = od ? `rgba(255,180,190,${k})` : `rgba(220,255,225,${k})`;
+  ctx.fillStyle = od ? `rgba(255,180,190,${k})` : `rgba(${WP.rgb.map(v => Math.round(lerp(v, 255, 0.6))).join(',')},${k})`;
   const n = od ? 8 : 6;
   for (let i = 0; i < n; i++) {
     ctx.rotate(TAU / n);
@@ -1544,12 +2011,12 @@ function drawMuzzle() {
     ctx.beginPath(); ctx.moveTo(0, -r * 0.06); ctx.lineTo(l, 0); ctx.lineTo(0, r * 0.06); ctx.fill();
   }
   // hex muzzle ring
-  ctx.strokeStyle = od ? `rgba(255,80,100,${k})` : `rgba(140,255,170,${k * 0.8})`; ctx.lineWidth = 2;
+  ctx.strokeStyle = od ? `rgba(255,80,100,${k})` : `rgba(${c},${k * 0.8})`; ctx.lineWidth = 2;
   hexagon(0, 0, r * 0.55 * (2 - k), 0); ctx.stroke();
   ctx.restore();
   // bottom screen light
   const lg = ctx.createRadialGradient(m.x, H, 0, m.x, H, H * 0.6);
-  lg.addColorStop(0, od ? `rgba(255,40,60,${0.25 * k})` : `rgba(120,255,160,${0.14 * k})`); lg.addColorStop(1, 'rgba(0,0,0,0)');
+  lg.addColorStop(0, od ? `rgba(255,40,60,${0.25 * k})` : `rgba(${c},${0.14 * k})`); lg.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H); ctx.restore();
 }
 
@@ -1613,14 +2080,32 @@ function drawScreenFx() {
 
 
 // ================================================================ person modes (shoot real people through the camera)
-// weapons: rifle = HX-02 full-auto carbine, sniper = LX-09 charged long rifle
+// weapons. mode: how the trigger works (auto = hold to repeat, charge = hold then release, arc = continuous)
+// fx: how a shot looks / resolves (pulse, lance, rail, pellet, arc, missile)
 const WPN = {
-  rifle: { name: 'HX-02', body: 25, head: 50, cd: 0.15, cdOd: 0.09, pveCd: 0.105, pveCdOd: 0.07, mag: 30, reload: 1.35, spread: 5, adsSpread: 1.5,
-    zoom: 1.6, pveZoom: 1.75, pveDmg: 1, kick: 1, tracer: 0.07, beam: false },
-  sniper: { name: 'LX-09', body: 90, head: 180, cd: 0.95, cdOd: 0.55, pveCd: 0.7, pveCdOd: 0.4, mag: 5, reload: 1.6, spread: 16, adsSpread: 0,
-    zoom: 2.5, pveZoom: 2.8, pveDmg: 6, kick: 1.9, tracer: 0.28, beam: true },
+  rifle: { name: 'HX-02', kr: '돌격소총', mode: 'auto', fx: 'pulse', body: 25, head: 50, cd: 0.15, cdOd: 0.09, pveCd: 0.105, pveCdOd: 0.07, mag: 30, reload: 1.35,
+    spread: 5, adsSpread: 1.5, zoom: 1.6, pveZoom: 1.75, pveDmg: 1, kick: 1, tracer: 0.07, rgb: [140, 255, 170] },
+  sniper: { name: 'LX-09', kr: '저격소총', mode: 'auto', fx: 'lance', scope: true, body: 90, head: 180, cd: 0.95, cdOd: 0.55, pveCd: 0.7, pveCdOd: 0.4, mag: 5, reload: 1.6,
+    spread: 16, adsSpread: 0, zoom: 2.5, pveZoom: 2.8, pveDmg: 6, kick: 1.9, tracer: 0.28, rgb: [140, 255, 200] },
+  // hold to charge the rails, release to fire; damage grows with the charge and the slug pierces everything on the line
+  rail: { name: 'VR-11', kr: '레일건', mode: 'charge', fx: 'rail', body: 30, head: 60, bodyMax: 115, headMax: 220, chargeT: 1.0,
+    cd: 0.35, cdOd: 0.2, pveCd: 0.3, pveCdOd: 0.18, mag: 4, reload: 1.7, spread: 2, adsSpread: 0, zoom: 1.9, pveZoom: 2.1,
+    pveDmg: 2, pveDmgMax: 9, kick: 2, tracer: 0.5, rgb: [90, 200, 255] },
+  // 8 hex pellets in a cone: devastating up close
+  shotgun: { name: 'SG-04', kr: '산탄총', mode: 'auto', fx: 'pellet', pellets: 8, body: 9, head: 15, cd: 0.62, cdOd: 0.38, pveCd: 0.55, pveCdOd: 0.33,
+    mag: 6, reload: 1.5, spread: 34, adsSpread: 20, zoom: 1.3, pveZoom: 1.4, pveDmg: 0.9, kick: 1.8, tracer: 0.1, rgb: [255, 190, 70] },
+  // lightning that finds the target by itself (anything near the crosshair) and chains to neighbours
+  arc: { name: 'AC-7', kr: '번개 방사기', mode: 'arc', fx: 'arc', tick: 0.1, body: 7, head: 10, mag: 50, reload: 1.5, lockR: 0.24, chain: 2,
+    cd: 0.1, cdOd: 0.06, pveCd: 0.1, pveCdOd: 0.06, spread: 0, adsSpread: 0, zoom: 1.3, pveZoom: 1.4, pveDmg: 0.7, kick: 0.12, tracer: 0, rgb: [160, 170, 255] },
+  // micro-missiles lock on to whoever is nearest the crosshair and fly there — step out of view to dodge them
+  swarm: { name: 'MX-6', kr: '유도 미사일', mode: 'auto', fx: 'missile', body: 36, head: 36, cd: 0.38, cdOd: 0.22, pveCd: 0.32, pveCdOd: 0.2,
+    mag: 6, reload: 1.8, flight: 0.6, lockR: 0.22, spread: 4, adsSpread: 2, zoom: 1.4, pveZoom: 1.6, pveDmg: 4.5, kick: 1.1, tracer: 0, rgb: [255, 150, 70] },
 };
-const weapon = () => WPN[G.weapon] || WPN.rifle;
+const WPN_IDS = Object.keys(WPN);
+const wpnOf = w => (Object.prototype.hasOwnProperty.call(WPN, w) ? WPN[w] : WPN.rifle);
+// biggest single hit any weapon can deal (x2 in LIMIT) — the victim clamps incoming damage to this
+const MAX_HIT = 2 * Math.max(...Object.values(WPN).map(w => Math.max(w.headMax || 0, w.head * (w.pellets || 1))));
+const weapon = () => wpnOf(G.weapon);
 const PV = { hp: 500, roundTime: 90, soloTime: 60, barrierDur: 2.5, barrierCd: 12, odDur: 6, winsNeeded: 2 };
 const net = new Net({ open: onNetOpen, data: onNetData, close: onNetClose, error: onNetError });
 const me = () => (net.isHost ? 'host' : 'guest');
@@ -1753,29 +2238,41 @@ function hitPerson(x, y) {
   return body;
 }
 
-function personShot(tx, ty, od) {
-  shotFx(od);
+function personShot(tx, ty, od, k = 1) {
+  shotFx(od, k);
   const m = gun.out.muzzle;
   const h = hitPerson(tx, ty);
   const WP = weapon();
-  G.tracers.push({ x0: m.x, y0: m.y, x1: tx, y1: ty, t: 0, life: od ? 0.16 : WP.tracer, od, hit: !!h, beam: WP.beam });
+  pushTracer(m.x, m.y, tx, ty, od, !!h, k);
   if (!h) return;
-  const dmg = (h.head ? WP.head : WP.body) * (od ? 2 : 1);
+  const base = WP.fx === 'rail' ? (h.head ? lerp(WP.head, WP.headMax, k) : lerp(WP.body, WP.bodyMax, k)) : (h.head ? WP.head : WP.body);
+  personDamage(h, Math.round(base * (od ? 2 : 1)), tx, ty, { big: WP.fx === 'rail' && k > 0.9 });
+}
+// apply one damage event to a tracked person (o.quiet: rapid arc ticks, o.tag: extra label, o.blast: missile)
+function personDamage(h, dmg, tx, ty, o = {}) {
   const wp = unproject(tx, ty, 5);
   G.lastHit = { x: tx, y: ty };
   if (G.kind === 'versus' && G.foe.barrier) { blockedFx(); return; }
   if (G.kind === 'solo' && G.foe.hp <= 0) return; // target rebooting
   G.hits++; if (h.head) G.heads++;
-  addCombo(); gainOd(h.head ? 5 : 3);
+  if (!o.quiet || Math.random() < 0.3) addCombo();
+  gainOd((h.head ? 5 : 3) * (o.quiet ? 0.3 : 1));
   G.hitMarker = 0.14; G.hitCrit = h.head;
-  sparks(wp, h.head ? '255,230,120' : '200,240,255', h.head ? 18 : 10, 3.2);
-  G.rings.push({ x: wp.x, y: wp.y, z: wp.z, r0: 0.05, r1: h.head ? 0.7 : 0.45, t: 0, life: 0.3, rgb: h.head ? '255,200,60' : '160,255,200', w: 2.5, hex: true, rot: rand(0, TAU) });
-  addText(wp.x + rand(-0.1, 0.1), wp.y + 0.25, wp.z, (h.head ? 'HEAD ' : '') + dmg, h.head ? '#ffcf3a' : '#ffffff', h.head ? 28 : 22, 0.7, 0.45);
-  Sfx.hit(h.head); vib(h.head ? 20 : 8);
+  if (o.quiet) {
+    sparks(wp, '180,190,255', 4, 2.5);
+    if (Math.random() < 0.45) addText(wp.x + rand(-0.15, 0.15), wp.y + 0.2, wp.z, String(dmg), h.head ? '#ffcf3a' : '#c8d0ff', 15, 0.45, 0.6);
+    vib(4);
+  } else {
+    sparks(wp, h.head ? '255,230,120' : '200,240,255', h.head ? 18 : 10, 3.2);
+    G.rings.push({ x: wp.x, y: wp.y, z: wp.z, r0: 0.05, r1: h.head ? 0.7 : 0.45, t: 0, life: 0.3, rgb: h.head ? '255,200,60' : '160,255,200', w: 2.5, hex: true, rot: rand(0, TAU) });
+    if (o.big) G.rings.push({ x: wp.x, y: wp.y, z: wp.z, r0: 0.1, r1: 1.6, t: 0, life: 0.5, rgb: '120,210,255', w: 5, hex: true, rot: rand(0, TAU) });
+    addText(wp.x + rand(-0.1, 0.1), wp.y + 0.25, wp.z, (h.head ? 'HEAD ' : '') + dmg + (o.tag ? ' ' + o.tag : ''), h.head ? '#ffcf3a' : '#ffffff', h.head || o.big ? 28 : 22, 0.7, 0.45);
+    Sfx.hit(h.head); vib(h.head ? 20 : 8);
+  }
   G.dmgTotal += dmg; G.score += Math.round(dmg * (1 + G.combo * 0.03));
   if (G.kind === 'solo') {
     G.foe.hp = Math.max(0, G.foe.hp - dmg);
-    if (G.foe.hp <= 0) { G.kos++; G.rebootT = 1.8; personKO(tx, ty); alertText('TARGET DOWN', '#ff2050'); }
+    if (G.foe.hp <= 0) { G.kos++; G.rebootT = 1.8; personKO(tx, ty); alertText('TARGET DOWN', '#ff2050'); if (G.arc.on) G.arc.tgt = null; }
   } else {
     G.foe.hp = Math.max(0, G.foe.hp - dmg); // optimistic; the victim's phone is authoritative
     net.send({ t: 'hit', dmg, head: h.head });
@@ -1864,13 +2361,14 @@ function personUpdate(dt) {
 
 function resetCombat() {
   Object.assign(G, {
-    ammo: weapon().mag, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0, combo: 0, comboT: 0,
+    ammo: weapon().mag, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0, combo: 0, comboT: 0, missiles: [], lastShot: -9,
     enemies: [], bolts: [], parts: [], rings: [], pillars: [], texts: [], tracers: [], ebeams: [], cracks: [], portals: [], steam: [],
     shake: 0, flash: 0, hurtFlash: 0, hitstop: 0, slowmo: 0, timeScale: 1, boss: null, ended: false, endAt: 0,
     persons: [], personLock: null, lockId: 0, menuOpen: false, syncT: 0, lastHit: null, rebootT: 0, overDone: false,
   });
   G.bar = { active: false, t: 0, cd: 0 };
   if (G.odActive) { G.odActive = false; body.classList.remove('od'); D.od.classList.remove('active'); }
+  stopWeaponLoops();
   for (const k in hudCache) delete hudCache[k];
   view.yaw = 0; view.pitch = 0;
   ori.yaw0 = null; ori.pOff = 0;
@@ -1923,7 +2421,7 @@ function beginRound(n) {
   G.left = PV.roundTime;
   const final = n >= 3;
   D.vbRound.textContent = final ? 'FINAL ROUND' : 'ROUND ' + n;
-  D.vbMeTag.textContent = 'P' + (net && net.isHost ? 1 : 2) + ' · ' + weapon().name; D.vbFoeTag.textContent = (WPN[G.foe.weapon] || WPN.rifle).name + ' · ENEMY'; G.foe.rlUntil = 0; hudCache.frl = false;
+  D.vbMeTag.textContent = 'P' + (net && net.isHost ? 1 : 2) + ' · ' + weapon().name; D.vbFoeTag.textContent = wpnOf(G.foe.weapon).name + ' · ENEMY'; G.foe.rlUntil = 0; hudCache.frl = false;
   updateWins();
   showPlayHud();
   showCard({ small: final ? 'FINAL ROUND' : 'ROUND ' + n, big: `제${n}전`, sub: `VS  ${G.foe.name}` });
@@ -1963,7 +2461,7 @@ function applyRoundEnd(winner, why) {
 function onHitReceived(m) {
   if (G.kind !== 'versus' || G.mode === 'result' || G.rstate !== 'fight') return;
   if (G.bar.active) { net.send({ t: 'blocked' }); Sfx.shield(); G.barFlash = 1; return; }
-  const dmg = clamp(Number(m.dmg) || 0, 0, WPN.sniper.head * 2);
+  const dmg = clamp(Number(m.dmg) || 0, 0, MAX_HIT);
   G.hp = Math.max(0, G.hp - dmg);
   versusHurt(dmg, !!m.head);
   net.send({ t: 'hp', hp: G.hp });
@@ -2007,7 +2505,7 @@ function onNetData(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
     case 'hello':
-      G.foe = { name: String(m.name || 'PILOT').slice(0, 10), hp: PV.hp, max: PV.hp, od: false, barrier: false, weapon: m.w === 'sniper' ? 'sniper' : 'rifle' };
+      G.foe = { name: String(m.name || 'PILOT').slice(0, 10), hp: PV.hp, max: PV.hp, od: false, barrier: false, weapon: WPN_IDS.includes(m.w) ? m.w : 'rifle' };
       G.foeKnown = true; updateSlots();
       if (net.isHost) { lobbyStatus(`「${G.foe.name}」 접속! 준비되면 시작하세요.`, 'ok'); D.lStart.classList.remove('hidden'); }
       else lobbyStatus(`「${G.foe.name}」의 방에 접속했어요. 호스트가 시작하길 기다리는 중…`, 'ok');
@@ -2105,6 +2603,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   G.realT += dt;
   if (G.mode === 'play') update(dt);
+  else if (G.charge > 0 || G.arc.on) stopWeaponLoops();
   render(dt);
 }
 requestAnimationFrame(frame);
@@ -2449,13 +2948,28 @@ $('#btnGuide').addEventListener('click', () => { Sfx.init(); Sfx.ui(1200); D.gui
 $('#gClose').addEventListener('click', () => { Sfx.ui(800); D.guide.classList.add('hidden'); });
 D.sound.addEventListener('click', () => { Sfx.init(); Sfx.setMuted(!Sfx.muted); syncSoundLabels(); Sfx.ui(1200); });
 function setWeapon(w) {
-  G.weapon = w === 'sniper' ? 'sniper' : 'rifle';
+  G.weapon = WPN_IDS.includes(w) ? w : 'rifle';
   localStorage.setItem('yg-weapon', G.weapon);
   gun.setKind(G.weapon);
   G.ammo = weapon().mag; G.rl = -1;
-  document.querySelectorAll('.arm').forEach(el => { const on = el.dataset.w === G.weapon; el.classList.toggle('on', on); el.setAttribute('aria-checked', on); });
+  let sel = null;
+  document.querySelectorAll('.arm').forEach(el => { const on = el.dataset.w === G.weapon; el.classList.toggle('on', on); el.setAttribute('aria-checked', on); if (on) sel = el; });
+  const info = $('#armInfo');
+  if (info && sel) info.innerHTML = `<b>${WPN[G.weapon].name}</b>${sel.dataset.info || ''}`;
+  if (sel) showArm(sel);
+}
+// keep the chosen card inside the swipe row (horizontal scroll only, the title itself must not jump)
+function showArm(el, smooth = true) {
+  const row = el.parentNode, l = el.offsetLeft - row.offsetLeft, r = l + el.offsetWidth;
+  if (l < row.scrollLeft) row.scrollTo({ left: l - 4, behavior: smooth ? 'smooth' : 'auto' });
+  else if (r > row.scrollLeft + row.clientWidth - 28) row.scrollTo({ left: r - row.clientWidth + 28, behavior: smooth ? 'smooth' : 'auto' });
 }
 document.querySelectorAll('.arm').forEach(el => el.addEventListener('click', () => { Sfx.init(); Sfx.reload(); setWeapon(el.dataset.w); }));
+document.querySelectorAll('.arms-nav button').forEach(b => b.addEventListener('click', () => {
+  Sfx.init(); Sfx.reload();
+  const i = WPN_IDS.indexOf(G.weapon), n = WPN_IDS.length;
+  setWeapon(WPN_IDS[(i + Number(b.dataset.d) + n) % n]);
+}));
 setWeapon(G.weapon);
 $('#btnVersus').addEventListener('click', () => begin('versus'));
 $('#btnSolo').addEventListener('click', () => begin('solo'));

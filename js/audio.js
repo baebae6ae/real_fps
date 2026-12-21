@@ -78,6 +78,118 @@ export const Sfx = {
     noise(0.45, 0.6, 'lowpass', 5200, 180, 0.6);
     noise(0.12, 0.35, 'bandpass', 2400, 800, 1.2);
   },
+  // VR-11: rails dump their charge — whip-crack + falling zap + sub boom
+  rail(k = 1, od) {
+    if (!ok()) return;
+    noise(0.03, 0.9, 'highpass', 9000, 6000, 0.7);
+    tone('sawtooth', 4200, 140, 0.18 + 0.2 * k, 0.22 + 0.2 * k);
+    tone('square', od ? 1600 : 1200, 60, 0.3 + 0.25 * k, 0.14 + 0.1 * k);
+    tone('sine', 120, 24, 0.5 + 0.4 * k, 0.5 + 0.45 * k);
+    noise(0.3 + 0.4 * k, 0.4 + 0.3 * k, 'bandpass', 5200, 300, 0.9);
+    for (let i = 0; i < 3; i++) tone('sine', 2600 + i * 900, 900, 0.25, 0.05, sfx, T() + 0.02 + i * 0.03);
+  },
+  // capacitor whine that climbs with the charge; returns a handle: set(0..1), stop()
+  railCharge() {
+    if (!ok()) return { set() {}, stop() {} };
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    o.type = 'sawtooth'; o2.type = 'sine';
+    f.type = 'bandpass'; f.Q.value = 3; f.frequency.value = 900;
+    g.gain.value = 0.0001;
+    o.connect(f); o2.connect(g); f.connect(g); g.connect(sfx);
+    o.frequency.value = 90; o2.frequency.value = 300;
+    o.start(); o2.start();
+    g.gain.exponentialRampToValueAtTime(0.06, T() + 0.08);
+    let dead = false;
+    return {
+      set(k) {
+        if (dead) return;
+        const t = T();
+        o.frequency.setTargetAtTime(90 + k * 620 + (k >= 1 ? Math.sin(t * 50) * 30 : 0), t, 0.03);
+        o2.frequency.setTargetAtTime(300 + k * 2600, t, 0.03);
+        f.frequency.setTargetAtTime(700 + k * 3800, t, 0.03);
+        g.gain.setTargetAtTime(0.05 + k * 0.09, t, 0.05);
+      },
+      stop() {
+        if (dead) return; dead = true;
+        const t = T();
+        g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001, t, 0.02);
+        o.stop(t + 0.15); o2.stop(t + 0.15);
+      },
+    };
+  },
+  // SG-04: wide boom + hiss, then the hex drum indexes
+  scatter(od) {
+    if (!ok()) return;
+    noise(0.5, 1, 'lowpass', 4200, 90, 0.5);
+    tone('sine', 110, 30, 0.45, 1);
+    tone('sawtooth', od ? 520 : 380, 50, 0.22, 0.25);
+    noise(0.08, 0.6, 'bandpass', 3000, 1200, 0.8);
+    noise(0.4, 0.2, 'highpass', 8000, 3000, 0.5, sfx, T() + 0.05);
+  },
+  pump(delay = 0) {
+    if (!ok()) return;
+    const t = T() + delay;
+    noise(0.05, 0.55, 'bandpass', 2200, 900, 1.6, sfx, t);
+    tone('square', 420, 160, 0.05, 0.18, sfx, t);
+    noise(0.04, 0.6, 'bandpass', 3200, 1800, 1.6, sfx, t + 0.13);
+    tone('square', 900, 500, 0.04, 0.16, sfx, t + 0.13);
+    tone('triangle', 2400, 2400, 0.03, 0.06, sfx, t + 0.17);
+  },
+  // ARC-7: buzzing hum + random crackle while the trigger is held; handle: stop()
+  arcStart() {
+    if (!ok()) return { set() {}, stop() {} };
+    const len = Math.floor(ctx.sampleRate * 0.5);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() < 0.012 ? (Math.random() * 2 - 1) : 0) + (Math.random() * 2 - 1) * 0.08;
+    const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1400;
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 118;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+    const g = ctx.createGain(); g.gain.value = 0.0001;
+    s.connect(hp); hp.connect(g); o.connect(lp); lp.connect(g); g.connect(sfx);
+    s.start(); o.start();
+    g.gain.exponentialRampToValueAtTime(0.22, T() + 0.05);
+    tone('square', 2400, 600, 0.08, 0.1);
+    let dead = false;
+    return {
+      set(locked) {
+        if (dead) return;
+        const t = T();
+        o.frequency.setTargetAtTime(locked ? 160 + Math.random() * 30 : 118, t, 0.02);
+        lp.frequency.setTargetAtTime(locked ? 2200 : 900, t, 0.05);
+      },
+      stop() {
+        if (dead) return; dead = true;
+        const t = T();
+        g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001, t, 0.03);
+        s.stop(t + 0.2); o.stop(t + 0.2);
+        tone('sine', 900, 120, 0.15, 0.06);
+      },
+    };
+  },
+  zap() {
+    if (!ok()) return;
+    tone('square', 1800 + Math.random() * 1500, 300, 0.05, 0.05);
+  },
+  // MX-6: tube pop + rocket whoosh; boom on impact
+  launch() {
+    if (!ok()) return;
+    tone('sine', 200, 60, 0.12, 0.5);
+    noise(0.05, 0.6, 'bandpass', 1800, 800, 1.2);
+    noise(0.55, 0.35, 'bandpass', 900, 4200, 1.4, sfx, T() + 0.03);
+    tone('sawtooth', 300, 900, 0.4, 0.05, sfx, T() + 0.03);
+  },
+  impact(big) {
+    if (!ok()) return;
+    noise(big ? 0.7 : 0.45, 0.8, 'lowpass', 3600, 60, 0.6);
+    tone('sine', 160, 30, big ? 0.6 : 0.4, 0.8);
+    noise(0.08, 0.35, 'highpass', 7000, 2500);
+  },
+  lockOn() {
+    if (!ok()) return;
+    tone('square', 2800, 2800, 0.04, 0.05);
+    tone('square', 3600, 3600, 0.05, 0.05, sfx, T() + 0.06);
+  },
   reload() {
     if (!ok()) return;
     tone('sine', 300, 1400, 0.22, 0.07);

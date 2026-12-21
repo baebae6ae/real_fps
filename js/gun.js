@@ -540,6 +540,322 @@ function buildSniper(M, T) {
   };
 }
 
+// ---- shared parts for the newer weapons
+function gripAt(g, M, u, rot = 0.3) {
+  const grip = new THREE.Group(); grip.position.set(0, -0.04, -u); grip.rotation.x = rot; g.add(grip);
+  mesh(prism([[-0.024, 0], [0.024, 0], [0.028, -0.1], [-0.02, -0.105]], 0.036, 0.006), M.black, grip);
+  mesh(prism([[u + 0.02, -0.04], [u + 0.08, -0.04], [u + 0.08, -0.075], [u + 0.07, -0.075], [u + 0.07, -0.048], [u + 0.03, -0.048]], 0.012, 0.002), M.dark, g);
+  return { pos: new THREE.Vector3(0, -0.04, -u), rot };
+}
+// holographic sight sitting on a surface at height `top`
+function holoSight(g, M, u, top, frame = M.armor) {
+  const v = top + 0.05, rs = 0.024;
+  mesh(boxAt(0.036, 0.03, 0.07, 0, top + 0.013, u), M.dark, g);
+  const ring = new THREE.Group(); ring.position.set(0, v, -u); g.add(ring);
+  mesh(new THREE.BoxGeometry(0.006, rs * 2 + 0.006, 0.012).translate(-rs, 0, 0), frame, ring);
+  mesh(new THREE.BoxGeometry(0.006, rs * 2 + 0.006, 0.012).translate(rs, 0, 0), frame, ring);
+  mesh(new THREE.BoxGeometry(rs * 2 + 0.006, 0.006, 0.012).translate(0, rs, 0), frame, ring);
+  mesh(new THREE.BoxGeometry(rs * 2 + 0.006, 0.006, 0.012).translate(0, -rs, 0), M.dark, ring);
+  mesh(new THREE.BoxGeometry(0.01, 0.004, 0.01).translate(-rs, rs + 0.005, 0), M.orange, ring);
+  mesh(new THREE.PlaneGeometry(rs * 2, rs * 2), M.holo, ring);
+  const reticle = mesh(new THREE.PlaneGeometry(rs * 1.4, rs * 1.4).translate(0, 0, -0.001), M.reticle, ring);
+  return { sight: new THREE.Vector3(0, v, -u), reticle };
+}
+// energy-cell magazine (box type) with a charge window
+function cellMag(g, M, u, v, body, depth = 0.085, rot = -0.04) {
+  const mag = new THREE.Group(); mag.position.set(0, v, -u); mag.rotation.x = rot; g.add(mag);
+  mag.userData.keep = true;
+  mesh(prism([[-0.036, 0], [0.036, 0], [0.031, -depth], [-0.036, -depth]], 0.046, 0.005), body, mag);
+  mesh(boxAt(0.048, 0.01, 0.072, 0, -depth + 0.012, 0), M.orange, mag);
+  mesh(boxAt(0.049, 0.028, 0.05, 0, -depth * 0.48, 0), M.black, mag);
+  mesh(boxAt(0.051, 0.018, 0.04, 0, -depth * 0.48, 0), M.cell, mag);
+  return mag;
+}
+function rearScreen(g, M, v, u, rx = -0.8) {
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.022), M.screen);
+  scr.position.set(0, v, -u); scr.rotation.x = rx; g.add(scr);
+}
+const HIP = (x, y, z) => new THREE.Vector3(x, y, z);
+
+// VR-11 "SPIKE" railgun: two exposed rails, the gap between them glows as the capacitors charge
+function buildRail(M, T) {
+  const g = new THREE.Group();
+  const W = 0.062, SX = -(W + 0.014) / 2;
+  mesh(prism([[0.02, -0.06], [0.02, 0.035], [0.05, 0.05], [0.44, 0.05], [0.48, 0.03], [0.48, -0.04], [0.36, -0.05], [0.34, -0.062], [0.12, -0.062], [0.07, -0.06]], W, 0.006), M.dark, g);
+  mesh(prism([[0.08, 0.03], [0.12, 0.066], [0.4, 0.066], [0.46, 0.05], [0.5, 0.02], [0.5, -0.012], [0.1, -0.006]], W + 0.014, 0.007), M.red, g);
+  mesh(prism([[0.14, -0.002], [0.36, -0.002], [0.4, 0.02], [0.36, 0.05], [0.16, 0.05]], 0.006, 0.002), M.mid, g).position.x = SX - 0.002;
+  for (let i = 0; i < 5; i++) mesh(boxAt(0.004, 0.026, 0.01, SX - 0.006, 0.02, 0.2 + i * 0.03), M.black, g);
+  // capacitor canisters on the camera side: light up one by one while charging
+  for (let i = 0; i < 3; i++) {
+    const u = 0.16 + i * 0.07, x = SX - 0.013;
+    mesh(cylAt(0.0125, 0.0125, 0.06, x, -0.034, u, 12), M.mid, g);
+    for (const d of [-0.026, 0.026]) mesh(cylAt(0.0148, 0.0148, 0.007, x, -0.034, u + d, 12), M.black, g);
+    mesh(cylAt(0.0135, 0.0135, 0.028, x, -0.034, u, 12), M.railCap[i], g);
+  }
+  // the rails
+  const R0 = 0.47, R1 = 1.0, RLn = R1 - R0, RU = (R0 + R1) / 2;
+  mesh(boxAt(0.032, 0.02, RLn, 0, 0.042, RU), M.mid, g);
+  mesh(boxAt(0.032, 0.02, RLn, 0, -0.024, RU), M.mid, g);
+  mesh(boxAt(0.022, 0.003, RLn - 0.02, 0, 0.0305, RU), M.railGlow, g);
+  mesh(boxAt(0.022, 0.003, RLn - 0.02, 0, -0.0125, RU), M.railGlow, g);
+  mesh(boxAt(0.004, 0.004, RLn - 0.04, 0, 0.009, RU), M.railGlow, g);
+  mesh(prism([[R0, 0.052], [R1 - 0.12, 0.052], [R1 - 0.08, 0.06], [R0 + 0.04, 0.064]], 0.036, 0.003), M.red, g);
+  mesh(prism([[R0, -0.034], [R1 - 0.16, -0.034], [R1 - 0.2, -0.042], [R0 + 0.02, -0.044]], 0.036, 0.003), M.red, g);
+  for (let u = 0.52; u < 0.98; u += 0.075) for (const sx of [-1, 1]) mesh(boxAt(0.005, 0.09, 0.014, sx * 0.0185, 0.009, u), M.dark, g);
+  // accelerator coils
+  for (const u of [0.6, 0.74, 0.88]) {
+    const t = new THREE.TorusGeometry(0.057, 0.0075, 6, 6); t.rotateZ(PI / 6); t.translate(0, 0.009, -u); mesh(t, M.copper, g);
+    const t2 = new THREE.TorusGeometry(0.057, 0.0022, 4, 6); t2.rotateZ(PI / 6); t2.translate(0, 0.009, -u - 0.009); mesh(t2, M.railGlow, g);
+  }
+  // prongs
+  mesh(prism([[R1, 0.032], [R1 + 0.055, 0.036], [R1 + 0.065, 0.046], [R1, 0.052]], 0.03, 0.003), M.dark, g);
+  mesh(prism([[R1, -0.034], [R1 + 0.065, -0.028], [R1 + 0.055, -0.018], [R1, -0.014]], 0.03, 0.003), M.dark, g);
+  mesh(boxAt(0.034, 0.006, 0.01, 0, 0.056, R1 - 0.01), M.orange, g);
+  // handguard under the lower rail
+  mesh(prism([[0.52, -0.034], [0.74, -0.034], [0.74, -0.076], [0.54, -0.076]], 0.046, 0.006), M.dark, g);
+  for (let i = 0; i < 6; i++) mesh(boxAt(0.05, 0.004, 0.012, 0, -0.077, 0.56 + i * 0.03), M.black, g);
+  const grip = gripAt(g, M, 0.3, 0.3);
+  const mag = cellMag(g, M, 0.43, -0.046, M.red);
+  // stock
+  mesh(prism([[-0.03, -0.12], [0.03, -0.12], [0.05, 0.03], [-0.03, 0.022]], W, 0.006), M.black, g);
+  mesh(boxAt(W + 0.006, 0.13, 0.016, 0, -0.045, -0.035), M.dark, g);
+  const hs = holoSight(g, M, 0.27, 0.066, M.red);
+  mesh(cylAt(0.006, 0.006, 0.4, SX + 0.012, 0.064, 0.3, 8), M.black, g);
+  decal(T.railA, 0.2, 0.05, SX - 0.0035, 0.024, 0.27, -1, g);
+  decal(T.hazard, 0.12, 0.01, SX - 0.0035, -0.004, 0.42, -1, g);
+  rearScreen(g, M, 0.058, 0.03, -0.75);
+  return {
+    group: g, muzzle: new THREE.Vector3(0, 0.009, -(R1 + 0.07)),
+    grip, fore: { pos: new THREE.Vector3(0, -0.055, -0.63) }, ...hs,
+    hip: HIP(0.25, -0.3, -0.6), hipLand: HIP(0.33, -0.23, -0.6), hipRot: [0.2, 0.15, 0.08],
+    adsDepth: 0.36, ads: 'sight', mag, magDepth: 0.085, shadowR: 0.7,
+    rlPose: { x: -0.12, y: 0.11, z: 0.04, rx: 0.18, ry: -0.22, rz: -0.58 },
+    glow: [0.3, 0.8, 1], kick: [0.055, 0.14], flashI: 3.5, muzS: 1.35, title: 'VR-11 · RAILGUN',
+    anim(s, st) {
+      const k = s.charge || 0, heat = Math.exp(-(s.since ?? 9) * 4.5);
+      const base = s.od ? [1, 0.25, 0.35] : [0.3, 0.8, 1];
+      const fl = k > 0 ? 0.8 + Math.random() * 0.4 : 1;
+      const lvl = st.dead ? 0.04 : 0.1 + 0.06 * Math.sin(s.t * 5) + k * 1.7 * fl;
+      M.railGlow.color.setRGB(...base.map(v => v * lvl + heat * 1.2));
+      M.railCap.forEach((m, i) => {
+        const on = st.dead ? 0 : clamp(k * 3 - i, 0, 1);
+        m.color.setRGB(...base.map(v => v * (0.06 + on * 1.4 * fl) + heat * 0.5));
+      });
+      st.jitter = k * (k >= 1 ? 0.0022 : 0.0012);
+    },
+    status: s => ((s.charge || 0) > 0 ? ((s.charge >= 1) ? 'FULL' : 'CHG ' + Math.round(s.charge * 100)) : 'RAIL'),
+  };
+}
+
+// SG-04 "HIVE": pump-action scatter cannon with a revolving hex drum and a honeycomb muzzle
+function buildShotgun(M, T) {
+  const g = new THREE.Group();
+  const W = 0.07, SX = -(W + 0.014) / 2;
+  mesh(prism([[0.02, -0.07], [0.02, 0.03], [0.06, 0.05], [0.5, 0.05], [0.54, 0.03], [0.54, -0.03], [0.38, -0.05], [0.36, -0.066], [0.12, -0.066], [0.07, -0.07]], W, 0.007), M.dark, g);
+  mesh(prism([[0.1, 0.028], [0.14, 0.072], [0.46, 0.072], [0.52, 0.052], [0.54, 0.02], [0.12, 0.0]], W + 0.014, 0.008), M.yellow, g);
+  mesh(prism([[0.16, -0.004], [0.4, -0.004], [0.44, 0.02], [0.4, 0.046], [0.18, 0.046]], 0.006, 0.002), M.mid, g).position.x = SX - 0.002;
+  // barrel housing + vents
+  mesh(boxAt(0.076, 0.066, 0.3, 0, 0.01, 0.67), M.yellow, g);
+  for (let i = 0; i < 6; i++) mesh(boxAt(0.08, 0.006, 0.026, 0, 0.044, 0.55 + i * 0.045), M.black, g);
+  for (let i = 0; i < 5; i++) mesh(boxAt(0.004, 0.034, 0.014, SX - 0.002 + 0.006, 0.008, 0.58 + i * 0.045), M.black, g);
+  // honeycomb muzzle
+  mesh(boxAt(0.084, 0.074, 0.03, 0, 0.01, 0.835), M.dark, g);
+  mesh(boxAt(0.088, 0.078, 0.008, 0, 0.01, 0.818), M.orange, g);
+  const hexes = [[0, 0]];
+  for (let i = 0; i < 6; i++) hexes.push([Math.cos(i * PI / 3 + PI / 6) * 0.022, Math.sin(i * PI / 3 + PI / 6) * 0.022]);
+  for (const [x, y] of hexes) {
+    const h = new THREE.CylinderGeometry(0.0092, 0.0092, 0.004, 6); h.rotateX(PI / 2); h.translate(x, 0.01 + y, -0.851);
+    mesh(h, M.hexHot, g);
+  }
+  // pump forend (moves) + slide tube
+  mesh(cylAt(0.011, 0.011, 0.3, 0, -0.03, 0.66, 10), M.metal, g);
+  const pump = new THREE.Group(); pump.userData.keep = true; pump.position.set(0, -0.052, -0.66); g.add(pump);
+  mesh(prism([[-0.1, -0.022], [0.1, -0.022], [0.112, 0.0], [0.1, 0.022], [-0.1, 0.022], [-0.112, 0]], 0.05, 0.006), M.black, pump);
+  for (let i = 0; i < 6; i++) mesh(boxAt(0.054, 0.034, 0.007, 0, 0, -0.075 + i * 0.03), M.dark, pump);
+  mesh(boxAt(0.052, 0.006, 0.08, 0, -0.024, 0), M.orange, pump);
+  const grip = gripAt(g, M, 0.28, 0.32);
+  // revolving hex drum = the magazine (6 shells, a window per face)
+  const mag = new THREE.Group(); mag.position.set(0, -0.06, -0.42); g.add(mag); mag.userData.keep = true;
+  const drum = new THREE.Group(); drum.position.set(0, -0.05, 0); mag.add(drum); drum.userData.keep = true;
+  const dg = new THREE.CylinderGeometry(0.048, 0.048, 0.085, 6); dg.rotateX(PI / 2); mesh(dg, M.dark, drum);
+  for (const z of [-0.045, 0.045]) { const c = new THREE.CylinderGeometry(0.044, 0.044, 0.008, 6); c.rotateX(PI / 2); c.translate(0, 0, z); mesh(c, M.yellow, drum); }
+  const ax = new THREE.CylinderGeometry(0.012, 0.012, 0.1, 12); ax.rotateX(PI / 2); mesh(ax, M.metal, drum);
+  for (let i = 0; i < 6; i++) {
+    const a = i * PI / 3 + PI / 6;
+    const w = new THREE.BoxGeometry(0.03, 0.004, 0.056); w.rotateZ(a - PI / 2); w.translate(Math.cos(a) * 0.0425, Math.sin(a) * 0.0425, 0);
+    mesh(w, M.cell, drum);
+  }
+  mesh(boxAt(0.05, 0.02, 0.06, 0, -0.004, 0), M.dark, mag);       // drum hanger
+  // stock
+  mesh(prism([[-0.02, -0.11], [0.03, -0.11], [0.03, 0.03], [-0.02, 0.022]], W, 0.006), M.black, g);
+  mesh(boxAt(W + 0.006, 0.13, 0.018, 0, -0.04, -0.03), M.yellow, g);
+  const hs = holoSight(g, M, 0.3, 0.072, M.yellow);
+  decal(T.sgA, 0.2, 0.05, SX - 0.0045, 0.03, 0.27, -1, g);
+  decal(T.hazard, 0.26, 0.012, -0.0395, -0.016, 0.67, -1, g);
+  rearScreen(g, M, 0.062, 0.035, -0.75);
+  const port = new THREE.Vector3(0.04, 0.03, -0.36);
+  return {
+    group: g, muzzle: new THREE.Vector3(0, 0.01, -0.86), drum, pump,
+    grip, fore: { pos: new THREE.Vector3(0, -0.052, -0.66) }, ...hs,
+    hip: HIP(0.25, -0.31, -0.6), hipLand: HIP(0.33, -0.24, -0.58), hipRot: [0.24, 0.2, 0.09],
+    adsDepth: 0.4, ads: 'sight', mag, magDepth: 0.1, shadowR: 0.55,
+    rlPose: { x: -0.1, y: 0.1, z: 0.06, rx: 0.2, ry: -0.3, rz: -0.6 },
+    glow: [1, 0.62, 0.15], kick: [0.07, 0.17], flashI: 4.5, muzS: 1.45, title: 'SG-04 · HIVE',
+    drumA: 0, shellOut: false,
+    anim(s, st) {
+      // pump: back after the shot, forward again; the drum indexes one face per shell
+      const t = s.since ?? 9;
+      let off = 0;
+      if (t > 0.12 && t < 0.44) { const p = (t - 0.12) / 0.32; off = p < 0.45 ? easeOut(p / 0.45) : 1 - easeInOut((p - 0.45) / 0.55); }
+      pump.position.z = 0.66 * -1 + off * 0.075;
+      st.handOff.set(0, 0, off * 0.075); st.tilt = off * 0.05;
+      const tgt = ((s.mag || 6) - (s.ammo ?? 6)) * PI / 3;
+      this.drumA = lerp(this.drumA, tgt, 1 - Math.exp(-st.dt * (t < 0.5 ? 14 : 8)));
+      drum.rotation.z = this.drumA;
+      if (t < 0.2) this.shellOut = false;
+      if (!this.shellOut && t >= 0.22 && t < 0.6) { this.shellOut = true; st.eject(port); }
+    },
+    status: s => 'HIVE',
+  };
+}
+
+// AC-7 "STORMCOIL": arc projector — glass tube with a live filament, copper coils, three-prong emitter
+function buildArc(M, T) {
+  const g = new THREE.Group();
+  const W = 0.06, SX = -(W + 0.014) / 2;
+  mesh(prism([[0.02, -0.058], [0.02, 0.03], [0.05, 0.046], [0.42, 0.046], [0.46, 0.03], [0.46, -0.03], [0.36, -0.042], [0.34, -0.058], [0.1, -0.058], [0.06, -0.058]], W, 0.006), M.dark, g);
+  mesh(prism([[0.08, 0.03], [0.12, 0.064], [0.4, 0.064], [0.47, 0.04], [0.48, 0.0], [0.1, -0.006]], W + 0.014, 0.008), M.white, g);
+  mesh(prism([[0.13, -0.004], [0.36, -0.004], [0.4, 0.02], [0.36, 0.048], [0.15, 0.048]], 0.006, 0.002), M.blue, g).position.x = SX - 0.002;
+  mesh(boxAt(0.003, 0.004, 0.24, SX - 0.006, 0.024, 0.26), M.arcCoil, g);
+  // glass discharge tube with filament and coils
+  const TU = 0.62, TV = 0.012;
+  mesh(cylAt(0.034, 0.034, 0.022, 0, TV, 0.47, 16), M.metal, g);
+  mesh(cylAt(0.034, 0.034, 0.022, 0, TV, 0.775, 16), M.metal, g);
+  const glass = mesh(cylAt(0.027, 0.027, 0.3, 0, TV, TU, 24), M.glass, g); glass.userData.keep = true;
+  mesh(cylAt(0.0035, 0.0035, 0.3, 0, TV, TU, 8), M.arcCore, g);
+  const helix = (r, turns, u0, u1, phase) => new THREE.CatmullRomCurve3(Array.from({ length: turns * 12 + 1 }, (_, i) => {
+    const t = i / (turns * 12), a = t * turns * TAU + phase;
+    return new THREE.Vector3(Math.cos(a) * r, TV + Math.sin(a) * r, -lerp(u0, u1, t));
+  }));
+  mesh(new THREE.TubeGeometry(helix(0.031, 9, 0.49, 0.755, 0), 220, 0.0028, 5), M.copper, g);
+  mesh(new THREE.TubeGeometry(helix(0.014, 6, 0.5, 0.745, 1), 160, 0.0013, 4), M.arcCoil, g);
+  for (let i = 0; i < 3; i++) { const a = PI / 2 + i * TAU / 3; mesh(cylAt(0.004, 0.004, 0.3, Math.cos(a) * 0.037, TV + Math.sin(a) * 0.037, TU, 6), M.dark, g); }
+  // emitter head
+  mesh(cylAt(0.036, 0.022, 0.05, 0, TV, 0.81, 12), M.white, g);
+  mesh(cylAt(0.038, 0.038, 0.008, 0, TV, 0.79, 12), M.orange, g);
+  const ball = new THREE.IcosahedronGeometry(0.016, 1); ball.translate(0, TV, -0.845); mesh(ball, M.metal, g);
+  for (let i = 0; i < 3; i++) {
+    const a = PI / 2 + i * TAU / 3, c = Math.cos(a), sn = Math.sin(a);
+    g.add(capsuleBetween([c * 0.03, TV + sn * 0.03, -0.81], [c * 0.014, TV + sn * 0.014, -0.9], 0.0045, M.copper));
+    const tip = new THREE.SphereGeometry(0.006, 10, 8); tip.translate(c * 0.014, TV + sn * 0.014, -0.905); mesh(tip, M.arcCore, g);
+  }
+  // top induction coils
+  for (const u of [0.17, 0.29]) {
+    const t = new THREE.TorusGeometry(0.019, 0.0075, 8, 18); t.rotateX(PI / 2); t.translate(0, 0.078, -u); mesh(t, M.copper, g);
+    mesh(cylAt(0.009, 0.009, 0.03, 0, 0.078, u, 10).rotateX(0), M.arcCoil, g);
+    mesh(boxAt(0.02, 0.012, 0.02, 0, 0.068, u), M.dark, g);
+  }
+  // handguard under the tube
+  mesh(prism([[0.5, -0.016], [0.74, -0.016], [0.74, -0.058], [0.52, -0.058]], 0.046, 0.006), M.dark, g);
+  mesh(boxAt(0.05, 0.004, 0.18, 0, -0.06, 0.62), M.blue, g);
+  const grip = gripAt(g, M, 0.28, 0.3);
+  const mag = cellMag(g, M, 0.42, -0.044, M.blue);
+  mesh(prism([[-0.03, -0.12], [0.02, -0.12], [0.1, -0.045], [0.1, -0.025], [0.02, -0.06], [-0.03, -0.06]], 0.04, 0.005), M.black, g);
+  mesh(prism([[-0.03, -0.01], [0.1, 0.0], [0.1, 0.026], [-0.02, 0.03]], 0.044, 0.005), M.white, g);
+  mesh(boxAt(0.05, 0.14, 0.022, 0, -0.06, -0.03), M.dark, g);
+  const hs = holoSight(g, M, 0.25, 0.064, M.blue);
+  decal(T.arcA, 0.2, 0.05, SX - 0.0045, 0.026, 0.25, -1, g);
+  rearScreen(g, M, 0.056, 0.03, -0.75);
+  return {
+    group: g, muzzle: new THREE.Vector3(0, TV, -0.91),
+    grip, fore: { pos: new THREE.Vector3(0, -0.037, -0.62) }, ...hs,
+    hip: HIP(0.245, -0.3, -0.6), hipLand: HIP(0.33, -0.235, -0.6), hipRot: [0.28, 0.24, 0.1],
+    adsDepth: 0.42, ads: 'sight', mag, magDepth: 0.085, shadowR: 0.6,
+    rlPose: { x: -0.1, y: 0.1, z: 0.06, rx: 0.2, ry: -0.3, rz: -0.6 },
+    glow: [0.55, 0.62, 1], kick: [0.012, 0.03], flashI: 1.8, muzS: 0.9, title: 'AC-7 · STORMCOIL',
+    anim(s, st) {
+      const a = s.arc || 0, base = s.od ? [1, 0.3, 0.45] : [0.55, 0.62, 1];
+      const fl = a > 0 ? 0.5 + Math.random() * 1.3 : 1;
+      const lvl = st.dead ? 0.03 : 0.25 + 0.12 * Math.sin(s.t * 3) + a * 1.6 * fl;
+      M.arcCore.color.setRGB(...base.map(v => Math.min(2.5, v * lvl + a * 0.5 * fl)));
+      M.arcCoil.color.setRGB(...base.map(v => v * (st.dead ? 0.03 : 0.2 + a * 1.1 * (0.6 + Math.random() * 0.8))));
+      st.jitter = a * 0.0011;
+    },
+    status: s => ((s.arc || 0) >= 1 ? 'LINK' : (s.arc || 0) > 0 ? 'ARC' : 'COIL'),
+  };
+}
+
+// MX-6 "SWARM": six-tube micro-missile pod on a compact carbine frame; empty tubes go dark
+function buildSwarm(M, T) {
+  const g = new THREE.Group();
+  const W = 0.06;
+  mesh(prism([[0.02, -0.058], [0.02, 0.02], [0.05, 0.036], [0.46, 0.036], [0.46, -0.03], [0.36, -0.042], [0.34, -0.058], [0.1, -0.058], [0.06, -0.058]], W, 0.006), M.dark, g);
+  const P0 = 0.36, P1 = 0.74, PU = (P0 + P1) / 2, PV = 0.075, PW = 0.114, PH = 0.078;
+  mesh(boxAt(PW, PH, P1 - P0, 0, PV, PU), M.olive, g);
+  mesh(prism([[P0 + 0.02, PV + PH / 2], [P1 - 0.04, PV + PH / 2], [P1 - 0.06, PV + PH / 2 + 0.012], [P0 + 0.05, PV + PH / 2 + 0.014]], PW - 0.02, 0.004), M.sand, g);
+  for (const sx of [-1, 1]) mesh(boxAt(0.006, PH * 0.78, (P1 - P0) * 0.78, sx * (PW / 2 + 0.003), PV, PU - 0.02), M.sand, g);
+  for (const u of [0.43, 0.6]) mesh(boxAt(PW + 0.008, PH + 0.008, 0.016, 0, PV, u), M.dark, g);
+  mesh(boxAt(PW + 0.01, PH + 0.01, 0.012, 0, PV, P1 + 0.006), M.dark, g);
+  mesh(boxAt(PW, PH, 0.012, 0, PV, P0 - 0.004), M.black, g);
+  for (let i = 0; i < 4; i++) mesh(boxAt(PW - 0.01, 0.004, 0.014, 0, PV - PH / 2 + 0.014 + i * 0.017, P0 - 0.012), M.dark, g);
+  // tubes: holes, glowing rims, missile noses (hidden as they fire)
+  const tubes = [], noses = [], rims = [];
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+    const x = (c - 1) * 0.036, v = PV + (r ? -0.019 : 0.019), u = P1 + 0.0125;
+    tubes.push(new THREE.Vector3(x, v, -u - 0.01));
+    const h = new THREE.CylinderGeometry(0.0152, 0.0152, 0.004, 18); h.rotateX(PI / 2); h.translate(x, v, -u); mesh(h, M.black, g);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0158, 0.0019, 4, 18).translate(x, v, -u - 0.001), M.port.clone());
+    rim.userData.keep = true; rim.userData.glow = true; g.add(rim); rims.push(rim);
+    const nose = new THREE.Group(); nose.userData.keep = true; g.add(nose);
+    const cone = new THREE.ConeGeometry(0.0105, 0.03, 14); cone.rotateX(-PI / 2); cone.translate(x, v, -(P1 + 0.002));
+    mesh(cone, M.white, nose);
+    const band = new THREE.CylinderGeometry(0.0108, 0.0108, 0.004, 14); band.rotateX(PI / 2); band.translate(x, v, -(P1 - 0.008)); mesh(band, M.orange, nose);
+    noses.push(nose);
+  }
+  // seeker sensor on the camera side
+  mesh(boxAt(0.016, 0.032, 0.06, -PW / 2 - 0.014, PV + 0.005, 0.52), M.dark, g);
+  const lens = new THREE.CircleGeometry(0.009, 16); lens.translate(0, 0, 0); const lm = mesh(lens, M.glow, g);
+  lm.position.set(-PW / 2 - 0.014, PV + 0.005, -0.551);
+  // forend under the pod
+  mesh(prism([[0.46, 0.03], [0.72, 0.03], [0.72, -0.018], [0.48, -0.018]], 0.05, 0.006), M.dark, g);
+  for (let i = 0; i < 6; i++) mesh(boxAt(0.054, 0.004, 0.012, 0, -0.019, 0.5 + i * 0.035), M.black, g);
+  const grip = gripAt(g, M, 0.28, 0.3);
+  const mag = cellMag(g, M, 0.4, -0.04, M.olive);
+  mesh(prism([[-0.03, -0.12], [0.03, -0.12], [0.05, 0.02], [-0.03, 0.016]], W, 0.006), M.black, g);
+  mesh(prism([[-0.03, 0.0], [0.12, 0.004], [0.12, 0.03], [-0.02, 0.032]], 0.046, 0.005), M.sand, g);
+  const hs = holoSight(g, M, 0.4, PV + PH / 2 + 0.006, M.sand);
+  decal(T.swA, 0.22, 0.05, -PW / 2 - 0.0065, PV + 0.004, 0.58, -1, g);
+  decal(T.hazard, 0.16, 0.01, -PW / 2 - 0.0065, PV - 0.03, 0.58, -1, g);
+  rearScreen(g, M, 0.05, 0.03, -0.7);
+  return {
+    group: g, muzzle: tubes[0].clone(), tubes, noses, rims,
+    grip, fore: { pos: new THREE.Vector3(0, 0.006, -0.6) }, ...hs,
+    hip: HIP(0.25, -0.33, -0.62), hipLand: HIP(0.34, -0.26, -0.62), hipRot: [0.24, 0.2, 0.09],
+    adsDepth: 0.44, ads: 'sight', mag, magDepth: 0.085, shadowR: 0.6,
+    rlPose: { x: -0.1, y: 0.09, z: 0.06, rx: 0.2, ry: -0.3, rz: -0.6 },
+    glow: [1, 0.55, 0.2], kick: [0.04, 0.1], flashI: 2.5, muzS: 1.1, title: 'MX-6 · SWARM',
+    anim(s, st) {
+      const n = noses.length, mag = s.mag || n;
+      const full = s.od || (st.reloading && s.rl >= RL.seat);
+      const loaded = full ? n : Math.round((s.ammo ?? mag) / mag * n);
+      const fired = n - loaded;
+      noses.forEach((o, i) => { o.visible = i >= fired; });
+      const fresh = Math.exp(-(s.since ?? 9) * 3);
+      rims.forEach((m, i) => {
+        let k;
+        if (st.dead) k = 0.03;
+        else if (i < fired) k = i === fired - 1 ? 0.15 + fresh * 1.5 : 0.05;
+        else k = i === fired ? 0.6 + 0.4 * Math.sin(s.t * 9) : 0.35;
+        const c = s.od ? [1, 0.25, 0.3] : i < fired ? [1, 0.35, 0.1] : [1, 0.6, 0.2];
+        m.material.color.setRGB(...c.map(v => v * k));
+      });
+      const idx = clamp(fired - ((s.since ?? 9) < 0.25 ? 1 : 0), 0, n - 1);
+      this.muzzle.copy(tubes[idx]);
+    },
+    status: s => 'SWARM',
+  };
+}
+
 // ------------------------------------------------------------------ factory
 export function createGun() {
   let renderer;
@@ -615,6 +931,18 @@ export function createGun() {
     port: new THREE.MeshBasicMaterial({ color: 0x331a00, toneMapped: false }),
     holo: new THREE.MeshPhysicalMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide, iridescence: 1, iridescenceIOR: 1.5 }),
     reticle: null, screen: null,
+    red: paint(0x6e121b),
+    yellow: paint(0xc39a1c, { clearcoat: 0.55, roughness: 0.48 }),
+    olive: paint(0x4a5232, { clearcoat: 0.15, clearcoatRoughness: 0.45, roughness: 0.7 }),
+    sand: paint(0xa8976e, { clearcoat: 0.12, clearcoatRoughness: 0.5, roughness: 0.72 }),
+    blue: paint(0x1f3566, { metalness: 0.2, roughness: 0.42 }),
+    copper: steel(0xc0703c, 0.3),
+    glass: new THREE.MeshPhysicalMaterial({ color: 0xbfd8ff, transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide }),
+    railGlow: new THREE.MeshBasicMaterial({ color: 0x3ad0ff, toneMapped: false }),
+    railCap: [0, 1, 2].map(() => new THREE.MeshBasicMaterial({ color: 0x0a2030, toneMapped: false })),
+    hexHot: new THREE.MeshBasicMaterial({ color: 0xffc060, toneMapped: false }),
+    arcCore: new THREE.MeshBasicMaterial({ color: 0xaab4ff, toneMapped: false }),
+    arcCoil: new THREE.MeshBasicMaterial({ color: 0x6070ff, toneMapped: false }),
     lens: withAO(new THREE.MeshPhysicalMaterial({
       color: 0x060c14, metalness: 0.2, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02,
       iridescence: 1, iridescenceIOR: 1.8, iridescenceThicknessRange: [250, 520], emissive: 0x06243a, emissiveIntensity: 0.6,
@@ -648,11 +976,41 @@ export function createGun() {
     }),
     sniperB: decalTex(512, 64, (c) => { c.fillStyle = '#16161a'; c.font = `700 34px ${COND}`; c.fillText('HIGH ENERGY  —  危険  —  KEEP CLEAR', 8, 44); }),
     hazard: decalTex(256, 32, (c, w, h) => hazard(c, 0, 0, w, h)),
+    railA: decalTex(512, 128, (c, w) => {
+      c.fillStyle = '#ff3b3b'; c.font = `700 54px ${COND}`; c.fillText('VR-11', 6, 56);
+      c.fillStyle = 'rgba(255,255,255,.88)'; c.font = `500 22px ${COND}`; c.fillText('LINEAR RAIL ACCELERATOR  //  SPIKE', 170, 34);
+      c.font = `900 24px ${SERIF}`; c.fillText('電磁投射砲 — 充電後射擊', 170, 64);
+      c.fillStyle = '#3ad0ff'; c.fillRect(6, 78, w - 12, 4);
+      c.fillStyle = 'rgba(255,255,255,.6)'; c.font = `500 18px ${COND}`; c.fillText('⚠ HIGH VOLTAGE — HOLD TRIGGER TO CHARGE', 6, 108);
+    }),
+    sgA: decalTex(512, 128, (c, w) => {
+      c.fillStyle = '#16161a'; c.font = `700 54px ${COND}`; c.fillText('SG-04', 6, 56);
+      c.font = `500 22px ${COND}`; c.fillText('HEX SCATTER CANNON  //  HIVE', 170, 34);
+      c.font = `900 24px ${SERIF}`; c.fillText('六角散彈 — 近接制壓', 170, 64);
+      c.fillStyle = '#16161a'; c.fillRect(6, 78, w - 12, 4);
+      c.font = `500 18px ${COND}`; c.fillText('7-BORE HONEYCOMB  ·  6 CELL DRUM  ·  PUMP', 6, 108);
+    }),
+    arcA: decalTex(512, 128, (c, w) => {
+      c.fillStyle = '#9fb0ff'; c.font = `700 54px ${COND}`; c.fillText('AC-7', 6, 56);
+      c.fillStyle = 'rgba(255,255,255,.88)'; c.font = `500 22px ${COND}`; c.fillText('ARC PROJECTOR  //  STORMCOIL', 150, 34);
+      c.font = `900 24px ${SERIF}`; c.fillText('放電投射器 — 自動追尾', 150, 64);
+      c.fillStyle = '#9fb0ff'; c.fillRect(6, 78, w - 12, 4);
+      c.fillStyle = 'rgba(255,255,255,.6)'; c.font = `500 18px ${COND}`; c.fillText('⚡ 120 kV  ·  CHAIN DISCHARGE  ·  KEEP HANDS ON GRIP', 6, 108);
+    }),
+    swA: decalTex(512, 128, (c, w) => {
+      c.fillStyle = '#1b1c14'; c.font = `700 54px ${COND}`; c.fillText('MX-6', 6, 56);
+      c.font = `500 22px ${COND}`; c.fillText('MICRO MISSILE POD  //  SWARM', 150, 34);
+      c.font = `900 24px ${SERIF}`; c.fillText('誘導彈發射器 — 六連裝', 150, 64);
+      c.fillStyle = '#c2410c'; c.fillRect(6, 78, w - 12, 4);
+      c.fillStyle = '#1b1c14'; c.font = `500 18px ${COND}`; c.fillText('⚠ BACKBLAST AREA — KEEP CLEAR BEHIND', 6, 108);
+    }),
   };
 
   const hands = buildHands(M);
   bake(hands.R); bake(hands.L);
-  const weapons = { rifle: buildRifle(M, T), sniper: buildSniper(M, T) };
+  const weapons = { rifle: buildRifle(M, T), sniper: buildSniper(M, T), rail: buildRail(M, T), shotgun: buildShotgun(M, T), arc: buildArc(M, T), swarm: buildSwarm(M, T) };
+  Object.assign(weapons.rifle, { glow: [0.55, 1, 0.3], kick: [0.035, 0.07], flashI: 2.2, muzS: 1, title: 'HX-02 · EM-PULSE' });
+  Object.assign(weapons.sniper, { glow: [0.55, 1, 0.3], kick: [0.06, 0.16], flashI: 4, muzS: 1.3, title: 'LX-09 · POSITRON' });
   for (const w of Object.values(weapons)) {
     bake(w.group); bake(w.mag);
     // spare magazine the left hand brings in during a reload
@@ -671,7 +1029,7 @@ export function createGun() {
 
   function setKind(k) {
     if (k === kind) return;
-    kind = k in weapons ? k : 'rifle';
+    kind = Object.prototype.hasOwnProperty.call(weapons, k) ? k : 'rifle';
     if (cur) rig.remove(cur.group);
     cur = weapons[kind];
     rig.add(cur.group);
@@ -754,7 +1112,7 @@ export function createGun() {
   const bA = bloomA.getContext('2d'), bB = bloomB.getContext('2d');
   const canFilter = 'filter' in bB;
   const occluder = new THREE.MeshBasicMaterial({ color: 0x000000 });
-  const glowMats = new Set([M.glow, M.glowHot, M.cell, M.cellFull, M.screen, M.reticle]);
+  const glowMats = new Set([M.glow, M.glowHot, M.cell, M.cellFull, M.screen, M.reticle, M.railGlow, ...M.railCap, M.hexHot, M.arcCore, M.arcCoil]);
   const swapped = [];
   function bloomPass(Wd, Hd, dpr) {
     const bw = Math.max(8, Math.round(Wd / 4)), bh = Math.max(8, Math.round(Hd / 4));
@@ -809,6 +1167,18 @@ export function createGun() {
     fx.push({ k: 'flash', x: wellS.x, y: wellS.y, r: 90 * u, t: 0, life: 0.16, c: '255,160,60' });
     fx.push({ k: 'ring', x: wellS.x, y: wellS.y, r0: 8 * u, r1: 70 * u, t: 0, life: 0.25, c: '255,170,60', w: 3 });
   }
+  // SG-04: spent hex shell flicked out of the port while pumping
+  const shellGeo = new THREE.CylinderGeometry(0.0085, 0.0085, 0.032, 6);
+  function ejectShell(port) {
+    const cell = M.cell.clone();
+    const m = new THREE.Mesh(shellGeo, cell); m.userData.glow = true;
+    m.position.copy(port); cur.group.localToWorld(m.position);
+    m.quaternion.copy(rig.quaternion); m.rotateX(PI / 2);
+    scene.add(m);
+    const v = new THREE.Vector3(rnd(1.1, 1.6), rnd(1.0, 1.5), rnd(0.2, 0.6)).applyQuaternion(rig.quaternion);
+    debris.push({ o: m, v, w: new THREE.Vector3(rnd(8, 14), rnd(-6, 6), rnd(-6, 6)), t: 0, cell, small: true });
+  }
+  const st = { dead: false, reloading: false, dt: 0, jitter: 0, tilt: 0, handOff: new THREE.Vector3(), eject: p => ejectShell(p) };
   function seatFx(u, col) {
     const c = `${Math.round(col[0] * 255)},${Math.round(col[1] * 255)},${Math.round(col[2] * 255)}`;
     fx.push({ k: 'flash', x: wellS.x, y: wellS.y, r: 130 * u, t: 0, life: 0.2, c: '230,255,240' });
@@ -905,7 +1275,7 @@ export function createGun() {
     const low = ammo <= Math.ceil(mag * 0.25);
     const red = s.od || ammo === 0 || (rl >= 0 && rl < RL.seat);
     c.font = `700 26px ${COND}`; c.fillStyle = red ? '#ff3050' : low ? '#ffb21a' : '#8cff3a';
-    const lbl = s.od ? 'LIMIT' : rl >= 0 ? (rl < RL.seat ? 'RELOAD' : 'LOCKED') : ammo === 0 ? 'EMPTY' : kind === 'sniper' ? ((s.ready ?? 1) < 1 ? 'CHARGE' : 'READY') : low ? 'LOW' : 'PULSE';
+    const lbl = s.od ? 'LIMIT' : rl >= 0 ? (rl < RL.seat ? 'RELOAD' : 'LOCKED') : ammo === 0 ? 'EMPTY' : kind === 'sniper' ? ((s.ready ?? 1) < 1 ? 'CHARGE' : 'READY') : cur.status ? cur.status(s) : low ? 'LOW' : 'PULSE';
     if (!(rl >= 0 && rl < RL.seat && Math.sin(s.t * 20) < 0)) c.fillText(lbl, 10, 30);
     c.textAlign = 'right'; c.fillText(s.od ? '∞' : String(ammo).padStart(2, '0') + '/' + mag, w - 10, 30); c.textAlign = 'left';
     const n = Math.min(mag, 15);
@@ -915,7 +1285,7 @@ export function createGun() {
       c.fillRect(10 + i * (236 / n), 48, 236 / n - 4, 34);
     }
     if (rl >= 0) { c.fillStyle = '#fff'; c.fillRect(10, 88, 236 * Math.min(1, rl / RL.ready), 4); }
-    c.fillStyle = 'rgba(140,255,58,.6)'; c.font = `500 16px ${COND}`; c.fillText(kind === 'sniper' ? 'LX-09 · POSITRON' : 'HX-02 · EM-PULSE', 10, 108);
+    c.fillStyle = 'rgba(140,255,58,.6)'; c.font = `500 16px ${COND}`; c.fillText(cur.title, 10, 108);
     scrTex.needsUpdate = true;
   }
 
@@ -974,11 +1344,18 @@ export function createGun() {
     const bob = 1 - a;
     px += s.swayX * 0.012 + Math.sin(s.t * 1.3) * 0.002 * bob;
     py += s.swayY * 0.008 + Math.sin(s.t * 2.1) * 0.0025 * bob;
-    pz += s.recoil * (kind === 'sniper' ? 0.06 : 0.035);
+    pz += s.recoil * cur.kick[0];
     const hr = cur.hipRot;
-    rx = lerp(hr[0], 0, a) + s.recoil * (kind === 'sniper' ? 0.16 : 0.07) + s.swayY * 0.02;
+    rx = lerp(hr[0], 0, a) + s.recoil * cur.kick[1] + s.swayY * 0.02;
     ry = lerp(hr[1], 0, a) + s.swayX * 0.03;
     rz = lerp(hr[2], 0, a);
+    // ---- weapon-specific moving parts (pump, drum, charge glow, missile tubes)
+    const mag0 = s.mag || 30, ammo0 = s.ammo ?? mag0;
+    st.dead = reloading ? rl >= RL.eject && rl < RL.seat : ammo0 === 0 && !s.od;
+    st.reloading = reloading; st.dt = dt; st.jitter = 0; st.tilt = 0; st.handOff.set(0, 0, 0);
+    if (cur.anim) cur.anim(s, st);
+    if (st.jitter) { px += rnd(-1, 1) * st.jitter; py += rnd(-1, 1) * st.jitter; }
+    rx += st.tilt;
     // ---- reload choreography: cant the gun, magazine blows out, hand slams a fresh one in, rack, settle
     const L = hands.L;
     if (reloading) {
@@ -1008,7 +1385,7 @@ export function createGun() {
       cur.mag.visible = !(p >= RL.eject && p < RL.seat);
       cur.spare.visible = p >= RL.fetch + 0.02 && p < RL.seat;
     } else {
-      L.position.copy(cur.fore.pos); L.rotation.set(0, 0, 0);
+      L.position.copy(cur.fore.pos).add(st.handOff); L.rotation.set(0, 0, 0);
       cur.mag.visible = true; cur.spare.visible = false;
     }
     const P = window.__gunPose;
@@ -1022,7 +1399,7 @@ export function createGun() {
     const mag = s.mag || 30, ammo = s.ammo ?? mag;
     const dead = reloading ? rl >= RL.eject && rl < RL.seat : ammo === 0 && !s.od;
     emptyGlow = lerp(emptyGlow, dead ? 1 : 0, 1 - Math.exp(-dt * 12));
-    let col = s.od ? [1, 0.18, 0.25] : [0.55, 1, 0.3];
+    let col = s.od ? [1, 0.18, 0.25] : cur.glow;
     const flick = Math.random() < 0.15 ? 0.05 : 0.22;
     col = col.map((v, i) => lerp(v, [flick, 0.02, 0.03][i], emptyGlow));
     const pulse = 0.8 + 0.2 * Math.sin(s.t * 6);
@@ -1032,9 +1409,9 @@ export function createGun() {
     M.glowHot.color.setRGB(lerp(col[0], 1, 0.5 + s.flash * 0.5), lerp(col[1], 1, 0.5 + s.flash * 0.5), lerp(col[2], 1, 0.5 + s.flash * 0.5));
     // the magazine's cell window shows remaining charge
     const fr = s.od ? 1 : reloading && rl >= RL.seat ? 1 : ammo / mag;
-    const cc = s.od ? [1, 0.2, 0.3] : fr > 0.25 ? [0.55, 1, 0.3] : [1, 0.6, 0.1];
+    const cc = s.od ? [1, 0.2, 0.3] : fr > 0.25 ? cur.glow : [1, 0.6, 0.1];
     M.cell.color.setRGB(...cc.map(v => lerp(0.03, v, Math.max(0.08, fr)) * (1 + sg)));
-    M.cellFull.color.setRGB(...(s.od ? [1, 0.2, 0.3] : [0.55, 1, 0.3]).map(v => v * (0.85 + 0.15 * pulse)));
+    M.cellFull.color.setRGB(...(s.od ? [1, 0.2, 0.3] : cur.glow).map(v => v * (0.85 + 0.15 * pulse)));
     glowL.color.setRGB(col[0], col[1], col[2]);
     if (cur.ports) {
       const c = reloading ? (rl < RL.seat ? 0 : clamp((rl - RL.seat) / (RL.rack - RL.seat), 0, 1)) : (s.ready ?? 1);
@@ -1049,7 +1426,7 @@ export function createGun() {
     cur.group.updateMatrixWorld(true);
     v3.copy(cur.muzzle); cur.group.localToWorld(v3); muzW.copy(v3);
     flashL.position.copy(v3).add(new THREE.Vector3(0.03, 0.04, 0.12));
-    flashL.intensity = s.flash * (kind === 'sniper' ? 4 : 2.2);
+    flashL.intensity = s.flash * cur.flashI;
     flashL.color.setRGB(...(s.flashRGB || [120, 255, 160]).map(v => v / 255));
     glowL.position.set(rig.position.x - 0.05, rig.position.y + 0.05, rig.position.z - 0.2);
     // magazine well on screen (for 2D effects)
@@ -1062,7 +1439,7 @@ export function createGun() {
     if (reloading) {
       const lp = lastP < 0 ? 0 : lastP;
       if (lp < RL.eject && rl >= RL.eject) { ejectMag(u); fxL.color.setRGB(1, 0.55, 0.2); fxL.intensity = 0.3; }
-      if (lp < RL.seat && rl >= RL.seat) { seatFx(u, s.od ? [1, 0.3, 0.4] : [0.55, 1, 0.35]); fxL.color.setRGB(0.6, 1, 0.7); fxL.intensity = 0.45; }
+      if (lp < RL.seat && rl >= RL.seat) { seatFx(u, s.od ? [1, 0.3, 0.4] : cur.glow.map(v => Math.min(1, v * 1.05 + 0.05))); fxL.color.setRGB(...cur.glow.map(v => lerp(v, 1, 0.3))); fxL.intensity = 0.45; }
       if (lp < RL.rack && rl >= RL.rack) rackFx(u, Wd, Hd);
     }
     lastP = rl;
@@ -1075,12 +1452,12 @@ export function createGun() {
       d.o.rotation.x += d.w.x * dt; d.o.rotation.y += d.w.y * dt; d.o.rotation.z += d.w.z * dt;
       const k = Math.min(1, d.t / 0.7);
       d.cell.color.setRGB(lerp(1.4, 0.25, k), lerp(0.6, 0.03, k), lerp(0.2, 0.0, k));
-      if (d.t < 0.5 && Math.random() < 0.7) {
+      if (d.t < 0.5 && Math.random() < (d.small ? 0.3 : 0.7)) {
         const ps = toScreen(d.o.position, Wd, Hd, { x: 0, y: 0 });
         fx.push({ k: 'smoke', x: ps.x, y: ps.y, vx: rnd(-20, 20) * u, vy: rnd(-60, -20) * u, r: rnd(8, 16) * u * (1 + d.t * 3), t: 0, life: rnd(0.4, 0.7) });
         if (Math.random() < 0.5) fx.push({ k: 'spark', x: ps.x, y: ps.y, vx: rnd(-150, 150) * u, vy: rnd(-150, 50) * u, t: 0, life: 0.25, c: '255,170,80', w: 1.5 });
       }
-      if (d.t > 1.4 || d.o.position.z > -0.02) { scene.remove(d.o); d.cell.dispose(); debris.splice(i, 1); }
+      if (d.t > (d.small ? 0.9 : 1.4) || d.o.position.z > -0.02) { scene.remove(d.o); d.cell.dispose(); debris.splice(i, 1); }
     }
 
     const now = performance.now();
@@ -1105,7 +1482,7 @@ export function createGun() {
     v3.project(cam);
     out.muzzle.x = (v3.x * 0.5 + 0.5) * Wd;
     out.muzzle.y = (-v3.y * 0.5 + 0.5) * Hd;
-    out.muzzle.s = Math.min(Wd, Hd) / 600 * (kind === 'sniper' ? 1.3 : 1);
+    out.muzzle.s = Math.min(Wd, Hd) / 600 * cur.muzS;
     if (cur.ads === 'scope' && a > 0.7) { out.muzzle.x = Wd * 0.62; out.muzzle.y = Hd * 1.02; }
     if (!hidden) {
       ctx.drawImage(renderer.domElement, 0, 0, Wd, Hd);
@@ -1117,7 +1494,7 @@ export function createGun() {
       }
     }
     drawFx(ctx, dt, u);
-    drawLabel(ctx, dt, u, ammo, mag, s.od ? [1, 0.3, 0.4] : [0.55, 1, 0.35]);
+    drawLabel(ctx, dt, u, ammo, mag, s.od ? [1, 0.3, 0.4] : cur.glow.map(v => Math.min(1, v * 1.05 + 0.05)));
   }
 
   return { draw, out, setKind, is3d: true, RL };
