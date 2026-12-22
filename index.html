@@ -23,6 +23,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="i-versus" viewBox="0 0 48 48"><rect x="4" y="10" width="14" height="26" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="30" y="10" width="14" height="26" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 20h8M24 16l4 4-4 4M28 28h-8M24 24l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-duel" viewBox="0 0 48 48"><path d="M3 14h29l2-3h4l-1 4 5 3-1 4 5 15-9 3-6-13h-8l-3-4H3z" fill="currentColor"/><path d="M20 27c0 6 8 6 9 0" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
     <symbol id="i-solo" viewBox="0 0 48 48"><rect x="4" y="12" width="14" height="26" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="35" cy="14" r="4.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M27 38v-9c0-5 3.5-8 8-8s8 3 8 8v9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M18 25h6" stroke="currentColor" stroke-width="2.2" stroke-dasharray="2 2"/></symbol>
     <symbol id="i-pve" viewBox="0 0 48 48"><path d="M24 4 41 14v20L24 44 7 34V14z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M24 15 31 24 24 33 17 24z" fill="currentColor"/></symbol>
     <symbol id="i-fire" viewBox="0 0 48 48"><circle cx="24" cy="24" r="12" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M24 4v12M24 32v12M4 24h12M32 24h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="24" r="2.6" fill="currentColor"/></symbol>
@@ -50,6 +51,20 @@
 </div>
 
 <div id="scanlines"></div>
+
+<!-- duel: letterbox, "lower your phone", heartbeat blackout, DRAW -->
+<div id="duel" class="hidden">
+  <i class="lb top"></i><i class="lb bot"></i>
+  <div class="d-lower">
+    <svg viewBox="0 0 120 120"><g class="d-phone"><rect x="42" y="12" width="36" height="66" rx="6" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="60" cy="68" r="2.6" fill="currentColor"/></g><path d="M60 86v22M49 98l11 11 11-11" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <b>폰을 내려주세요</b>
+    <span id="dSub">카메라가 바닥을 보게 팔을 내리세요</span>
+    <div class="d-ready"><span id="dMe"><i></i><em id="dMeN">나</em></span><span id="dFoe"><i></i><em id="dFoeN">상대</em></span></div>
+  </div>
+  <div class="d-hold"><i id="dBeat"></i><b>기다려…</b><span>신호 전에 들면 반칙패</span></div>
+  <div class="d-go"><small>DRAW</small><b>발사!</b></div>
+  <div id="dTimes" class="d-times hidden"><p><label>나</label><b id="dMeT">—</b></p><p><label>상대</label><b id="dFoeT">—</b></p></div>
+</div>
 <div id="odFrame"></div>
 <div id="dangerFrame"></div>
 
@@ -76,7 +91,7 @@
     <div class="vb-mid">
       <div class="vb-time" id="vbTime">90</div>
       <div class="vb-round" id="vbRound">ROUND 1</div>
-      <div id="wins" class="wins"><span class="w-me"><i></i><i></i></span><span class="w-foe"><i></i><i></i></span></div>
+      <div id="wins" class="wins"><span class="w-me"><i></i><i></i><i></i></span><span class="w-foe"><i></i><i></i><i></i></span></div>
     </div>
     <div class="vb-side foe">
       <div class="vb-name"><em id="vbFoeTag">ENEMY</em><b id="vbFoeName">PILOT</b></div>
@@ -185,16 +200,22 @@
       <span class="m-txt"><b>1:1 대전</b><em>VERSUS</em><small>폰 2대 · 카메라로 서로를 쏜다</small></span>
       <svg class="m-go"><use href="#i-arrow"/></svg>
     </button>
-    <button id="btnSolo" class="mode">
+    <button id="btnDuel" class="mode duelm">
       <span class="m-no">02</span>
-      <svg class="m-ic"><use href="#i-solo"/></svg>
-      <span class="m-txt"><b>원폰 모드</b><em>ONE PHONE</em><small>폰 1대 · 친구를 표적으로 60초</small></span>
+      <svg class="m-ic"><use href="#i-duel"/></svg>
+      <span class="m-txt"><b>결투</b><em>QUICK DRAW</em><small>폰 2대 · 리볼버로 먼저 뽑아 쏜다</small></span>
       <svg class="m-go"><use href="#i-arrow"/></svg>
     </button>
-    <button id="btnPve" class="mode">
+    <button id="btnSolo" class="mode half">
       <span class="m-no">03</span>
+      <svg class="m-ic"><use href="#i-solo"/></svg>
+      <span class="m-txt"><b>원폰 모드</b><em>ONE PHONE</em><small>폰 1대 · 친구가 표적</small></span>
+      <svg class="m-go"><use href="#i-arrow"/></svg>
+    </button>
+    <button id="btnPve" class="mode half">
+      <span class="m-no">04</span>
       <svg class="m-ic"><use href="#i-pve"/></svg>
-      <span class="m-txt"><b>이형체 훈련</b><em>TRAINING</em><small>혼자 · AR 이형체 섬멸전</small></span>
+      <span class="m-txt"><b>이형체 훈련</b><em>TRAINING</em><small>혼자 · AR 섬멸전</small></span>
       <svg class="m-go"><use href="#i-arrow"/></svg>
     </button>
   </div>
@@ -255,7 +276,17 @@
         </ol>
       </section>
       <section>
-        <h3><span>04</span>잘 되게 하는 팁</h3>
+        <h3><span>04</span>결투 · 먼저 뽑는 쪽이 이긴다</h3>
+        <ol class="steps">
+          <li>방 만들기와 참가는 1:1 대전과 같아요. 둘 다 <b>결투</b>로 들어가세요. 무기는 둘 다 <b>RV-6 리볼버</b>로 고정이에요.</li>
+          <li>3~5걸음 떨어져 마주 서고, 음악이 끝나면 <b>폰을 내려</b> 카메라가 바닥을 보게 합니다.</li>
+          <li>심장 소리만 들리다가 2~6초 사이에 <b>발사 신호</b>가 울려요. 그 전에 폰을 들면 <b>반칙패</b>.</li>
+          <li>신호가 울리면 폰을 들고 <b>화면 아무 데나 탭</b>! 한 방에 끝나요. 5판 3선승.</li>
+        </ol>
+        <p class="note">승부는 각자 폰에서 잰 <b>신호 → 방아쇠</b> 시간으로 가려서, 인터넷이 조금 느려도 공평해요. 소리를 꼭 켜세요 (아이폰은 무음 스위치도 끄기).</p>
+      </section>
+      <section>
+        <h3><span>05</span>잘 되게 하는 팁</h3>
         <ul class="tips">
           <li>밝은 곳에서, 상대의 <b>상반신</b>이 화면에 들어오게 하세요.</li>
           <li>연결이 안 되면 두 폰을 <b>같은 Wi-Fi</b>에 연결해 보세요.</li>
@@ -275,7 +306,7 @@
   <div class="sheet">
     <header class="s-head">
       <button id="lBack" class="icon-btn" aria-label="돌아가기"><svg><use href="#i-back"/></svg></button>
-      <div><small>VERSUS LINK</small><b>1:1 대전</b></div>
+      <div><small id="lKicker">VERSUS LINK</small><b id="lHead">1:1 대전</b></div>
       <span class="s-badge">P2P</span>
     </header>
     <div class="s-body">
@@ -306,7 +337,8 @@
           <div id="lSlot2" class="slot"><span>P2 · GUEST</span><b id="lP2">대기 중</b><i class="wait"><em></em><em></em><em></em></i></div>
         </div>
         <div id="lStatus" class="l-status">상대 접속 대기 중…</div>
-        <button id="lStart" class="cta hidden"><b>대전 시작</b><small>3판 2선승 · 체력 500</small></button>
+        <p class="l-duel"><b>서로 3~5걸음 떨어져 마주 서세요.</b><br>신호는 <em>소리</em>로 나와요. 음량을 크게, 아이폰은 무음 스위치를 꺼 주세요.</p>
+        <button id="lStart" class="cta hidden"><b id="lStartB">대전 시작</b><small id="lStartS">3판 2선승 · 체력 500</small></button>
       </div>
     </div>
   </div>

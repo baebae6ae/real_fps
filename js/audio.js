@@ -348,6 +348,89 @@ export const Sfx = {
     noise(0.5, 0.12, 'bandpass', 400, 4000, 3);
   },
 
+  // ---------- duel
+  // intro cue: an original desert-showdown piece (galloping guitar, wailing calls, whistle, choir, bell).
+  // full = 5 bars, short = the last 2. Returns { dur, stop() }
+  western(full = true) {
+    const B = 0.54, dur = (full ? 5 : 2) * 4 * B;
+    if (!ok()) return { dur, stop() {} };
+    const bus = desertBus(0.8), t0 = T() + 0.06, at = (bar, beat) => t0 + ((full ? bar : bar - 3) * 4 + beat) * B;
+    const first = full ? 0 : 3;
+    bell(t0, 164.8, 0.5, bus.in);
+    for (let b = first; b < 5; b++) for (let q = 0; q < 4; q++) {
+      const root = b === 4 ? (q < 2 ? 110 : 123.5) : b === 2 && q > 1 ? 98 : 82.4, v = 0.2 + 0.04 * (b - first);
+      twang(at(b, q), root, 0.34, v, bus.in); twang(at(b, q + 0.5), root * 1.5, 0.16, v * 0.6, bus.in); twang(at(b, q + 0.75), root * 1.5, 0.16, v * 0.75, bus.in);
+      if (b > 0) { noise(0.05, 0.12, 'bandpass', 1500, 700, 1.4, bus.in, at(b, q + 0.5)); noise(0.05, 0.16, 'bandpass', 1700, 800, 1.4, bus.in, at(b, q + 0.75)); tone('sine', 120, 55, 0.16, 0.4, bus.in, at(b, q)); }
+    }
+    if (full) {
+      // "waaa—ah, wa-wa": a rising fifth that falls away, then two short barks
+      wail(at(1, 0), [[0, 329.6], [0.22, 493.9], [1.15, 493.9], [1.4, 440]], 1.45, 0.85, bus.in);
+      wail(at(1, 3), [[0, 370], [0.06, 440]], 0.24, 0.75, bus.in); wail(at(1, 3.5), [[0, 415], [0.06, 493.9]], 0.3, 0.8, bus.in);
+      whistle([[at(2, 0), 784, 1.5 * B], [at(2, 1.5), 740, 0.5 * B], [at(2, 2), 587.3, B], [at(2, 3), 659.3, 1.2 * B]], 0.2, bus.in);
+    }
+    wail(at(3, 0), [[0, 440], [0.2, 659.3], [1.1, 659.3], [1.32, 587.3]], 1.4, 0.95, bus.in);
+    wail(at(3, 0), [[0, 293.7], [0.2, 392], [1.1, 392], [1.32, 370]], 1.4, 0.45, bus.in);
+    wail(at(3, 3), [[0, 523], [0.06, 587.3]], 0.24, 0.8, bus.in); wail(at(3, 3.5), [[0, 415], [0.06, 493.9]], 0.3, 0.8, bus.in);
+    // choir swell, unresolved, over a snare roll
+    for (const f of [220, 261.6, 329.6, 440]) wail(at(4, 0), [[0, f]], 2 * B, 0.3, bus.in, 0.25);
+    for (const f of [246.9, 311.1, 370, 493.9]) wail(at(4, 2), [[0, f]], 2 * B, 0.36, bus.in, 0.2);
+    for (let i = 0; i < 32; i++) noise(0.05, 0.05 + 0.26 * (i / 32) ** 2, 'bandpass', 2600, 1500, 0.9, bus.in, at(4, i / 8));
+    whip(at(4, 3.75), 0.7, bus.in);
+    bell(t0 + dur, 164.8, 0.7, bus.in); bell(t0 + dur, 82.4, 0.4, bus.in); twang(t0 + dur, 82.4, 1.6, 0.5, bus.in);
+    return { dur, stop: () => bus.stop(0.25) };
+  },
+  // wind over an empty street; stop() fades it out
+  wind() {
+    if (!ok()) return { stop() {} };
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
+    s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = 5; f.frequency.value = 620;
+    l.frequency.value = 0.23; lg.gain.value = 260; l.connect(lg); lg.connect(f.frequency);
+    g.gain.value = 0.0001; g.gain.exponentialRampToValueAtTime(0.2, T() + 1.2);
+    s.connect(f); f.connect(g); g.connect(sfx); s.start(); l.start();
+    let dead = false;
+    return { stop() { if (dead) return; dead = true; const t = T(); g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0.0001, t, 0.05); s.stop(t + 0.5); l.stop(t + 0.5); } };
+  },
+  // a heartbeat with enough mid range to be heard from a phone speaker held at the hip
+  duelBeat(v = 1) {
+    if (!ok()) return;
+    for (const [d, k] of [[0, 1], [0.17, 0.75]]) {
+      const t = T() + d;
+      tone('sine', 190, 52, 0.17, 0.95 * v * k, sfx, t); tone('triangle', 260, 90, 0.09, 0.4 * v * k, sfx, t); noise(0.05, 0.3 * v * k, 'lowpass', 700, 200, 1, sfx, t);
+    }
+  },
+  // DRAW: instant and piercing — whip crack, brass stab, bell
+  drawSignal() {
+    if (!ok()) return;
+    const t = T();
+    whip(t, 1, sfx);
+    for (const f of [659.3, 987.8, 1318.5]) { tone('sawtooth', f, f, 0.5, 0.2, sfx, t); tone('square', f * 1.004, f, 0.32, 0.1, sfx, t); }
+    tone('square', 1976, 1976, 0.14, 0.2, sfx, t); tone('square', 1976, 1976, 0.3, 0.2, sfx, t + 0.18);
+    bell(t, 329.6, 0.6, sfx);
+  },
+  // RV-6: crack + cannon boom + long canyon echo, then the hammer is fanned back
+  magnum() {
+    if (!ok()) return;
+    const t = T();
+    noise(0.025, 1, 'highpass', 9000, 5000, 0.7);
+    noise(0.38, 1, 'lowpass', 6500, 110, 0.6);
+    tone('sine', 165, 30, 0.55, 1); tone('sawtooth', 640, 45, 0.24, 0.32); tone('square', 2100, 420, 0.06, 0.16);
+    for (const [d, v] of [[0.17, 0.3], [0.36, 0.17], [0.6, 0.09]]) { noise(0.5, v, 'lowpass', 1900, 110, 0.6, sfx, t + d); tone('sine', 95, 38, 0.28, v, sfx, t + d); }
+    this.cock(0.13);
+  },
+  cock(d = 0) {
+    if (!ok()) return;
+    const t = T() + d;
+    noise(0.03, 0.55, 'bandpass', 3000, 1700, 2, sfx, t); tone('square', 780, 330, 0.04, 0.16, sfx, t);
+    noise(0.03, 0.65, 'bandpass', 4200, 2400, 2, sfx, t + 0.055); tone('triangle', 2500, 2300, 0.05, 0.12, sfx, t + 0.055);
+  },
+  // brass cases hitting the ground
+  brass(n = 6) { if (ok()) for (let i = 0; i < n; i++) { const t = T() + i * 0.045 + Math.random() * 0.05, f = 3600 + Math.random() * 2200; tone('sine', f, f * 0.98, 0.16, 0.09, sfx, t); tone('sine', f * 1.47, f * 1.45, 0.1, 0.05, sfx, t); if (i % 2) tone('sine', f * 1.05, f, 0.09, 0.05, sfx, t + 0.13); } },
+  // cylinder ratchet: clicks slowing down
+  ratchet(d = 0.4) { if (ok()) for (let i = 0; i < 16; i++) { const t = T() + d * (i / 16) ** 1.5; noise(0.014, 0.5, 'bandpass', 3800, 2600, 3, sfx, t); tone('square', 1700, 1300, 0.012, 0.07, sfx, t); } },
+  duelWin() { if (ok()) { const b = desertBus(0.8), t = T() + 0.02; whistle([[t, 659.3, 0.2], [t + 0.2, 784, 0.2], [t + 0.4, 987.8, 0.75]], 0.22, b.in); twang(t, 82.4, 1.2, 0.4, b.in); twang(t + 0.4, 123.5, 1.2, 0.4, b.in); bell(t + 0.4, 164.8, 0.35, b.in); setTimeout(() => b.stop(0.4), 2600); } },
+  duelLose() { if (ok()) { const b = desertBus(0.8), t = T() + 0.02; wail(t, [[0, 440], [0.25, 392], [0.9, 293.7]], 1.2, 0.5, b.in); bell(t + 0.1, 110, 0.5, b.in); setTimeout(() => b.stop(0.4), 2600); } },
+  foul() { if (ok()) { tone('sawtooth', 196, 185, 0.5, 0.35); tone('sawtooth', 139, 131, 0.5, 0.35); tone('square', 98, 92, 0.6, 0.25); } },
+
   // ---------- music: driving minor-key synth loop with 3 intensity levels
   startMusic() {
     if (!ctx || music) return;
@@ -388,3 +471,60 @@ function bassNote(f, t, dur) {
   o.connect(fl); o2.connect(fl); fl.connect(g); g.connect(mus);
   o.start(t); o2.start(t); o.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
 }
+
+// ---------- instruments for the duel cue
+// wide-open space: slap echo + a long synthetic reverb tail
+let irBuf = null;
+function desertBus(vol) {
+  const g = ctx.createGain(), dl = ctx.createDelay(1), fb = ctx.createGain(), rv = ctx.createConvolver(), rg = ctx.createGain(), out = ctx.createGain();
+  if (!irBuf) {
+    const n = Math.floor(ctx.sampleRate * 2.2);
+    irBuf = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = irBuf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.2; }
+  }
+  rv.buffer = irBuf; rg.gain.value = 0.5; dl.delayTime.value = 0.27; fb.gain.value = 0.3; out.gain.value = vol;
+  g.connect(out); g.connect(dl); dl.connect(fb); fb.connect(dl); fb.connect(out); g.connect(rv); rv.connect(rg); rg.connect(out); out.connect(master);
+  let dead = false;
+  return { in: g, stop(d = 0.25) { if (dead) return; dead = true; const t = T(); out.gain.cancelScheduledValues(t); out.gain.setTargetAtTime(0.0001, t, d / 3); setTimeout(() => { fb.disconnect(); out.disconnect(); }, d * 1000 + 300); } };
+}
+// voice-like call: two detuned saws through vowel formants opening from "oo" to "ah". path: [[dt, freq], ...]
+function wail(t, path, dur, vol, dest, attack = 0.05) {
+  const g = ctx.createGain(), mix = ctx.createGain(), vib = ctx.createOscillator(), vg = ctx.createGain();
+  vib.frequency.value = 5.7; vg.gain.setValueAtTime(0, t); vg.gain.linearRampToValueAtTime(26, t + Math.min(0.6, dur)); vib.connect(vg);
+  for (const det of [-6, 6]) {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = det; vg.connect(o.detune);
+    o.frequency.setValueAtTime(path[0][1], t);
+    for (const [d, f] of path.slice(1)) o.frequency.exponentialRampToValueAtTime(f, t + d);
+    o.connect(mix); o.start(t); o.stop(t + dur + 0.15);
+  }
+  const open = Math.min(0.2, dur * 0.5);
+  for (const [f0, f1, q, v] of [[330, 820, 5, 1], [720, 1220, 7, 0.7], [2400, 2800, 9, 0.28]]) {
+    const b = ctx.createBiquadFilter(), bg = ctx.createGain(); b.type = 'bandpass'; b.Q.value = q; bg.gain.value = v;
+    b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + open);
+    mix.connect(b); b.connect(bg); bg.connect(g);
+  }
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack);
+  g.gain.setValueAtTime(vol, t + Math.max(attack, dur * 0.7)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.12);
+  g.connect(dest); vib.start(t); vib.stop(t + dur + 0.15);
+}
+// legato human whistle: notes = [[time, freq, dur], ...]
+function whistle(notes, vol, dest) {
+  const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain();
+  const t0 = notes[0][0], [tl, , dl] = notes[notes.length - 1], end = tl + dl;
+  l.frequency.value = 5.2; lg.gain.value = 14; l.connect(lg); lg.connect(o.detune);
+  o.frequency.setValueAtTime(notes[0][1] * 0.93, t0); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.07);
+  for (const [t, f] of notes) { o.frequency.setTargetAtTime(f, t, 0.022); noise(0.12, vol * 0.3, 'bandpass', f * 1.02, f, 6, dest, t); }
+  g.gain.setValueAtTime(vol, end - 0.15); g.gain.exponentialRampToValueAtTime(0.0001, end + 0.1);
+  o.connect(g); g.connect(dest); o.start(t0); l.start(t0); o.stop(end + 0.15); l.stop(end + 0.15);
+}
+// low baritone-guitar twang
+function twang(t, f, dur, vol, dest) {
+  const o = ctx.createOscillator(), o2 = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+  o.type = 'sawtooth'; o2.type = 'square'; o.frequency.setValueAtTime(f * 1.03, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.04); o2.frequency.value = f * 2.003;
+  fl.type = 'lowpass'; fl.Q.value = 3; fl.frequency.setValueAtTime(3400, t); fl.frequency.exponentialRampToValueAtTime(420, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(fl); o2.connect(fl); fl.connect(g); g.connect(dest);
+  o.start(t); o2.start(t); o.stop(t + dur + 0.02); o2.stop(t + dur + 0.02);
+}
+function bell(t, f, vol, dest) { for (const [m, v, d] of [[1, 1, 2.6], [2, 0.7, 2], [2.4, 0.5, 1.6], [3, 0.4, 1.3], [4.1, 0.35, 1], [5.4, 0.25, 0.7]]) tone('sine', f * m, f * m, d, vol * v * 0.5, dest, t); noise(0.03, vol * 0.4, 'highpass', 5000, 3000, 1, dest, t); }
+function whip(t, vol, dest) { noise(0.09, vol * 0.25, 'bandpass', 900, 5200, 2, dest, t); noise(0.035, vol, 'highpass', 3800, 7000, 0.8, dest, t + (dest === sfx ? 0 : 0.08)); }

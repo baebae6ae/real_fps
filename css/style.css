@@ -454,6 +454,65 @@ button.opt{background:linear-gradient(100deg,var(--orange),#e05200);color:#14080
 .r-btns{position:relative;display:flex;flex-direction:column;gap:10px;width:min(360px,100%)}
 
 /* ================= short portrait screens (browser toolbars visible, small phones) ================= */
+/* ================= title: 결투 + two half-width modes ================= */
+.modes{flex-direction:row;flex-wrap:wrap}
+.mode.duelm{background:linear-gradient(100deg,#3a0f08 0%,#6b1a08 55%,#a8620f 130%);border-color:rgba(255,178,26,.55)}
+.mode.duelm .m-ic{color:var(--amber)}
+.mode.half{flex:1 1 0;width:auto;min-width:0;padding-right:8px;gap:9px}
+.mode.half .m-ic{flex-basis:28px;width:28px;height:28px}
+.mode.half .m-no,.mode.half .m-txt em,.mode.half .m-go{display:none}
+.mode.half .m-txt{display:flex;flex-direction:column}
+.mode.half .m-txt b{font-size:16px;white-space:nowrap}
+.mode.half .m-txt small{font-size:11px;white-space:nowrap}
+
+/* ================= duel ================= */
+.wins .w-me i:nth-child(3),.wins .w-foe i:nth-child(3){display:none}
+body.duel .wins i:nth-child(3){display:inline-block!important}
+body.duel .vb-track,body.duel .vb-val{display:none}
+body.duel .cbtn:not(.fire),body.duel.desktop .cbtn:not(.fire){display:none!important}
+body.duel:not([data-duel=draw]) .cbtn.fire,body.duel:not([data-duel=draw]):not([data-duel=over]) .ammo{display:none!important}
+body[data-duel=intro] #cam{filter:sepia(.75) contrast(1.25) saturate(.9) brightness(.85)}
+body[data-duel=lower] #cam,body[data-duel=hold] #cam{filter:sepia(.6) brightness(.35)}
+body[data-duel=hold] #hud,body[data-duel=draw] .mission{visibility:hidden}
+body.duel #dangerFrame{display:none}
+#duel{position:fixed;inset:0;z-index:9;pointer-events:none;color:#fff;text-align:center}
+#duel>div{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px}
+#duel .lb{position:absolute;left:0;right:0;height:0;background:#000;transition:height .7s cubic-bezier(.2,.9,.2,1)}
+#duel .lb.top{top:0}#duel .lb.bot{bottom:0}
+body[data-duel=intro] #duel .lb{height:17%}
+body[data-duel=lower] #duel .d-lower,body[data-duel=hold] #duel .d-hold,body[data-duel=draw] #duel .d-go,body[data-duel=over] #duel .d-times{display:flex}
+.d-lower svg{width:132px;height:132px;color:var(--amber)}
+.d-phone{transform-origin:60px 78px;animation:dlower 1.5s ease-in-out infinite}
+@keyframes dlower{0%,15%{transform:translateY(-6px) scaleY(1)}55%,85%{transform:translateY(4px) scaleY(.35)}100%{transform:translateY(-6px) scaleY(1)}}
+.d-lower b{font-family:var(--serif);font-weight:900;font-size:clamp(30px,9vw,46px);line-height:1.2;text-shadow:0 0 24px rgba(0,0,0,.9);animation:dpulse 1s infinite alternate}
+@keyframes dpulse{to{color:var(--amber)}}
+.d-lower>span{font-size:15px;font-weight:500;opacity:.85;min-height:1.5em}
+.d-ready{display:flex;gap:26px;margin-top:14px}
+.d-ready span{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;opacity:.55;transition:opacity .15s}
+.d-ready i{width:16px;height:16px;border:2px solid currentColor;clip-path:var(--hex);background:rgba(255,255,255,.35)}
+.d-ready em{font-style:normal}
+.d-ready span.on{opacity:1;color:var(--green)}.d-ready span.on i{background:var(--green)}
+#duel>.d-hold{background:rgba(0,0,0,.9);pointer-events:auto;touch-action:none}
+.d-hold b{font-family:var(--serif);font-weight:900;font-size:34px;opacity:.8}
+.d-hold span{font-size:14px;color:#ff8fa0}
+.d-hold i{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(255,30,50,.75),rgba(120,0,10,.25) 45%,transparent 70%);opacity:0}
+.d-hold i.on{animation:dbeat .55s ease-out}
+@keyframes dbeat{0%{opacity:0;transform:scale(.7)}12%{opacity:1;transform:scale(1)}30%{opacity:.25;transform:scale(.88)}42%{opacity:.8;transform:scale(1.02)}100%{opacity:0;transform:scale(.8)}}
+#duel>.d-go{justify-content:flex-start;padding-top:calc(var(--sat) + 20vh);animation:dgo .95s ease-out forwards}
+.d-go small{font-family:var(--cond);font-weight:700;letter-spacing:.6em;font-size:18px;color:var(--amber)}
+.d-go b{font-family:var(--serif);font-weight:900;font-size:clamp(72px,24vw,150px);line-height:1;color:#ff2a1a;text-shadow:0 0 40px rgba(255,60,0,.9),4px 4px 0 #000}
+@keyframes dgo{0%{opacity:1;transform:scale(1.7)}14%{transform:scale(1)}65%{opacity:1}100%{opacity:0;transform:scale(1.05)}}
+#duel>.d-times{justify-content:flex-end;padding-bottom:calc(var(--sab) + 12vh);animation:dtimes .3s 1s ease-out both}
+@keyframes dtimes{from{opacity:0;transform:translateY(16px)}}
+.d-times p{display:flex;align-items:baseline;justify-content:space-between;width:min(74vw,300px);padding:8px 16px;background:rgba(0,0,0,.78);border-left:3px solid rgba(255,255,255,.3)}
+.d-times.hidden{display:none!important}
+.d-times label{font-weight:700;font-size:14px;opacity:.8}
+.d-times b{font-family:var(--cond);font-weight:700;font-size:28px}
+.d-times p.win{border-color:var(--amber)}.d-times p.win b{color:var(--amber)}
+.l-duel{display:none;font-size:13px;line-height:1.6;text-align:center;color:rgba(255,255,255,.78)}
+.l-duel em{font-style:normal;color:var(--amber);font-weight:700}
+body.duel .l-duel{display:block}
+
 @media (orientation:portrait) and (max-height:780px){
   .screen.title{padding-top:calc(var(--sat) + 12px);padding-bottom:calc(var(--sab) + 10px)}
   .vtext{display:none}

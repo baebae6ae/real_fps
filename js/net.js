@@ -15,12 +15,13 @@ export class Net {
   constructor(h) {
     this.h = h;           // { open, data, close, error }
     this.peer = null; this.conn = null; this.isHost = false; this.code = '';
+    this.room = '';       // game mode tag inside the peer id, so codes of different modes never meet
   }
   host(onCode, tries = 0) {
     this.close();
     this.isHost = true;
     this.code = String(Math.floor(1000 + Math.random() * 9000));
-    const peer = this.peer = new window.Peer(PREFIX + this.code, peerOptions());
+    const peer = this.peer = new window.Peer(PREFIX + this.room + this.code, peerOptions());
     peer.on('open', () => onCode(this.code));
     peer.on('connection', c => {
       if (this.conn && this.conn.open) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); }); return; }
@@ -37,7 +38,7 @@ export class Net {
     this.isHost = false;
     this.code = code;
     const peer = this.peer = new window.Peer(undefined, peerOptions());
-    peer.on('open', () => this.attach(peer.connect(PREFIX + code, { reliable: true })));
+    peer.on('open', () => this.attach(peer.connect(PREFIX + this.room + code, { reliable: true })));
     peer.on('error', e => this.h.error(e));
   }
   attach(c) {
