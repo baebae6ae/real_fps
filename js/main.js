@@ -127,7 +127,7 @@ const G = {
   mode: 'title', sim: false, gyroOn: false, t: 0, realT: 0, weapon: localStorage.getItem('yg-weapon') || 'rifle',
   hp: 100, score: 0, combo: 0, comboT: 0, maxCombo: 0, shots: 0, hits: 0, kills: 0,
   ammo: 30, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0,
-  charge: 0, chargeFull: false, arc: { on: false, tick: 0, tgt: null, id: 0, x: 0, y: 0, chain: [] }, missiles: [], lastShot: -9,
+  charge: 0, chargeFull: false, arc: { on: false, tick: 0, tgt: null, id: 0, x: 0, y: 0, chain: [] }, missiles: [], lastShot: -9, lock: newLock(), shotN: 0, shotK: 1, mz: null, ifx: [], punch: 0, speed: 0,
   od: 0, odActive: false, odT: 0,
   aim: false, aimBlend: 0,
   wave: -1, waveT: 0, waveQueue: [], waveActive: false, betweenT: 0,
@@ -327,21 +327,35 @@ function killBolt(b) {
 function pushTracer(x0, y0, x1, y1, od, hit, k = 1) {
   const WP = weapon();
   G.tracers.push({ x0, y0, x1, y1, t: 0, life: od && WP.fx !== 'rail' ? 0.16 : WP.tracer * (WP.fx === 'rail' ? 0.6 + 0.4 * k : 1), od, hit, fx: WP.fx, k });
+  if (hit) impactFx(x1, y1, WP.fx, od, k, 0.03);
 }
 
+// how hard each kind of shot hits the screen. life: muzzle flash seconds, punch: zoom kick, speed: radial streaks, stop: hit-stop
+const SHOT = {
+  pulse: { life: 0.1, shake: 1, punch: 0.18, speed: 0, flash: 0, stop: 0 },
+  lance: { life: 0.22, shake: 2.1, punch: 1, speed: 0.9, flash: 0.16, stop: 0.03 },
+  rail: { life: 0.26, shake: 2.3, punch: 1.15, speed: 1, flash: 0.22, stop: 0.035 },
+  pellet: { life: 0.16, shake: 2.4, punch: 0.9, speed: 0.7, flash: 0.1, stop: 0.022 },
+  missile: { life: 0.2, shake: 1.6, punch: 0.45, speed: 0.25, flash: 0.04, stop: 0 },
+};
 function shotFx(od, k = 1) {
   const WP = weapon();
   const kick = WP.kick * (WP.fx === 'rail' ? lerp(0.45, 1.25, k) : 1);
   G.recoil = Math.min(WP.fx === 'pulse' ? 1.4 : 2, G.recoil + (od ? 1 : 0.75) * kick);
   G.gunFlash = 1; G.lastShot = G.t;
-  G.shake = Math.max(G.shake, (od ? 7 : 2.5) * kick);
-  const rgb = od ? [255, 60, 80] : WP.rgb;
+  G.shotN++; G.shotK = k;
+  const rgb = od ? [255, 60, 80] : WP.rgb, F = SHOT[WP.fx] || SHOT.pulse, q = WP.fx === 'rail' ? 0.25 + 0.75 * k : 1;
+  G.shake = Math.max(G.shake, (od ? 7 : 2.5) * kick * F.shake);
+  G.mz = { t: 0, life: F.life * (WP.fx === 'rail' ? 0.6 + 0.4 * k : 1), fx: WP.fx, k, od, rgb, rot: rand(0, TAU), n: G.shotN };
+  G.punch = Math.max(G.punch, F.punch * q); G.speed = Math.max(G.speed, F.speed * q);
+  if (F.flash) { G.flash = Math.max(G.flash, F.flash * q); G.flashRGB = rgb; }
+  G.hitstop = Math.max(G.hitstop, F.stop * q);
   switch (WP.fx) {
-    case 'lance': Sfx.snipe(od); vib(od ? 40 : 30); G.flash = Math.max(G.flash, 0.12); G.flashRGB = od ? rgb : [140, 255, 200]; break;
-    case 'rail': Sfx.rail(k, od); vib(Math.round(15 + 35 * k)); G.flash = Math.max(G.flash, 0.06 + 0.16 * k); G.flashRGB = rgb; G.hitstop = Math.max(G.hitstop, 0.03 * k); break;
-    case 'pellet': Sfx.scatter(od); Sfx.pump(0.24); vib(od ? 35 : 25); G.flash = Math.max(G.flash, 0.08); G.flashRGB = rgb; break;
-    case 'missile': Sfx.launch(); vib(12); break;
-    default: Sfx.shot(od); if (od) vib(12);
+    case 'lance': Sfx.snipe(od); vib(od ? [45, 25, 20] : [35, 25, 12]); break;
+    case 'rail': Sfx.rail(k, od); vib(k > 0.6 ? [Math.round(20 + 35 * k), 20, 20] : 15); break;
+    case 'pellet': Sfx.scatter(od); Sfx.pump(0.24); vib([od ? 40 : 30, 150, 12, 60, 12]); break;
+    case 'missile': Sfx.launch(); vib(18); break;
+    default: Sfx.shot(od, G.shotN); vib(od ? 12 : 6);
   }
   useAmmo(od);
 }
@@ -432,6 +446,7 @@ function firePellets(WP, od, person) {
     }
     anyHit = anyHit || hit;
     G.tracers.push({ x0: m.x + rand(-4, 4), y0: m.y + rand(-4, 4), x1: x, y1: y, t: 0, life: WP.tracer * rand(0.8, 1.3), od, hit, fx: 'pellet', k: 1 });
+    if (hit) impactFx(x, y, 'pellet', od, 1, 0.035);
   }
   if (!person) { view.pitch += od ? 0.006 : 0.004; view.yaw += rand(-0.003, 0.003); }
   // one damage event per target, so the opponent's phone gets one hit message per blast
@@ -474,7 +489,7 @@ function arcPick(WP) {
 function arcTick(WP) {
   const od = G.odActive;
   G.shots++;
-  G.gunFlash = Math.max(G.gunFlash, 0.55); G.lastShot = G.t;
+  G.gunFlash = Math.max(G.gunFlash, 0.55); G.lastShot = G.t; G.shotN++; G.shotK = 1;
   G.recoil = Math.min(0.6, G.recoil + WP.kick);
   G.shake = Math.max(G.shake, od ? 2.5 : 1.2);
   useAmmo(od);
@@ -492,11 +507,13 @@ function arcTick(WP) {
     const head = Math.hypot(p.head.x - cx, p.head.y - cy) < p.head.r * 1.6;
     const x = head ? p.head.x : p.cx + rand(-0.15, 0.15) * p.sw, y = head ? p.head.y : p.cy + rand(-0.2, 0.2) * p.sw;
     G.arc.x = x; G.arc.y = y;
+    if (G.shots % 2) impactFx(x, y, 'arc', od, 1);
     personDamage({ p, head, x, y }, (head ? WP.head : WP.body) * (od ? 2 : 1), x, y, { quiet: true });
     return;
   }
   if (tg.b) { G.arc.x = tg.b.sx; G.arc.y = tg.b.sy; killBolt(tg.b); G.arc.tgt = null; return; }
   const e = tg.e, dmg = WP.pveDmg * (od ? 3 : 1);
+  if (G.shots % 2) impactFx(e.sx, e.sy, 'arc', od, 1);
   G.arc.x = e.sx; G.arc.y = e.sy;
   if (e !== G.lastArcE) { Sfx.lockOn(); G.lastArcE = e; }
   hitEnemy(e, e.sx + rand(-0.2, 0.2) * e.sr, e.sy + rand(-0.2, 0.2) * e.sr, dmg, true);
@@ -518,46 +535,76 @@ function arcTick(WP) {
 }
 
 // ---- MX-6: homing micro-missiles
-function missileLock(WP, person) {
+// what the seeker is looking at right now: under the crosshair first, else nearest inside the dotted circle.
+// `keep` = current lock (person id / enemy), slightly preferred so two targets side by side don't make it flicker
+const seen = p => p.alpha > 0.85 && p.cx > 0 && p.cx < W && p.cy > 0 && p.cy < H;     // really on screen now, not a remembered track
+function missileLock(WP, person, keep) {
   const cx = W / 2, cy = H / 2, R = Math.min(W, H) * WP.lockR;
+  let best = null, bd = R;
   if (person) {
     const under = hitPerson(cx, cy);
-    if (under) return { p: under.p, id: under.p.id };
-    let best = null, bd = R;
-    for (const p of G.persons) { const d = Math.hypot(p.cx - cx, p.cy - cy) - p.sw * 0.5; if (d < bd) { bd = d; best = p; } }
+    if (under && seen(under.p)) return { p: under.p, id: under.p.id };
+    for (const p of G.persons) {
+      if (!seen(p)) continue;
+      let d = Math.hypot(p.cx - cx, p.cy - cy) - p.sw * 0.5;
+      if (d >= R) continue;
+      if (p.id === keep) d -= R * 0.35;
+      if (d < bd) { bd = d; best = p; }
+    }
     return best ? { p: best, id: best.id } : null;
   }
-  let best = null, bd = R;
   for (const e of G.enemies) {
     if (!e.alive || !e.on || e.state === 'spawn') continue;
-    const d = Math.hypot(e.sx - cx, e.sy - cy) - e.sr;
+    let d = Math.hypot(e.sx - cx, e.sy - cy) - e.sr;
+    if (d >= R) continue;
+    if (e === keep) d -= R * 0.35;
     if (d < bd) { bd = d; best = e; }
   }
   return best ? { e: best } : null;
 }
+// the lock has to be earned: keep the same target in the circle for WP.lockT seconds
+function newLock() { return { id: null, tgt: null, t: 0, miss: 0, on: false }; }
+function updateLock(dt) {
+  const WP = weapon(), L = G.lock;
+  if (WP.fx !== 'missile' || !canShoot() || reloadBusy()) { if (L.id !== null) G.lock = newLock(); return; }
+  const c = missileLock(WP, G.kind !== 'pve', L.id), id = c ? (c.p ? c.id : c.e) : null;
+  if (!c || id !== L.id) {
+    L.miss += dt;
+    if (L.id !== null && L.miss < 0.15) return;                  // brief tracking hiccup: hold, but don't progress
+    G.lock = newLock();
+    if (!c) return;
+    G.lock.id = id;
+  }
+  const N = G.lock, k0 = N.t;
+  N.tgt = c; N.miss = 0;
+  N.t = Math.min(1, N.t + dt / (WP.lockT * (G.odActive ? 0.5 : 1)));
+  if (N.on) return;
+  for (let i = 0; i < 4; i++) if ((k0 < i / 4 && N.t >= i / 4) || (i === 0 && k0 === 0)) Sfx.lockTick(i);
+  if (N.t >= 1) { N.on = true; Sfx.lockOn(); vib([12, 30, 12]); }
+}
 function launchMissile(WP, od, person, tx, ty) {
   shotFx(od);
-  const m = gun.out.muzzle, lock = missileLock(WP, person);
+  const m = gun.out.muzzle, lock = G.lock.on ? { ...G.lock.tgt } : null;
   const side = G.missiles.length % 2 ? 1 : -1;
   const ms = {
-    x0: m.x, y0: m.y, x: m.x, y: m.y, t: 0, life: WP.flight * rand(0.9, 1.1), od, lock,
-    tx: lock ? (lock.p ? lock.p.cx : lock.e.sx) : tx, ty: lock ? (lock.p ? lock.p.cy : lock.e.sy) : ty,
+    x0: m.x, y0: m.y, x: m.x, y: m.y, t: 0, life: WP.flight * rand(0.9, 1.1), od, lock, tx, ty,
     cx: m.x + side * rand(0.12, 0.3) * W - (m.x - W / 2) * 0.4, cy: m.y - rand(0.35, 0.6) * H,
     trail: [], lost: false, wob: rand(0, TAU),
   };
-  if (!lock) { ms.tx = tx; ms.ty = ty; }
+  if (lock) missileTarget(ms);
+  else { ms.cx = (m.x + tx) / 2; ms.cy = (m.y + ty) / 2; ms.life = WP.flight * 1.25; }    // no lock: dumb rocket, dead straight at the crosshair
   G.missiles.push(ms);
   if (!person) { view.pitch += 0.002; }
 }
+// steer towards the locked target; it is shaken off the moment the target is out of the picture
 function missileTarget(ms) {
   const L = ms.lock;
   if (!L || ms.lost) return;
   if (L.p) {
-    const p = G.persons.find(q => q.id && q.id === L.id) || (G.persons.length === 1 && !L.id ? G.persons[0] : null);
-    if (p) { ms.tx = p.cx; ms.ty = p.cy - p.sw * 0.1; L.p = p; } else ms.lost = true;
-  } else if (L.e) {
-    if (L.e.alive && L.e.on) { ms.tx = L.e.sx; ms.ty = L.e.sy; } else ms.lost = true;
-  }
+    const p = G.persons.find(q => q.id === L.id);
+    if (p && seen(p)) { ms.tx = p.cx; ms.ty = p.cy - p.sw * 0.1; L.p = p; return; }
+  } else if (L.e.alive && L.e.on) { ms.tx = L.e.sx; ms.ty = L.e.sy; return; }
+  ms.lost = true;
 }
 function updateMissiles(dt) {
   if (!G.missiles.length) return;
@@ -578,12 +625,15 @@ function updateMissiles(dt) {
 function missileImpact(ms, WP, person) {
   const x = ms.tx, y = ms.ty;
   Sfx.impact(false);
-  G.shake = Math.max(G.shake, 7);
+  impactFx(x, y, 'missile', ms.od, 1);
+  G.shake = Math.max(G.shake, 11); G.punch = Math.max(G.punch, 0.35);
   if (person) {
     const wp = unproject(x, y, 5);
     blastFx(wp, 0.35, ms.od);
     let h = hitPerson(x, y);
+    if (h && !seen(h.p)) h = null;                               // nobody is really there any more
     if (!h && ms.lock && !ms.lost && ms.lock.p) h = { p: ms.lock.p, head: false };
+    if (!h && ms.lost) addText(wp.x, wp.y + 0.25, wp.z, 'EVADED', '#9fb4c8', 18, 0.7, 0.4);
     if (h) personDamage({ ...h, head: false }, WP.body * (ms.od ? 2 : 1), x, y, { blast: true });
     return;
   }
@@ -618,6 +668,15 @@ function startReload() {
   if (G.kind === 'versus') net.send({ t: 'rl' });
   return true;
 }
+// extra beats of each weapon's reload (progress, what happens) — timed to the 3D motion in gun.js
+const CUES = {
+  rifle: [[0.28, () => Sfx.whoosh(0.4)], [0.42, () => { Sfx.clank(0); vib(8); }], [0.625, () => Sfx.clank(1)]],
+  sniper: [[0.05, () => Sfx.servo(true)], [0.15, () => Sfx.steam(0.55)], ...[0, 1, 2, 3, 4, 5].map(i => [0.53 + i * 0.03, () => { Sfx.pip(i); vib(5); }])],
+  rail: [[0.05, () => { Sfx.servo(true); Sfx.steam(0.4); }], [0.54, () => Sfx.crackle(0.3)], [0.6, () => Sfx.riser(0.26)], [0.68, () => Sfx.servo(false)]],
+  shotgun: [[0.46, () => Sfx.whoosh(1)], [0.58, () => Sfx.whoosh(0.7)], [0.72, () => { Sfx.clank(0); vib(12); }], [0.76, () => Sfx.clank(1)]],
+  arc: [[0.02, () => Sfx.whoosh(0.5)], [0.54, () => Sfx.crackle(0.35)], [0.6, () => Sfx.riser(0.28)], [0.68, () => { Sfx.crackle(0.25); vib([6, 20, 6, 20, 6]); }]],
+  swarm: [[0.05, () => Sfx.servo(true)], ...[0, 1, 2, 3, 4, 5].map(i => [0.515 + i * 0.045, () => { Sfx.ram(i); vib(9); G.shake = Math.max(G.shake, 3); }])],
+};
 function updateReload(dt) {
   const WP = weapon();
   if (G.autoRl > 0) { G.autoRl -= dt; if (G.autoRl <= 0) startReload(); }
@@ -625,15 +684,20 @@ function updateReload(dt) {
   const p0 = G.rl;
   G.rl += dt / WP.reload;
   const p = G.rl;
-  if (p0 < RL.eject && p >= RL.eject) { Sfx.magOut(); vib(25); G.shake = Math.max(G.shake, 5); }
+  for (const [at, fn] of CUES[G.weapon] || []) if (p0 < at && p >= at) fn();
+  if (p0 < RL.eject && p >= RL.eject) { Sfx.magOut(); vib(25); G.shake = Math.max(G.shake, 7); }
   if (p0 < RL.seat && p >= RL.seat) {
     G.ammo = WP.mag;
     Sfx.magIn(); vib([20, 20, 45]);
     G.shake = Math.max(G.shake, 11); G.recoil = Math.min(2, G.recoil + 0.4);
-    G.flash = Math.max(G.flash, 0.14); G.flashRGB = G.odActive ? [255, 60, 80] : [150, 255, 190];
-    G.rlFlash = 1;
+    G.flash = Math.max(G.flash, 0.14); G.flashRGB = G.odActive ? [255, 60, 80] : WP.rgb.map(v => Math.round(lerp(v, 255, 0.25)));
+    G.punch = Math.max(G.punch, 0.35); G.rlFlash = 1;
   }
-  if (p0 < RL.rack && p >= RL.rack) { Sfx.rack(); G.shake = Math.max(G.shake, 6); G.recoil = Math.min(2, G.recoil + 0.6); }
+  if (p0 < RL.rack && p >= RL.rack) {
+    Sfx.rack(); vib([30, 30, 15]);
+    G.shake = Math.max(G.shake, 12); G.recoil = Math.min(2, G.recoil + 0.6);
+    G.punch = Math.max(G.punch, 0.6); G.speed = Math.max(G.speed, 0.45); G.flash = Math.max(G.flash, 0.07); G.flashRGB = G.odActive ? [255, 60, 80] : WP.rgb;
+  }
   if (p >= 1) G.rl = -1;
 }
 const reloadBusy = () => G.rl >= 0 && G.rl < RL.ready;
@@ -847,10 +911,14 @@ function update(dt) {
   G.fireCd -= dt;
   updateReload(dt);
   G.rlFlash = Math.max(0, G.rlFlash - dt * 1.4);
+  updateLock(dt);
   updateTrigger(dt);
   updateMissiles(dt);
   G.recoil = damp(G.recoil, 0, 16, dt);
-  G.gunFlash = Math.max(0, G.gunFlash - dt * 22);
+  G.gunFlash = Math.max(0, G.gunFlash - dt * (weapon().fx === 'pulse' || weapon().fx === 'arc' ? 20 : 9));
+  G.punch = damp(G.punch, 0, 11, dt); G.speed = Math.max(0, G.speed - dt * 4.5);
+  if (G.mz) { G.mz.t += dt; if (G.mz.t >= G.mz.life) G.mz = null; }
+  if (G.ifx.length) { for (const f of G.ifx) f.t += dt; G.ifx = G.ifx.filter(f => f.t < f.life); }
 
   if (G.odActive) {
     G.odT -= dt; G.od = Math.max(0, G.odT / G.odMax * 100);
@@ -1014,9 +1082,10 @@ function render(dt) {
   // camera video follows zoom + shake
   const sh = G.shake;
   const shx = (Math.random() - 0.5) * sh, shy = (Math.random() - 0.5) * sh;
-  if (!G.sim) cam.style.transform = `translate(${shx * 0.6}px,${shy * 0.6}px) scale(${view.zoom * (1 + G.recoil * 0.006)})`;
+  const camZ = view.zoom * (1 + G.recoil * 0.006 + G.punch * 0.045);
+  if (!G.sim) cam.style.transform = `translate(${shx * 0.6}px,${shy * 0.6}px) scale(${camZ})`;
   if (G.sim) drawSimBg(shx, shy);
-  if (G.kind !== 'pve') { updatePersons(dt, shx * 0.6, shy * 0.6, view.zoom * (1 + G.recoil * 0.006)); drawPersons(); }
+  if (G.kind !== 'pve') { updatePersons(dt, shx * 0.6, shy * 0.6, camZ); drawPersons(); }
 
   ctx.save();
   ctx.translate(shx, shy);
@@ -1029,6 +1098,7 @@ function render(dt) {
   drawEnemyBeams();
   drawTracers();
   drawMissiles();
+  drawImpacts();
   drawTexts();
   ctx.restore();
 
@@ -1041,7 +1111,7 @@ function render(dt) {
   gun.draw(ctx, W, H, {
     aim: G.aimBlend, recoil: G.recoil, swayX: G.sway.x, swayY: G.sway.y,
     od: G.odActive, flash: G.gunFlash, flashRGB: G.odActive ? [255, 60, 60] : weapon().rgb, t: G.realT,
-    charge: G.charge, arc: G.arc.on ? (G.arc.tgt ? 1 : 0.5) : 0, since: G.t - G.lastShot,
+    charge: G.charge, arc: G.arc.on ? (G.arc.tgt ? 1 : 0.5) : 0, since: G.t - G.lastShot, shot: G.shotN, shotK: G.shotK,
     ready: clamp(1 - G.fireCd / (G.odActive ? weapon().cdOd : weapon().cd), 0, 1),
     ammo: G.ammo, mag: weapon().mag, rl: G.rl, env: G.sim ? bg : cam, dt: Math.min(0.05, dt),
   });
@@ -1051,6 +1121,7 @@ function render(dt) {
   ctx.restore();
   if (weapon().scope && G.aimBlend > 0.02) drawScope();
 
+  drawSpeedLines();
   drawOwnBarrier();
   drawScreenFx();
 }
@@ -1599,10 +1670,12 @@ function drawTracers() {
       }
       ctx.stroke();
     } else {
-      ctx.strokeStyle = `rgba(120,255,160,${0.35 * (1 - k)})`; ctx.lineWidth = 9;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      ctx.strokeStyle = `rgba(230,255,235,${1 - k})`; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      // EM pulse: a hot dart with a faint afterimage of the whole path and hexes strung behind it
+      const a = 1 - k;
+      ctx.strokeStyle = `rgba(120,255,160,${0.16 * a})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(x1, y1); ctx.stroke();
+      for (const [w, c] of [[14, `rgba(90,255,150,${0.28 * a})`], [6, `rgba(150,255,185,${0.6 * a})`], [2.4, `rgba(255,255,255,${a})`]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+      ctx.strokeStyle = `rgba(170,255,200,${0.8 * a})`; ctx.lineWidth = 1.5;
+      for (let i = 1; i < 4; i++) { const q = head * (1 - i * 0.2); hexagon(lerp(t.x0, t.x1, q), lerp(t.y0, t.y1, q), (13 - 9 * q) * (0.8 + k), t.t * 30); ctx.stroke(); }
     }
     if (t.hit && head >= 1) {
       const r = (t.fx === 'rail' ? 30 + 40 * t.k : t.fx === 'pellet' ? 12 : t.od || t.fx === 'lance' ? 40 : 18) * (1 - k);
@@ -1751,10 +1824,7 @@ function drawWeaponReticle(cx, cy) {
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
     let pt = null;
     if (WP.mode === 'arc') pt = arcEnd();
-    else if (G.mode === 'play') {
-      const L = missileLock(WP, G.kind !== 'pve');
-      if (L) pt = L.p ? [L.p.cx, L.p.cy] : [L.e.sx, L.e.sy];
-    }
+    else if (G.lock.tgt) drawLock(c, u, cx, cy);
     if (pt) {
       const [x, y] = pt, r = 22 * u, sp = G.realT * 3;
       ctx.strokeStyle = `rgba(${c},.95)`; ctx.lineWidth = 2;
@@ -1762,9 +1832,29 @@ function drawWeaponReticle(cx, cy) {
       for (let i = 0; i < 4; i++) { ctx.rotate(PI / 2); ctx.beginPath(); ctx.moveTo(r, -r * 0.4); ctx.lineTo(r, -r); ctx.lineTo(r * 0.6, -r); ctx.stroke(); }
       ctx.restore();
       ctx.font = `700 10px ${fontC}`; ctx.textAlign = 'left'; ctx.fillStyle = `rgb(${c})`;
-      ctx.fillText(WP.mode === 'arc' ? 'ARC LINK' : 'MISSILE LOCK', x + r + 6, y - r * 0.5);
+      ctx.fillText('ARC LINK', x + r + 6, y - r * 0.5);
     }
   }
+}
+// seeker bracket: starts wide and loose on the target, closes in while the lock builds, snaps shut when it is ready
+function drawLock(c, u, cx, cy) {
+  const L = G.lock, T0 = L.tgt, k = L.t, on = L.on;
+  const x = T0.p ? T0.p.cx : T0.e.sx, y = T0.p ? T0.p.cy : T0.e.sy;
+  const r = lerp(74, 24, easeOutQ(k)) * u, col = on ? '255,60,70' : c;
+  ctx.save();
+  ctx.strokeStyle = `rgba(${col},${on ? 1 : 0.45 + 0.5 * k})`; ctx.lineWidth = on ? 3 : 1.6;
+  if (!on) { ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.globalAlpha = 0.5; ctx.stroke(); ctx.globalAlpha = 1; ctx.setLineDash([]); }
+  ctx.translate(x, y);
+  ctx.save(); ctx.rotate(on ? 0 : (1 - k) * PI * 0.75);
+  for (let i = 0; i < 4; i++) { ctx.rotate(PI / 2); ctx.beginPath(); ctx.moveTo(r, -r * 0.45); ctx.lineTo(r, -r); ctx.lineTo(r * 0.45, -r); ctx.stroke(); }
+  ctx.restore();
+  if (on) {
+    ctx.lineWidth = 1.6; hexagon(0, 0, r * (0.62 + 0.08 * Math.sin(G.realT * 16)), G.realT * 1.5); ctx.stroke();
+  } else { ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r * 0.62, -PI / 2, -PI / 2 + TAU * k); ctx.stroke(); }
+  ctx.font = `700 ${Math.round(11 * Math.max(1, u * 0.9))}px ${fontC}`; ctx.textAlign = 'center';
+  ctx.fillStyle = on && Math.sin(G.realT * 22) > 0 ? '#fff' : `rgb(${col})`;
+  ctx.fillText(on ? 'LOCKED' : `LOCKING ${Math.round(k * 100)}%`, 0, r + 16 * u);
+  ctx.restore();
 }
 const easeOutQ = t => 1 - (1 - t) * (1 - t);
 
@@ -1990,34 +2080,160 @@ function drawScope() {
   ctx.restore();
 }
 
+// soft round glow sprite, cached per colour (a gradient per flash is slow on phones)
+const glowCache = new Map();
+function glowSprite(rgb) {
+  let c = glowCache.get(rgb);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.16, 'rgba(255,255,255,.85)'); g.addColorStop(0.36, `rgba(${rgb},.6)`); g.addColorStop(0.7, `rgba(${rgb},.14)`); g.addColorStop(1, `rgba(${rgb},0)`);
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); glowCache.set(rgb, c);
+  return c;
+}
+function glowAt(x, y, r, rgb, a) { if (a <= 0 || r <= 0) return; ctx.globalAlpha = Math.min(1, a); ctx.drawImage(glowSprite(rgb), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; }
+// tapered spike from the origin along angle a
+function spikeAt(a, l, w) { const c = Math.cos(a), n = Math.sin(a); ctx.beginPath(); ctx.moveTo(-n * w, c * w); ctx.lineTo(c * l, n * l); ctx.lineTo(n * w, -c * w); ctx.lineTo(-c * w * 2, -n * w * 2); ctx.closePath(); ctx.fill(); }
+
+// muzzle flash: every weapon has its own shape, all of them pointing down the line of fire
 function drawMuzzle() {
-  if (G.gunFlash <= 0) return;
-  const m = gun.out.muzzle, k = G.gunFlash, od = G.odActive;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const WP = weapon(), c = WP.rgb.join(',');
-  const r = (od ? 110 : 60) * k * (Math.min(W, H) / 420) * ({ lance: 1.7, rail: 1.9, pellet: 1.6, arc: 0.9, missile: 1.1 }[WP.fx] || 1);
-  const g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, r);
-  g.addColorStop(0, `rgba(255,255,255,${k})`);
-  g.addColorStop(0.25, od ? `rgba(255,60,90,${k})` : `rgba(${c},${k * 0.9})`);
-  g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g; ctx.fillRect(m.x - r, m.y - r, r * 2, r * 2);
-  // star spikes
-  ctx.translate(m.x, m.y); ctx.rotate(rand(0, TAU));
-  ctx.fillStyle = od ? `rgba(255,180,190,${k})` : `rgba(${WP.rgb.map(v => Math.round(lerp(v, 255, 0.6))).join(',')},${k})`;
-  const n = od ? 8 : 6;
-  for (let i = 0; i < n; i++) {
-    ctx.rotate(TAU / n);
-    const l = r * rand(0.9, 1.6);
-    ctx.beginPath(); ctx.moveTo(0, -r * 0.06); ctx.lineTo(l, 0); ctx.lineTo(0, r * 0.06); ctx.fill();
+  const z = G.mz;
+  if (!z) return;
+  const m = gun.out.muzzle, od = z.od, u = Math.min(W, H) / 400;
+  const p = z.t / z.life, k = 1 - p, c = z.rgb.join(','), hot = z.rgb.map(v => Math.round(lerp(v, 255, 0.65))).join(',');
+  const dir = Math.atan2(H / 2 - m.y, W / 2 - m.x), D = Math.hypot(H / 2 - m.y, W / 2 - m.x);
+  const pop = 0.6 + 0.4 * easeOutQ(Math.min(1, p * 4)), B = od ? 1.35 : 1;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  // lens streak across the screen for the heavy hitters
+  const streak = (len, w) => {
+    const g = ctx.createLinearGradient(m.x - len, 0, m.x + len, 0);
+    g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(0.5, `rgba(${hot},${k})`); g.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = g; ctx.fillRect(m.x - len, m.y - w * k, len * 2, w * 2 * k); ctx.fillRect(m.x - len * 0.5, m.y - w * 2.4 * k, len, w * 4.8 * k * k);
+  };
+  // rings travelling from the muzzle to the target, shrinking with distance
+  const rings = (n, r, speed, w) => {
+    for (let i = 0; i < n; i++) {
+      const q = Math.min(1, p * speed - i * 0.16); if (q <= 0) continue;
+      const x = m.x + Math.cos(dir) * D * q * 0.75, y = m.y + Math.sin(dir) * D * q * 0.75;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(dir); ctx.scale(0.5, 1);
+      ctx.strokeStyle = `rgba(${hot},${k * (1 - q * 0.6)})`; ctx.lineWidth = w * (1 - q * 0.6) * u; hexagon(0, 0, r * u * (1 - q * 0.72) * (0.7 + p), z.rot); ctx.stroke(); ctx.restore();
+    }
+  };
+  if (z.fx === 'pulse') {
+    const r = 84 * u * B * pop;
+    glowAt(m.x, m.y, r * (0.8 + 0.3 * k), c, k);
+    ctx.save(); ctx.translate(m.x, m.y); ctx.fillStyle = `rgba(${hot},${k})`;
+    const a0 = dir + (z.n % 2) * PI / 4;                          // the cross brake flips between + and x every round
+    for (let i = 0; i < 4; i++) spikeAt(a0 + i * PI / 2, r * (i % 2 ? 0.75 : 1.15), r * 0.075);
+    ctx.fillStyle = `rgba(${c},${k * 0.8})`; spikeAt(dir, r * 2, r * 0.14);
+    ctx.restore(); rings(2, 24, 2.2, 2.6);
+  } else if (z.fx === 'lance') {
+    const r = 125 * u * B * pop;
+    streak(W * 0.75, 3 * u);
+    glowAt(m.x, m.y, r * 1.3 * k + 20 * u, c, k * 1.2);
+    ctx.save(); ctx.translate(m.x, m.y); ctx.fillStyle = `rgba(${hot},${k})`;
+    spikeAt(dir, r * 2.4, r * 0.11);
+    for (const d of [1, -1]) { spikeAt(dir + d * PI / 2, r * 1.5, r * 0.07); spikeAt(dir + d * 2.2, r * 0.9, r * 0.05); }
+    ctx.restore(); rings(4, 62, 1.7, 4);
+  } else if (z.fx === 'rail') {
+    const q = 0.35 + 0.65 * z.k, r = 122 * u * B * q * pop;
+    streak(W * 0.9 * q, 4 * u * q);
+    glowAt(m.x, m.y, r * (0.35 + 0.9 * k), c, k * k * 1.2);
+    ctx.save(); ctx.translate(m.x, m.y); ctx.fillStyle = `rgba(${hot},${k})`;
+    for (const d of [1, -1]) spikeAt(dir + d * (PI / 2 + 0.2), r * 1.7 * k, r * 0.08);
+    spikeAt(dir, r * 2.2, r * 0.13); ctx.restore();
+    // branches of lightning thrown off the prongs, new ones every frame
+    for (let i = 0; i < 2 + 5 * q; i++) { const a = dir + rand(-2.2, 2.2), l = r * rand(0.6, 1.7) * (0.4 + k); strokeBolt(boltPts(m.x, m.y, m.x + Math.cos(a) * l, m.y + Math.sin(a) * l, l * 0.28, 4), c, 1.3 * u * q, k); }
+    rings(Math.round(2 + 3 * q), 74 * q, 1.5, 5);
+  } else if (z.fx === 'pellet') {
+    const r = 146 * u * B * pop;
+    glowAt(m.x, m.y, r * 0.95, c, k * 1.1); glowAt(m.x + Math.cos(dir) * r * 0.5, m.y + Math.sin(dir) * r * 0.5, r * 0.8, '255,120,40', k);
+    ctx.save(); ctx.translate(m.x, m.y);
+    for (let i = 0; i < 9; i++) {                                  // ragged fan of fire
+      const a = dir + (i / 8 - 0.5) * 1.5 + Math.sin(z.rot * 7 + i * 5) * 0.07, l = r * (1 + 0.55 * Math.sin(z.rot * 3 + i * 2.4)) * (0.55 + 0.75 * easeOutQ(p)) * (0.6 + k * 0.6);
+      ctx.fillStyle = `rgba(${i % 2 ? '255,130,40' : hot},${k * 0.85})`; spikeAt(a, l * 1.15, r * 0.085 * k + 1);
+    }
+    ctx.restore();
+    for (let i = 0; i < 7; i++) {                                  // glowing hex flakes blown out of the honeycomb
+      const a = dir + Math.sin(z.rot * 11 + i * 3.1) * 0.75, l = D * (0.25 + 0.5 * ((i * 0.37 + z.rot) % 1)) * easeOutQ(p);
+      ctx.strokeStyle = `rgba(${hot},${k})`; ctx.lineWidth = 2 * u; hexagon(m.x + Math.cos(a) * l, m.y + Math.sin(a) * l, 9 * u * k + 1, z.rot + p * 9 + i); ctx.stroke();
+    }
+    rings(1, 70, 1.6, 5);
+  } else if (z.fx === 'missile') {
+    const r = 80 * u * B * pop;
+    glowAt(m.x, m.y, r * 1.2, c, k * 1.1);
+    ctx.save(); ctx.translate(m.x, m.y); ctx.fillStyle = `rgba(${hot},${k})`;
+    for (let i = 0; i < 6; i++) spikeAt(z.rot + i * TAU / 6, r * (i % 2 ? 0.7 : 1.1), r * 0.07);
+    ctx.restore(); rings(2, 46, 1.8, 4);
   }
-  // hex muzzle ring
-  ctx.strokeStyle = od ? `rgba(255,80,100,${k})` : `rgba(${c},${k * 0.8})`; ctx.lineWidth = 2;
-  hexagon(0, 0, r * 0.55 * (2 - k), 0); ctx.stroke();
   ctx.restore();
-  // bottom screen light
-  const lg = ctx.createRadialGradient(m.x, H, 0, m.x, H, H * 0.6);
-  lg.addColorStop(0, od ? `rgba(255,40,60,${0.25 * k})` : `rgba(${c},${0.14 * k})`); lg.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H); ctx.restore();
+  // coloured light spilling over the bottom of the screen
+  const lk = { pulse: 0.12, lance: 0.3, rail: 0.34 * z.k, pellet: 0.32, missile: 0.22 }[z.fx] * k;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, lk * (od ? 1.4 : 1)); ctx.drawImage(glowSprite(c), m.x - H * 0.6, H - H * 0.45, H * 1.2, H * 0.9); ctx.restore();
+}
+
+// what a hit looks like on the target, per weapon (screen space; `delay` lets the tracer arrive first)
+function impactFx(x, y, fx, od, k = 1, delay = 0) {
+  if (G.ifx.length > 26) G.ifx.shift();
+  const life = { pulse: 0.24, lance: 0.5, rail: 0.65, pellet: 0.3, missile: 0.75, arc: 0.18 }[fx] || 0.25;
+  const n = { pulse: 8, lance: 20, rail: 28, pellet: 5, missile: 26, arc: 4 }[fx] || 8;
+  const sp = { pulse: 170, lance: 420, rail: 560, pellet: 190, missile: 460, arc: 160 }[fx] || 170;
+  G.ifx.push({ x, y, fx, k, t: -delay, life, rgb: (od ? [255, 70, 95] : { lance: [120, 255, 205], rail: [90, 200, 255], pellet: [255, 180, 70], missile: [255, 150, 60], arc: [160, 170, 255] }[fx] || [150, 255, 180]).join(','),
+    rot: rand(0, TAU), bits: Array.from({ length: n }, () => [rand(0, TAU), sp * rand(0.3, 1), rand(0.6, 1)]) });
+}
+function drawImpacts() {
+  if (!G.ifx.length) return;
+  const u = Math.min(W, H) / 400;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const f of G.ifx) {
+    if (f.t < 0) continue;
+    const p = f.t / f.life, k = 1 - p, e = easeOutQ(p), { x, y, rgb: c, fx } = f, q = fx === 'rail' ? 0.4 + 0.6 * f.k : 1;
+    const R = { pulse: 26, lance: 74, rail: 105, pellet: 17, missile: 92, arc: 20 }[fx] * u * q;
+    if (fx === 'missile') {
+      // fireball: a few lobes that swell, redden and turn to smoke
+      ctx.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 5; i++) { const a = f.rot + i * 1.26, d = R * 0.45 * e; ctx.globalAlpha = 0.4 * k * Math.min(1, p * 5); ctx.drawImage(glowSprite.smoke ||= smokeSprite(), x + Math.cos(a) * d - R * (0.4 + 0.5 * e), y + Math.sin(a) * d - R * (0.4 + 0.5 * e) - 26 * u * p, R * (0.8 + e), R * (0.8 + e)); }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter';
+      const h = Math.max(0, 1 - p * 1.9);
+      for (let i = 0; i < 5; i++) { const a = f.rot * 2 + i * 1.26, d = R * 0.35 * e; glowAt(x + Math.cos(a) * d, y + Math.sin(a) * d, R * (0.45 + 0.4 * e), i % 2 ? '255,90,30' : c, h * 0.9); }
+    }
+    glowAt(x, y, R * (fx === 'rail' ? 0.3 + k * 0.7 : 0.5 + k * 0.9), c, k * k * (fx === 'rail' ? 1 : 1.2));
+    ctx.lineWidth = (fx === 'rail' || fx === 'missile' || fx === 'lance' ? 5 : 2.5) * k * u + 0.4; ctx.strokeStyle = `rgba(${c},${k})`;
+    if (fx !== 'arc') { hexagon(x, y, R * (0.25 + 1.05 * e), f.rot); ctx.stroke(); }
+    if (fx === 'lance' || fx === 'rail' || fx === 'missile') {
+      ctx.strokeStyle = `rgba(255,255,255,${k * 0.8})`; ctx.lineWidth = 2 * k * u + 0.3; hexagon(x, y, R * (0.1 + 0.65 * e), f.rot + PI / 6); ctx.stroke();
+      ctx.save(); ctx.translate(x, y); ctx.fillStyle = `rgba(255,255,255,${k * 0.9})`;
+      for (let i = 0; i < 4; i++) spikeAt(f.rot * 0.2 + i * PI / 2, R * (i % 2 ? 1.1 : 1.8) * (0.5 + 0.5 * k), R * 0.05 * k);
+      ctx.restore();
+    }
+    if ((fx === 'rail' || fx === 'arc') && p < 0.7) for (let i = 0; i < (fx === 'rail' ? 4 : 2); i++) { const a = rand(0, TAU), l = R * rand(0.6, 1.4); strokeBolt(boltPts(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, l * 0.3, 3), c, 1.1 * u, k); }
+    // sparks: fly out, drag, fall
+    ctx.lineWidth = 1.7 * u; ctx.strokeStyle = `rgba(${c},${k})`; ctx.beginPath();
+    for (const [a, v, w] of f.bits) {
+      const d0 = v * u * q * (1 - Math.exp(-5 * f.t)) / 5, d1 = v * u * q * (1 - Math.exp(-5 * Math.max(0, f.t - 0.035 * w))) / 5, g = 260 * u * f.t * f.t;
+      ctx.moveTo(x + Math.cos(a) * d1, y + Math.sin(a) * d1 + g * 0.8); ctx.lineTo(x + Math.cos(a) * d0, y + Math.sin(a) * d0 + g);
+    }
+    ctx.stroke(); ctx.strokeStyle = `rgba(255,255,255,${k * k})`; ctx.lineWidth = 0.8 * u; ctx.stroke();
+  }
+  ctx.restore();
+}
+function smokeSprite() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(60,54,56,.9)'); g.addColorStop(0.6, 'rgba(60,54,56,.4)'); g.addColorStop(1, 'rgba(60,54,56,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c;
+}
+// radial streaks rushing in from the screen edge after a heavy shot; the middle stays clear
+function drawSpeedLines() {
+  if (G.speed <= 0.02) return;
+  const k = Math.min(1, G.speed), c = (G.odActive ? [255, 90, 110] : weapon().rgb).map(v => Math.round(lerp(v, 255, 0.5))).join(','), R = Math.hypot(W, H) / 2;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(W / 2, H / 2);
+  ctx.fillStyle = `rgba(${c},${0.34 * k})`; ctx.beginPath();
+  for (let i = 0; i < 30; i++) {
+    const a = rand(0, TAU), r0 = R * rand(0.56, 0.8) + R * 0.2 * (1 - k), w = rand(0.004, 0.016) * k, C = Math.cos(a), N = Math.sin(a);
+    ctx.moveTo(C * r0, N * r0); ctx.lineTo(Math.cos(a - w) * R * 1.05, Math.sin(a - w) * R * 1.05); ctx.lineTo(Math.cos(a + w) * R * 1.05, Math.sin(a + w) * R * 1.05); ctx.closePath();
+  }
+  ctx.fill(); ctx.restore();
 }
 
 function drawSteam() {
@@ -2084,9 +2300,9 @@ function drawScreenFx() {
 // fx: how a shot looks / resolves (pulse, lance, rail, pellet, arc, missile)
 const WPN = {
   rifle: { name: 'HX-02', kr: '돌격소총', mode: 'auto', fx: 'pulse', body: 25, head: 50, cd: 0.15, cdOd: 0.09, pveCd: 0.105, pveCdOd: 0.07, mag: 30, reload: 1.35,
-    spread: 5, adsSpread: 1.5, zoom: 1.6, pveZoom: 1.75, pveDmg: 1, kick: 1, tracer: 0.07, rgb: [140, 255, 170] },
+    spread: 5, adsSpread: 1.5, zoom: 1.6, pveZoom: 1.75, pveDmg: 1, kick: 1, tracer: 0.09, rgb: [140, 255, 170] },
   sniper: { name: 'LX-09', kr: '저격소총', mode: 'auto', fx: 'lance', scope: true, body: 90, head: 180, cd: 0.95, cdOd: 0.55, pveCd: 0.7, pveCdOd: 0.4, mag: 5, reload: 1.6,
-    spread: 16, adsSpread: 0, zoom: 2.5, pveZoom: 2.8, pveDmg: 6, kick: 1.9, tracer: 0.28, rgb: [140, 255, 200] },
+    spread: 16, adsSpread: 0, zoom: 2.5, pveZoom: 2.8, pveDmg: 6, kick: 1.9, tracer: 0.38, rgb: [140, 255, 200] },
   // hold to charge the rails, release to fire; damage grows with the charge and the slug pierces everything on the line
   rail: { name: 'VR-11', kr: '레일건', mode: 'charge', fx: 'rail', body: 30, head: 60, bodyMax: 115, headMax: 220, chargeT: 1.0,
     cd: 0.35, cdOd: 0.2, pveCd: 0.3, pveCdOd: 0.18, mag: 4, reload: 1.7, spread: 2, adsSpread: 0, zoom: 1.9, pveZoom: 2.1,
@@ -2097,9 +2313,10 @@ const WPN = {
   // lightning that finds the target by itself (anything near the crosshair) and chains to neighbours
   arc: { name: 'AC-7', kr: '번개 방사기', mode: 'arc', fx: 'arc', tick: 0.1, body: 7, head: 10, mag: 50, reload: 1.5, lockR: 0.24, chain: 2,
     cd: 0.1, cdOd: 0.06, pveCd: 0.1, pveCdOd: 0.06, spread: 0, adsSpread: 0, zoom: 1.3, pveZoom: 1.4, pveDmg: 0.7, kick: 0.12, tracer: 0, rgb: [160, 170, 255] },
-  // micro-missiles lock on to whoever is nearest the crosshair and fly there — step out of view to dodge them
+  // micro-missiles: hold a target in the circle for lockT seconds and they home in; without a lock they fly straight.
+  // stepping out of the shooter's view shakes them off
   swarm: { name: 'MX-6', kr: '유도 미사일', mode: 'auto', fx: 'missile', body: 36, head: 36, cd: 0.38, cdOd: 0.22, pveCd: 0.32, pveCdOd: 0.2,
-    mag: 6, reload: 1.8, flight: 0.6, lockR: 0.22, spread: 4, adsSpread: 2, zoom: 1.4, pveZoom: 1.6, pveDmg: 4.5, kick: 1.1, tracer: 0, rgb: [255, 150, 70] },
+    mag: 6, reload: 1.8, flight: 0.6, lockR: 0.22, lockT: 0.7, spread: 4, adsSpread: 2, zoom: 1.4, pveZoom: 1.6, pveDmg: 4.5, kick: 1.1, tracer: 0, rgb: [255, 150, 70] },
 };
 const WPN_IDS = Object.keys(WPN);
 const wpnOf = w => (Object.prototype.hasOwnProperty.call(WPN, w) ? WPN[w] : WPN.rifle);
@@ -2361,7 +2578,7 @@ function personUpdate(dt) {
 
 function resetCombat() {
   Object.assign(G, {
-    ammo: weapon().mag, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0, combo: 0, comboT: 0, missiles: [], lastShot: -9,
+    ammo: weapon().mag, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0, combo: 0, comboT: 0, missiles: [], lastShot: -9, lock: newLock(), shotN: 0, shotK: 1, mz: null, ifx: [], punch: 0, speed: 0,
     enemies: [], bolts: [], parts: [], rings: [], pillars: [], texts: [], tracers: [], ebeams: [], cracks: [], portals: [], steam: [],
     shake: 0, flash: 0, hurtFlash: 0, hitstop: 0, slowmo: 0, timeScale: 1, boss: null, ended: false, endAt: 0,
     persons: [], personLock: null, lockId: 0, menuOpen: false, syncT: 0, lastHit: null, rebootT: 0, overDone: false,

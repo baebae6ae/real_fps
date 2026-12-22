@@ -10,8 +10,10 @@ import { RoundedBoxGeometry } from '../lib/three/RoundedBoxGeometry.js';
 import { mergeGeometries, toCreasedNormals } from '../lib/three/BufferGeometryUtils.js';
 import { createGun as createGun2d } from './gun2d.js';
 
-// reload timeline (fractions of the reload time) — shared with main.js for sounds / ammo
-export const RL = { eject: 0.13, fetch: 0.27, seat: 0.55, rack: 0.68, ready: 0.86 };
+// reload timeline of the weapon in hand (fractions of its reload time) — shared with main.js for sounds / ammo.
+// setKind() overwrites the values, because every weapon has its own choreography.
+const RL0 = { eject: 0.13, fetch: 0.27, seat: 0.55, rack: 0.68, ready: 0.86 };
+export const RL = { ...RL0 };
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -58,6 +60,12 @@ function capsuleBetween(a, b, r, mat) {
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
   return m;
 }
+// a sub-assembly that moves on its own (baked separately from the body)
+function part(g) { const p = new THREE.Group(); p.userData.keep = true; g.add(p); return p; }
+// turn a part around a point other than its origin
+function hinge(o, py, pz, rx) { const c = Math.cos(rx), n = Math.sin(rx); o.rotation.x = rx; o.position.y = py - (py * c - pz * n); o.position.z = pz - (py * n + pz * c); }
+// 0 -> 1 -> 0 slide: slams back, returns slower
+const slide = (t, back, ret) => (t < 0 || t > back + ret ? 0 : t < back ? easeOut(t / back) : 1 - easeInOut((t - back) / ret));
 function mesh(g, mat, parent) { const m = new THREE.Mesh(g, mat); parent.add(m); return m; }
 
 // Merge every static mesh of a group into one mesh per material (few draw calls, so shadows stay cheap),
@@ -403,17 +411,18 @@ function buildRifle(M, T) {
   mesh(new THREE.PlaneGeometry(rs * 2, rs * 2), M.holo, ring);
   const reticle = mesh(new THREE.PlaneGeometry(rs * 1.4, rs * 1.4).translate(0, 0, -0.001), M.reticle, ring);
   fr.dispose();
-  // shroud + barrel
-  mesh(cylAt(0.024, 0.022, 0.12, 0, 0.012, 0.62, 6), M.mid, g);
-  for (let i = 0; i < 4; i++) mesh(cylAt(0.026, 0.026, 0.008, 0, 0.012, 0.58 + i * 0.03, 6), M.black, g);
-  mesh(cylAt(0.014, 0.014, 0.14, 0, 0.012, 0.73, 6), M.metal, g);
-  for (let i = 0; i < 5; i++) mesh(cylAt(0.019, 0.019, 0.006, 0, 0.012, 0.68 + i * 0.022, 6), M.dark, g);
-  mesh(boxAt(0.006, 0.022, 0.012, 0, 0.034, 0.77), M.orange, g);
+  // shroud + barrel (slides back on every shot, and on the charging stroke)
+  const barrel = part(g);
+  mesh(cylAt(0.024, 0.022, 0.12, 0, 0.012, 0.62, 6), M.mid, barrel);
+  for (let i = 0; i < 4; i++) mesh(cylAt(0.026, 0.026, 0.008, 0, 0.012, 0.58 + i * 0.03, 6), M.black, barrel);
+  mesh(cylAt(0.014, 0.014, 0.14, 0, 0.012, 0.73, 6), M.metal, barrel);
+  for (let i = 0; i < 5; i++) mesh(cylAt(0.019, 0.019, 0.006, 0, 0.012, 0.68 + i * 0.022, 6), M.dark, barrel);
+  mesh(boxAt(0.006, 0.022, 0.012, 0, 0.034, 0.77), M.orange, barrel);
   // muzzle: cross-port brake
   const MU = 0.81;
-  mesh(boxAt(0.04, 0.04, 0.05, 0, 0.012, MU), M.dark, g);
-  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) mesh(boxAt(dx ? 0.004 : 0.012, dy ? 0.004 : 0.012, 0.03, dx * 0.0205, 0.012 + dy * 0.0205, MU), M.glowHot, g);
-  mesh(boxAt(0.044, 0.044, 0.008, 0, 0.012, MU + 0.022), M.orange, g);
+  mesh(boxAt(0.04, 0.04, 0.05, 0, 0.012, MU), M.dark, barrel);
+  for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) mesh(boxAt(dx ? 0.004 : 0.012, dy ? 0.004 : 0.012, 0.03, dx * 0.0205, 0.012 + dy * 0.0205, MU), M.glowHot, barrel);
+  mesh(boxAt(0.044, 0.044, 0.008, 0, 0.012, MU + 0.022), M.orange, barrel);
   // under-barrel rail + foregrip block
   mesh(prism([[0.42, -0.02], [0.62, -0.02], [0.62, -0.05], [0.44, -0.05]], 0.04, 0.004), M.dark, g);
   // pistol grip + trigger guard
@@ -456,6 +465,30 @@ function buildRifle(M, T) {
     hip: new THREE.Vector3(0.245, -0.305, -0.6), hipLand: new THREE.Vector3(0.33, -0.24, -0.6), hipRot: [0.38, 0.37, 0.1],
     adsDepth: 0.42, ads: 'sight', mag, magDepth: 0.125, shadowR: 0.5,
     rlPose: { x: -0.085, y: 0.1, z: 0.06, rx: 0.2, ry: -0.3, rz: -0.6 },
+    parts: [barrel], imp: [0.4, 0.7, 1.5], lockTxt: 'MAG LOCKED',
+    rlT: { eject: 0.12, fetch: 0.25, seat: 0.5, rack: 0.72, ready: 0.86 }, grab: [0.55, 0.62],
+    anim(s) { barrel.position.z = 0.026 * slide(s.since ?? 9, 0.025, 0.08); },
+    // flick the empty magazine out sideways, flip the fresh one in the air, slam it, then haul the shroud back
+    reload(p, R) {
+      const w = smooth(0, 0.08, p) * (1 - smooth(0.09, 0.125, p)), fl = spike(p, RL.eject, 0.07);
+      R.rz += 0.6 * w - 0.7 * fl; R.x += 0.05 * fl - 0.02 * w; R.rx += 0.12 * fl; R.y += 0.02 * fl;
+      const t = clamp((p - 0.28) / 0.15, 0, 1);
+      if (t > 0 && t < 1) { R.sy = Math.sin(t * PI) * 0.13; R.srx = -TAU * easeInOut(t); R.hy -= 0.03 * Math.sin(t * PI); }
+      const q = smooth(0.625, 0.69, p) * (1 - smooth(RL.rack - 0.01, RL.rack + 0.01, p));
+      barrel.position.z = 0.06 * q; R.hz += 0.06 * q; R.rx -= 0.06 * q; R.z += 0.02 * q;
+    },
+    fire(k, H) {
+      const m = this.muzzle, c = H.col;
+      H.jet(m, [0, 0, -1], { n: 9, sp: [260, 900], spread: 0.55, life: [0.08, 0.2], c: H.hot });
+      for (const d of [[1, 0.3, 0.1], [-1, 0.3, 0.1]]) H.cone([0, m.y, m.z + 0.04], d, { len: 46, w: 11, life: 0.07, c });
+      H.ring(m, { r0: 5, r1: 34, life: 0.15, c, w: 3, hex: true });
+      if (Math.random() < 0.5) H.puff(m, [0, 0.6, -0.3], { n: 1, sp: [20, 60], r: [7, 12], life: [0.3, 0.5], a: 0.2 });
+      H.shell([0.04, 0.03, -0.3], [rnd(0.8, 1.4), rnd(0.8, 1.3), rnd(0.1, 0.5)]);
+    },
+    rfx(p, H) {
+      if (H.at(RL.eject)) H.cone([-0.02, -0.06, -0.21], [-0.4, -1, 0.1], { len: 90, w: 26, life: 0.16, c: '255,170,70' });
+      if (H.at(RL.rack)) { H.ring([0, 0.012, -0.62], { r0: 10, r1: 90, life: 0.28, c: H.col, w: 5, hex: true }); H.bolt([0, 0.05, -0.1], [0, 0.05, -0.6], { n: 3, life: 0.2 }); }
+    },
   };
 }
 
@@ -479,18 +512,19 @@ function buildSniper(M, T) {
     rim.translate(-(W + 0.014) / 2 - 0.019, -0.003 + r * 0.03, -(0.26 + c * 0.065));
     mesh(rim, M.black, g);
   }
-  // long fluted barrel shroud (square) + barrel + big brake
-  mesh(boxAt(0.034, 0.034, 0.36, 0, 0.012, 0.82), M.white, g);
-  for (let i = 0; i < 5; i++) mesh(boxAt(0.038, 0.006, 0.05, 0, 0.026, 0.68 + i * 0.065), M.black, g);
-  mesh(boxAt(0.0025, 0.004, 0.34, -0.0185, 0.0, 0.82), M.glow, g);
-  mesh(cylAt(0.012, 0.011, 0.24, 0, 0.012, 1.11), M.metal, g);
+  // long fluted barrel shroud (square) + barrel + big brake: the whole assembly recoils into the receiver
+  const barrel = part(g);
+  mesh(boxAt(0.034, 0.034, 0.36, 0, 0.012, 0.82), M.white, barrel);
+  for (let i = 0; i < 5; i++) mesh(boxAt(0.038, 0.006, 0.05, 0, 0.026, 0.68 + i * 0.065), M.black, barrel);
+  mesh(boxAt(0.0025, 0.004, 0.34, -0.0185, 0.0, 0.82), M.glow, barrel);
+  mesh(cylAt(0.012, 0.011, 0.24, 0, 0.012, 1.11), M.metal, barrel);
   const MU = 1.27;
-  mesh(boxAt(0.05, 0.044, 0.1, 0, 0.012, MU), M.dark, g);
-  for (let i = 0; i < 4; i++) mesh(boxAt(0.054, 0.03, 0.012, 0, 0.012, MU - 0.036 + i * 0.024), M.black, g);
-  mesh(boxAt(0.056, 0.006, 0.1, 0, 0.036, MU), M.orange, g);
-  mesh(boxAt(0.03, 0.03, 0.006, 0, 0.012, MU + 0.052), M.glowHot, g);
+  mesh(boxAt(0.05, 0.044, 0.1, 0, 0.012, MU), M.dark, barrel);
+  for (let i = 0; i < 4; i++) mesh(boxAt(0.054, 0.03, 0.012, 0, 0.012, MU - 0.036 + i * 0.024), M.black, barrel);
+  mesh(boxAt(0.056, 0.006, 0.1, 0, 0.036, MU), M.orange, barrel);
+  mesh(boxAt(0.03, 0.03, 0.006, 0, 0.012, MU + 0.052), M.glowHot, barrel);
   // offset front sight post
-  mesh(boxAt(0.006, 0.03, 0.012, -0.012, 0.045, 0.96), M.orange, g);
+  mesh(boxAt(0.006, 0.03, 0.012, -0.012, 0.045, 0.96), M.orange, barrel);
   // folded bipod
   for (const sx of [-0.012, 0.012]) mesh(boxAt(0.006, 0.006, 0.26, sx, -0.018, 0.83), M.black, g);
   // scope
@@ -526,7 +560,7 @@ function buildSniper(M, T) {
     mesh(c, mat, g);
   }
   decal(T.sniperA, 0.22, 0.032, sx - 0.0005, 0.035, 0.36, -1, g);
-  decal(T.sniperB, 0.2, 0.026, -0.0175, 0.012, 0.82, -1, g);
+  decal(T.sniperB, 0.2, 0.026, -0.0175, 0.012, 0.82, -1, barrel);
   decal(T.hazard, 0.14, 0.012, -0.031, -0.04, 0.45, -1, g);
   const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.044, 0.02), M.screen);
   scr.position.set(-0.002, 0.048, -0.105); scr.rotation.x = -0.9; g.add(scr);
@@ -537,6 +571,38 @@ function buildSniper(M, T) {
     hip: new THREE.Vector3(0.25, -0.3, -0.56), hipLand: new THREE.Vector3(0.33, -0.22, -0.55), hipRot: [0.2, 0.15, 0.08],
     adsDepth: 0.2, ads: 'scope', mag, magDepth: 0.08, shadowR: 0.8,
     rlPose: { x: -0.19, y: 0.12, z: 0.02, rx: 0.16, ry: -0.12, rz: -0.55 },
+    parts: [barrel], imp: [1.7, 4.2, -2.2], lockTxt: 'BREECH LOCKED',
+    rlT: { eject: 0.14, fetch: 0.27, seat: 0.5, rack: 0.76, ready: 0.9 }, grab: [0.56, 0.68],
+    anim(s) { barrel.position.z = 0.1 * slide(s.since ?? 9, 0.03, 0.34); },
+    // breech opened with the muzzle in the air, coolant screaming out of the ports; the barrel drops shut like a guillotine
+    reload(p, R) {
+      const up = smooth(0.01, 0.13, p) * (1 - easeIn(clamp((p - RL.rack + 0.09) / 0.09, 0, 1)));
+      R.rx += 0.42 * up - 0.14 * R.rk; R.y += -0.17 * up - 0.03 * R.rk; R.x += 0.03 * up; R.z -= 0.14 * up; R.ry += 0.16 * up;
+      barrel.position.z = 0.11 * smooth(0.06, 0.12, p) * (1 - easeIn(clamp((p - RL.rack + 0.05) / 0.05, 0, 1)));
+    },
+    fire(k, H) {
+      const m = [0, 0.012, -1.27], c = H.col;
+      for (const sx of [-1, 1]) {
+        H.cone(m, [sx, 0.25, 0.25], { len: 170, w: 40, life: 0.17, c });
+        H.cone(m, [sx, -0.2, 0.5], { len: 110, w: 26, life: 0.13, c });
+        H.jet(m, [sx, 0.2, 0.3], { n: 14, sp: [300, 1100], spread: 0.5, life: [0.15, 0.4], c: H.hot });
+        H.puff(m, [sx, 0.4, 0.2], { n: 4, sp: [60, 220], r: [16, 32], life: [0.6, 1.1], a: 0.34 });
+      }
+      H.ring(m, { r0: 12, r1: 190, life: 0.36, c, w: 6 });
+      H.ring(m, { r0: 6, r1: 110, life: 0.26, c: '255,255,255', w: 3, hex: true });
+      H.bolt([0, 0.03, -0.5], m, { n: 3, life: 0.22 });
+      for (const o of ports) { const q = H.mid(o); H.puff(q, [-1, 0.5, 0.2], { n: 1, sp: [80, 200], r: [8, 14], life: [0.5, 0.9], a: 0.35 }); }
+    },
+    rfx(p, H) {
+      if (p > RL.eject && p < RL.seat) for (const o of ports) if (H.chance(16)) H.puff(H.mid(o), [-1, 0.7, 0.1], { n: 1, sp: [140, 320], r: [7, 14], life: [0.35, 0.7], a: 0.4 });
+      ports.forEach((o, i) => { if (H.at(RL.seat + 0.03 + i * 0.03)) { const q = H.mid(o); H.ring(q, { r0: 3, r1: 30, life: 0.25, c: H.col, w: 3, hex: true }); H.jet(q, [-1, 0.2, 0], { n: 5, sp: [100, 380], spread: 0.9, life: [0.12, 0.3], c: H.hot }); } });
+      if (H.at(RL.rack)) {
+        H.ring([0, 0.012, -0.62], { r0: 14, r1: 170, life: 0.34, c: H.col, w: 6, hex: true });
+        for (const sx of [-1, 1]) H.cone([0, 0.012, -0.62], [sx, 0.5, 0], { len: 100, w: 24, life: 0.16, c: H.col });
+        H.puff([0, 0.03, -0.62], [0, 1, 0], { n: 6, sp: [60, 200], r: [12, 26], life: [0.5, 0.9], a: 0.32 });
+        H.bolt([0, 0.04, -0.2], [0, 0.03, -1.2], { n: 4, life: 0.3 });
+      }
+    },
   };
 }
 
@@ -593,24 +659,25 @@ function buildRail(M, T) {
     mesh(cylAt(0.0135, 0.0135, 0.028, x, -0.034, u, 12), M.railCap[i], g);
   }
   // the rails
+  const top = part(g), bot = part(g), coils = part(g);         // open like a flower during the reload
   const R0 = 0.47, R1 = 1.0, RLn = R1 - R0, RU = (R0 + R1) / 2;
-  mesh(boxAt(0.032, 0.02, RLn, 0, 0.042, RU), M.mid, g);
-  mesh(boxAt(0.032, 0.02, RLn, 0, -0.024, RU), M.mid, g);
-  mesh(boxAt(0.022, 0.003, RLn - 0.02, 0, 0.0305, RU), M.railGlow, g);
-  mesh(boxAt(0.022, 0.003, RLn - 0.02, 0, -0.0125, RU), M.railGlow, g);
+  mesh(boxAt(0.032, 0.02, RLn, 0, 0.042, RU), M.mid, top);
+  mesh(boxAt(0.032, 0.02, RLn, 0, -0.024, RU), M.mid, bot);
+  mesh(boxAt(0.022, 0.003, RLn - 0.02, 0, 0.0305, RU), M.railGlow, top);
+  mesh(boxAt(0.022, 0.003, RLn - 0.02, 0, -0.0125, RU), M.railGlow, bot);
   mesh(boxAt(0.004, 0.004, RLn - 0.04, 0, 0.009, RU), M.railGlow, g);
-  mesh(prism([[R0, 0.052], [R1 - 0.12, 0.052], [R1 - 0.08, 0.06], [R0 + 0.04, 0.064]], 0.036, 0.003), M.red, g);
-  mesh(prism([[R0, -0.034], [R1 - 0.16, -0.034], [R1 - 0.2, -0.042], [R0 + 0.02, -0.044]], 0.036, 0.003), M.red, g);
+  mesh(prism([[R0, 0.052], [R1 - 0.12, 0.052], [R1 - 0.08, 0.06], [R0 + 0.04, 0.064]], 0.036, 0.003), M.red, top);
+  mesh(prism([[R0, -0.034], [R1 - 0.16, -0.034], [R1 - 0.2, -0.042], [R0 + 0.02, -0.044]], 0.036, 0.003), M.red, bot);
   for (let u = 0.52; u < 0.98; u += 0.075) for (const sx of [-1, 1]) mesh(boxAt(0.005, 0.09, 0.014, sx * 0.0185, 0.009, u), M.dark, g);
   // accelerator coils
   for (const u of [0.6, 0.74, 0.88]) {
-    const t = new THREE.TorusGeometry(0.057, 0.0075, 6, 6); t.rotateZ(PI / 6); t.translate(0, 0.009, -u); mesh(t, M.copper, g);
-    const t2 = new THREE.TorusGeometry(0.057, 0.0022, 4, 6); t2.rotateZ(PI / 6); t2.translate(0, 0.009, -u - 0.009); mesh(t2, M.railGlow, g);
+    const t = new THREE.TorusGeometry(0.057, 0.0075, 6, 6); t.rotateZ(PI / 6); t.translate(0, 0.009, -u); mesh(t, M.copper, coils);
+    const t2 = new THREE.TorusGeometry(0.057, 0.0022, 4, 6); t2.rotateZ(PI / 6); t2.translate(0, 0.009, -u - 0.009); mesh(t2, M.railGlow, coils);
   }
   // prongs
-  mesh(prism([[R1, 0.032], [R1 + 0.055, 0.036], [R1 + 0.065, 0.046], [R1, 0.052]], 0.03, 0.003), M.dark, g);
-  mesh(prism([[R1, -0.034], [R1 + 0.065, -0.028], [R1 + 0.055, -0.018], [R1, -0.014]], 0.03, 0.003), M.dark, g);
-  mesh(boxAt(0.034, 0.006, 0.01, 0, 0.056, R1 - 0.01), M.orange, g);
+  mesh(prism([[R1, 0.032], [R1 + 0.055, 0.036], [R1 + 0.065, 0.046], [R1, 0.052]], 0.03, 0.003), M.dark, top);
+  mesh(prism([[R1, -0.034], [R1 + 0.065, -0.028], [R1 + 0.055, -0.018], [R1, -0.014]], 0.03, 0.003), M.dark, bot);
+  mesh(boxAt(0.034, 0.006, 0.01, 0, 0.056, R1 - 0.01), M.orange, top);
   // handguard under the lower rail
   mesh(prism([[0.52, -0.034], [0.74, -0.034], [0.74, -0.076], [0.54, -0.076]], 0.046, 0.006), M.dark, g);
   for (let i = 0; i < 6; i++) mesh(boxAt(0.05, 0.004, 0.012, 0, -0.077, 0.56 + i * 0.03), M.black, g);
@@ -631,12 +698,61 @@ function buildRail(M, T) {
     adsDepth: 0.36, ads: 'sight', mag, magDepth: 0.085, shadowR: 0.7,
     rlPose: { x: -0.12, y: 0.11, z: 0.04, rx: 0.18, ry: -0.22, rz: -0.58 },
     glow: [0.3, 0.8, 1], kick: [0.055, 0.14], flashI: 3.5, muzS: 1.35, title: 'VR-11 · RAILGUN',
+    parts: [top, bot, coils], imp: [1.9, 4.8, 2.6], lockTxt: 'CELL LOCKED',
+    rlT: { eject: 0.15, fetch: 0.28, seat: 0.52, rack: 0.76, ready: 0.89 }, grab: [0.58, 0.7],
+    open(o) {
+      hinge(top, 0.04, -0.47, 0.07 * o); top.position.y += 0.014 * o;
+      hinge(bot, -0.02, -0.47, -0.025 * o); bot.position.y -= 0.006 * o;
+      const k = 1 + 0.62 * o; coils.scale.set(k, k, 1); coils.position.y = 0.009 * (1 - k); coils.rotation.z = 0; coils.position.x = 0;
+    },
+    // rails spring apart and dump their heat, a new cell goes in, and the whole barrel clamps shut
+    reload(p, R) {
+      const o = easeOut(smooth(0.05, 0.13, p)) * (1 - easeIn(clamp((p - RL.rack + 0.05) / 0.05, 0, 1)));
+      this.open(o);
+      R.y += -0.09 * o - 0.02 * R.rk; R.z -= 0.1 * o; R.rz += 0.16 * o; R.ry += 0.1 * o; R.rx -= 0.05 * R.rk;
+      const hot = o * (1 - smooth(0.1, 0.55, p)), z = spike(p, RL.rack, 0.09);
+      const ch = p > RL.seat && p < RL.rack ? smooth(RL.seat, RL.rack, p) * (0.5 + Math.random()) : 0;
+      M.railGlow.color.setRGB(1.7 * hot + 1.5 * z + 0.3 * ch, 0.5 * hot + 1.8 * z + 0.8 * ch, 0.1 * hot + 2 * z + ch);
+    },
+    fire(k, H) {
+      const m = this.muzzle, c = H.col, q = 0.35 + 0.65 * k;
+      for (const sx of [-1, 1]) {
+        H.cone([0, 0.009, -1.0], [sx, 0.1, 0.35], { len: 210 * q, w: 34 * q, life: 0.12 + 0.1 * k, c });
+        H.jet([0, 0.009, -1.0], [sx, 0.1, 0.2], { n: Math.round(16 * q), sp: [300, 1300], spread: 0.6, life: [0.15, 0.4], c: H.hot, g: 0.4 });
+      }
+      H.cone(m, [0, 1, 0.15], { len: 120 * q, w: 22 * q, life: 0.16, c });
+      H.ring(m, { r0: 10, r1: 230 * q, life: 0.4, c, w: 7, hex: true });
+      H.ring(m, { r0: 5, r1: 130 * q, life: 0.28, c: '255,255,255', w: 3, hex: true, rot: PI / 6 });
+      H.bolt([0, 0.05, -0.45], [0, 0.05, -1.05], { n: Math.round(1 + 2 * k), life: 0.16 + 0.16 * k });
+      H.bolt([0, -0.03, -0.45], [0, -0.03, -1.05], { n: Math.round(1 + k), life: 0.16 + 0.16 * k });
+      H.puff([0, 0.03, -0.9], [0, 1, 0.2], { n: Math.round(7 * q), sp: [40, 150], r: [14, 28], life: [0.7, 1.2], a: 0.3 });
+      this.hotK = k;
+    },
+    idle(s, H) {
+      const t = s.since ?? 9;
+      if (t > 0.1 && t < 1 && H.chance(12 * (this.hotK || 0))) H.puff([0, 0.06, -rnd(0.55, 1.0)], [0, 1, 0], { n: 1, sp: [30, 70], r: [6, 12], life: [0.5, 0.9], a: 0.22 });
+      if ((s.charge || 0) > 0.25 && H.chance(26 * s.charge)) H.bolt([0, 0.055, -rnd(0.5, 0.65)], [0, rnd(-0.03, 0.05), -rnd(0.85, 1.06)], { n: 1, life: 0.09 });
+      if ((s.charge || 0) > 0.1 && H.chance(40 * s.charge)) H.suck(this.muzzle, { c: H.col, r: 60 + 60 * s.charge });
+    },
+    rfx(p, H) {
+      if (H.at(0.06)) for (const u of [0.6, 0.74, 0.88]) H.puff([0, 0.04, -u], [0, 1, 0], { n: 3, sp: [80, 240], r: [10, 22], life: [0.5, 0.9], a: 0.4 });
+      if (p > 0.08 && p < RL.seat && H.chance(22)) H.puff([0, 0.04, -rnd(0.5, 1)], [0, 1, 0], { n: 1, sp: [50, 140], r: [8, 16], life: [0.5, 0.8], a: 0.26, c: '255,205,170' });
+      if (p > RL.seat && p < RL.rack && H.chance(34)) { const u = rnd(0.5, 0.95); H.bolt([0, 0.07, -u], [0, -0.04, -u - rnd(-0.05, 0.08)], { n: 1, life: 0.09 }); }
+      if (H.at(RL.rack)) {
+        for (const u of [0.6, 0.74, 0.88]) H.ring([0, 0.009, -u], { r0: 16, r1: 120, life: 0.3, c: H.col, w: 5, hex: true });
+        H.jet(this.muzzle, [0, 0, -1], { n: 24, sp: [200, 900], spread: 1.6, life: [0.15, 0.4], c: H.hot });
+        H.bolt([0, 0.05, -0.1], this.muzzle, { n: 5, life: 0.32 });
+        H.flash(this.muzzle, { r: 120, life: 0.18, c: H.col });
+      }
+    },
     anim(s, st) {
-      const k = s.charge || 0, heat = Math.exp(-(s.since ?? 9) * 4.5);
+      const k = s.charge || 0, heat = Math.exp(-(s.since ?? 9) * 4.5), warm = Math.exp(-(s.since ?? 9) * 1.5) * (this.hotK || 0);
+      this.open(0.35 * slide(s.since ?? 9, 0.03, 0.4) * (this.hotK || 0));
+      coils.rotation.z = 0;
       const base = s.od ? [1, 0.25, 0.35] : [0.3, 0.8, 1];
       const fl = k > 0 ? 0.8 + Math.random() * 0.4 : 1;
       const lvl = st.dead ? 0.04 : 0.1 + 0.06 * Math.sin(s.t * 5) + k * 1.7 * fl;
-      M.railGlow.color.setRGB(...base.map(v => v * lvl + heat * 1.2));
+      M.railGlow.color.setRGB(...base.map((v, i) => v * lvl + heat * 1.2 + warm * [1.1, 0.35, 0.05][i]));
       M.railCap.forEach((m, i) => {
         const on = st.dead ? 0 : clamp(k * 3 - i, 0, 1);
         m.color.setRGB(...base.map(v => v * (0.06 + on * 1.4 * fl) + heat * 0.5));
@@ -647,6 +763,7 @@ function buildRail(M, T) {
   };
 }
 
+const R_SPIN = p => p > 0.47 && p < 0.69;
 // SG-04 "HIVE": pump-action scatter cannon with a revolving hex drum and a honeycomb muzzle
 function buildShotgun(M, T) {
   const g = new THREE.Group();
@@ -702,6 +819,36 @@ function buildShotgun(M, T) {
     rlPose: { x: -0.1, y: 0.1, z: 0.06, rx: 0.2, ry: -0.3, rz: -0.6 },
     glow: [1, 0.62, 0.15], kick: [0.07, 0.17], flashI: 4.5, muzS: 1.45, title: 'SG-04 · HIVE',
     drumA: 0, shellOut: false,
+    parts: [pump], imp: [2.3, 5.4, -2.8], lockTxt: 'DRUM LOCKED',
+    rlT: { eject: 0.11, fetch: 0.22, seat: 0.42, rack: 0.8, ready: 0.91 }, grab: [0.69, 0.75], hover: true,
+    // drum out, drum in, then a full spin around the trigger finger and a one-handed-looking pump to finish
+    reload(p, R) {
+      const t = clamp((p - 0.45) / 0.25, 0, 1), sw = Math.sin(t * PI);
+      R.spin = t > 0 && t < 1 ? TAU * easeInOut(t) : 0;
+      R.z -= 0.26 * sw; R.y -= 0.03 * sw; R.x -= 0.07 * sw; R.rz += 0.3 * sw; R.ry += 0.35 * sw;
+      const wind = smooth(0.42, 0.46, p) * (1 - smooth(0.46, 0.52, p)); R.rx -= 0.16 * wind;
+      const q = smooth(0.752, 0.785, p) * (1 - smooth(RL.rack, RL.rack + 0.025, p));
+      pump.position.z = -0.66 + 0.09 * q; R.hz += 0.09 * q; R.rx += 0.16 * q; R.y += 0.03 * q; R.z += 0.03 * q;
+      drum.rotation.z += p > RL.seat ? TAU * 2 * easeOut(clamp((p - RL.seat) / 0.3, 0, 1)) : 0;
+    },
+    fire(k, H) {
+      const m = this.muzzle, c = H.col;
+      for (let i = 0; i < 5; i++) H.cone(m, [(i - 2) * 0.22, rnd(-0.12, 0.2), -1], { len: rnd(80, 140), w: rnd(18, 30), life: rnd(0.09, 0.15), c, min: 0.8 });
+      for (const sx of [-1, 1]) H.cone([0, 0.02, -0.72], [sx, 0.7, 0.1], { len: 74, w: 18, life: 0.12, c });
+      H.jet(m, [0, 0, -1], { n: 26, sp: [250, 1200], spread: 1.1, life: [0.12, 0.38], c: H.hot });
+      H.jet(m, [0, 0.4, -1], { n: 12, sp: [60, 260], spread: 2.4, life: [0.5, 0.9], c: '255,140,50', g: 0.25 });
+      H.puff(m, [0, 0.5, -0.6], { n: 8, sp: [40, 200], r: [18, 36], life: [0.6, 1.1], a: 0.34, c: '235,222,205' });
+      H.ring(m, { r0: 10, r1: 130, life: 0.24, c, w: 6, hex: true });
+      for (const [x, y] of hexes) H.ring([x, 0.01 + y, -0.855], { r0: 3, r1: 20, life: 0.3, c: '255,240,200', w: 2.5, hex: true });
+    },
+    rfx(p, H) {
+      if (R_SPIN(p)) { if (H.chance(60)) H.jet(this.muzzle, [0, 0, -1], { n: 2, sp: [20, 160], spread: 2, life: [0.2, 0.45], c: H.col, g: 0.3 }); H.trail(this.muzzle); }
+      if (H.at(RL.rack)) {
+        H.ring([0, 0, -0.6], { r0: 14, r1: 150, life: 0.32, c: H.col, w: 6, hex: true });
+        H.jet([0.04, 0.03, -0.36], [1, 0.6, 0], { n: 14, sp: [150, 700], spread: 0.9, life: [0.15, 0.4], c: H.hot });
+        H.puff([0, 0.04, -0.62], [0, 1, 0], { n: 4, sp: [60, 180], r: [10, 22], life: [0.4, 0.8], a: 0.3 });
+      }
+    },
     anim(s, st) {
       // pump: back after the shot, forward again; the drum indexes one face per shell
       const t = s.since ?? 9;
@@ -773,6 +920,41 @@ function buildArc(M, T) {
     adsDepth: 0.42, ads: 'sight', mag, magDepth: 0.085, shadowR: 0.6,
     rlPose: { x: -0.1, y: 0.1, z: 0.06, rx: 0.2, ry: -0.3, rz: -0.6 },
     glow: [0.55, 0.62, 1], kick: [0.012, 0.03], flashI: 1.8, muzS: 0.9, title: 'AC-7 · STORMCOIL',
+    imp: [0.05, 0.12, 0.5], lockTxt: 'CELL SYNCED',
+    rlT: { eject: 0.16, fetch: 0.28, seat: 0.52, rack: 0.78, ready: 0.9 }, grab: [0.6, 0.72],
+    // gun rolled onto its side so the cell shoots out like toast, palm-slap the new one, then the coils catch
+    reload(p, R) {
+      const w = smooth(0.0, 0.13, p) * (1 - easeInOut(clamp((p - 0.57) / 0.15, 0, 1)));
+      R.rz -= 0.55 * w; R.ry += 0.14 * w; R.x -= 0.02 * w; R.y += 0.01 * w + 0.045 * R.e;
+      const k = p > RL.seat ? smooth(RL.seat, RL.rack, p) * (1 - smooth(RL.ready, 1, p)) : 0;
+      if (k > 0) {
+        const f = k * (0.3 + Math.random() * 1.2) + 1.6 * R.rk;
+        M.arcCore.color.setRGB(0.7 * f, 0.75 * f, 1.5 * f); M.arcCoil.color.setRGB(0.5 * f, 0.55 * f, 1.1 * f);
+        R.x += rnd(-1, 1) * 0.0022 * k; R.y += rnd(-1, 1) * 0.0022 * k;
+      }
+      R.rx += 0.1 * R.rk;
+    },
+    fire(k, H) {
+      const a = Math.random() * TAU, r = 0.038;
+      H.bolt([Math.cos(a) * r, 0.012 + Math.sin(a) * r, -0.5], [Math.cos(a + 2) * r, 0.012 + Math.sin(a + 2) * r, -0.8], { n: 1, life: 0.1 });
+      if (Math.random() < 0.6) H.bolt([0, 0.09, -0.17], [0, 0.09, -0.29], { n: 1, life: 0.09 });
+      H.jet(this.muzzle, [0, 0, -1], { n: 5, sp: [150, 700], spread: 1.8, life: [0.1, 0.28], c: H.hot, g: 0.5 });
+      if (Math.random() < 0.3) H.ring(this.muzzle, { r0: 6, r1: 60, life: 0.2, c: H.col, w: 2.5 });
+      if (Math.random() < 0.25) H.puff([0, 0.05, -0.6], [0, 1, 0], { n: 1, sp: [30, 80], r: [7, 13], life: [0.4, 0.7], a: 0.16 });
+    },
+    rfx(p, H) {
+      if (H.at(RL.eject)) H.cone([0, -0.05, -0.42], [0, -1, 0], { len: 120, w: 30, life: 0.18, c: '170,185,255' });
+      if (p > RL.seat && p < RL.rack + 0.06 && H.chance(20 + 60 * smooth(RL.seat, RL.rack, p))) {
+        const u0 = rnd(0.05, 0.5), u1 = u0 + rnd(0.15, 0.45);
+        H.bolt([rnd(-0.03, 0.03), rnd(-0.03, 0.07), -u0], [rnd(-0.03, 0.03), rnd(-0.03, 0.07), -Math.min(0.9, u1)], { n: 1, life: 0.1 });
+      }
+      if (H.at(RL.rack)) {
+        for (let i = 0; i < 7; i++) H.bolt(this.muzzle, [rnd(-0.22, 0.22), rnd(-0.16, 0.24), -0.95 - rnd(0, 0.2)], { n: 1, life: rnd(0.12, 0.28) });
+        H.flash(this.muzzle, { r: 130, life: 0.2, c: H.col });
+        H.ring(this.muzzle, { r0: 10, r1: 150, life: 0.34, c: H.col, w: 5 });
+        H.jet(this.muzzle, [0, 0, -1], { n: 22, sp: [150, 800], spread: 3, life: [0.15, 0.45], c: H.hot, g: 0.4 });
+      }
+    },
     anim(s, st) {
       const a = s.arc || 0, base = s.od ? [1, 0.3, 0.45] : [0.55, 0.62, 1];
       const fl = a > 0 ? 0.5 + Math.random() * 1.3 : 1;
@@ -791,30 +973,44 @@ function buildSwarm(M, T) {
   const W = 0.06;
   mesh(prism([[0.02, -0.058], [0.02, 0.02], [0.05, 0.036], [0.46, 0.036], [0.46, -0.03], [0.36, -0.042], [0.34, -0.058], [0.1, -0.058], [0.06, -0.058]], W, 0.006), M.dark, g);
   const P0 = 0.36, P1 = 0.74, PU = (P0 + P1) / 2, PV = 0.075, PW = 0.114, PH = 0.078;
-  mesh(boxAt(PW, PH, P1 - P0, 0, PV, PU), M.olive, g);
-  mesh(prism([[P0 + 0.02, PV + PH / 2], [P1 - 0.04, PV + PH / 2], [P1 - 0.06, PV + PH / 2 + 0.012], [P0 + 0.05, PV + PH / 2 + 0.014]], PW - 0.02, 0.004), M.sand, g);
-  for (const sx of [-1, 1]) mesh(boxAt(0.006, PH * 0.78, (P1 - P0) * 0.78, sx * (PW / 2 + 0.003), PV, PU - 0.02), M.sand, g);
-  for (const u of [0.43, 0.6]) mesh(boxAt(PW + 0.008, PH + 0.008, 0.016, 0, PV, u), M.dark, g);
-  mesh(boxAt(PW + 0.01, PH + 0.01, 0.012, 0, PV, P1 + 0.006), M.dark, g);
-  mesh(boxAt(PW, PH, 0.012, 0, PV, P0 - 0.004), M.black, g);
-  for (let i = 0; i < 4; i++) mesh(boxAt(PW - 0.01, 0.004, 0.014, 0, PV - PH / 2 + 0.014 + i * 0.017, P0 - 0.012), M.dark, g);
+  const pod = part(g);                                          // breaks open at the front hinge to reload
+  mesh(boxAt(PW, PH, P1 - P0, 0, PV, PU), M.olive, pod);
+  mesh(prism([[P0 + 0.02, PV + PH / 2], [P1 - 0.04, PV + PH / 2], [P1 - 0.06, PV + PH / 2 + 0.012], [P0 + 0.05, PV + PH / 2 + 0.014]], PW - 0.02, 0.004), M.sand, pod);
+  for (const sx of [-1, 1]) mesh(boxAt(0.006, PH * 0.78, (P1 - P0) * 0.78, sx * (PW / 2 + 0.003), PV, PU - 0.02), M.sand, pod);
+  for (const u of [0.43, 0.6]) mesh(boxAt(PW + 0.008, PH + 0.008, 0.016, 0, PV, u), M.dark, pod);
+  mesh(boxAt(PW + 0.01, PH + 0.01, 0.012, 0, PV, P1 + 0.006), M.dark, pod);
+  mesh(boxAt(PW, PH, 0.012, 0, PV, P0 - 0.004), M.black, pod);
+  for (let i = 0; i < 4; i++) mesh(boxAt(PW - 0.01, 0.004, 0.014, 0, PV - PH / 2 + 0.014 + i * 0.017, P0 - 0.012), M.dark, pod);
   // tubes: holes, glowing rims, missile noses (hidden as they fire)
   const tubes = [], noses = [], rims = [];
   for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
     const x = (c - 1) * 0.036, v = PV + (r ? -0.019 : 0.019), u = P1 + 0.0125;
     tubes.push(new THREE.Vector3(x, v, -u - 0.01));
-    const h = new THREE.CylinderGeometry(0.0152, 0.0152, 0.004, 18); h.rotateX(PI / 2); h.translate(x, v, -u); mesh(h, M.black, g);
+    const h = new THREE.CylinderGeometry(0.0152, 0.0152, 0.004, 18); h.rotateX(PI / 2); h.translate(x, v, -u); mesh(h, M.black, pod);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0158, 0.0019, 4, 18).translate(x, v, -u - 0.001), M.port.clone());
-    rim.userData.keep = true; rim.userData.glow = true; g.add(rim); rims.push(rim);
-    const nose = new THREE.Group(); nose.userData.keep = true; g.add(nose);
+    rim.userData.keep = true; rim.userData.glow = true; pod.add(rim); rims.push(rim);
+    const nose = new THREE.Group(); nose.userData.keep = true; pod.add(nose);
     const cone = new THREE.ConeGeometry(0.0105, 0.03, 14); cone.rotateX(-PI / 2); cone.translate(x, v, -(P1 + 0.002));
     mesh(cone, M.white, nose);
     const band = new THREE.CylinderGeometry(0.0108, 0.0108, 0.004, 14); band.rotateX(PI / 2); band.translate(x, v, -(P1 - 0.008)); mesh(band, M.orange, nose);
     noses.push(nose);
   }
+  // breech: six holes at the back, and the missiles that slide into them
+  const slugs = [], breech = [];
+  tubes.forEach((t, i) => {
+    const z = -(P0 - 0.0205);
+    const h = new THREE.CylinderGeometry(0.0145, 0.0145, 0.004, 18); h.rotateX(PI / 2); h.translate(t.x, t.y, z); mesh(h, M.black, pod);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0018, 4, 18).translate(t.x, t.y, z + 0.002), M.port.clone());
+    rim.userData.keep = true; rim.userData.glow = true; pod.add(rim); breech.push(rim);
+    const m = part(pod); m.visible = false; slugs.push(m);
+    const c = new THREE.CylinderGeometry(0.0115, 0.0115, 0.09, 14); c.rotateX(PI / 2); c.translate(t.x, t.y, z); mesh(c, M.white, m);
+    const n = new THREE.ConeGeometry(0.0115, 0.032, 14); n.rotateX(-PI / 2); n.translate(t.x, t.y, z - 0.061); mesh(n, M.orange, m);
+    const e = new THREE.CylinderGeometry(0.0085, 0.0085, 0.004, 14); e.rotateX(PI / 2); e.translate(t.x, t.y, z + 0.047); mesh(e, M.glowHot, m);
+    for (let q = 0; q < 4; q++) { const f = new THREE.BoxGeometry(0.002, 0.012, 0.022); f.translate(0, 0.015, 0); f.rotateZ(q * PI / 2 + PI / 4); f.translate(t.x, t.y, z + 0.034); mesh(f, M.dark, m); }
+  });
   // seeker sensor on the camera side
-  mesh(boxAt(0.016, 0.032, 0.06, -PW / 2 - 0.014, PV + 0.005, 0.52), M.dark, g);
-  const lens = new THREE.CircleGeometry(0.009, 16); lens.translate(0, 0, 0); const lm = mesh(lens, M.glow, g);
+  mesh(boxAt(0.016, 0.032, 0.06, -PW / 2 - 0.014, PV + 0.005, 0.52), M.dark, pod);
+  const lens = new THREE.CircleGeometry(0.009, 16); lens.translate(0, 0, 0); const lm = mesh(lens, M.glow, pod);
   lm.position.set(-PW / 2 - 0.014, PV + 0.005, -0.551);
   // forend under the pod
   mesh(prism([[0.46, 0.03], [0.72, 0.03], [0.72, -0.018], [0.48, -0.018]], 0.05, 0.006), M.dark, g);
@@ -823,9 +1019,9 @@ function buildSwarm(M, T) {
   const mag = cellMag(g, M, 0.4, -0.04, M.olive);
   mesh(prism([[-0.03, -0.12], [0.03, -0.12], [0.05, 0.02], [-0.03, 0.016]], W, 0.006), M.black, g);
   mesh(prism([[-0.03, 0.0], [0.12, 0.004], [0.12, 0.03], [-0.02, 0.032]], 0.046, 0.005), M.sand, g);
-  const hs = holoSight(g, M, 0.4, PV + PH / 2 + 0.006, M.sand);
-  decal(T.swA, 0.22, 0.05, -PW / 2 - 0.0065, PV + 0.004, 0.58, -1, g);
-  decal(T.hazard, 0.16, 0.01, -PW / 2 - 0.0065, PV - 0.03, 0.58, -1, g);
+  const hs = holoSight(pod, M, 0.4, PV + PH / 2 + 0.006, M.sand);
+  decal(T.swA, 0.22, 0.05, -PW / 2 - 0.0065, PV + 0.004, 0.58, -1, pod);
+  decal(T.hazard, 0.16, 0.01, -PW / 2 - 0.0065, PV - 0.03, 0.58, -1, pod);
   rearScreen(g, M, 0.05, 0.03, -0.7);
   return {
     group: g, muzzle: tubes[0].clone(), tubes, noses, rims,
@@ -834,16 +1030,58 @@ function buildSwarm(M, T) {
     adsDepth: 0.44, ads: 'sight', mag, magDepth: 0.085, shadowR: 0.6,
     rlPose: { x: -0.1, y: 0.09, z: 0.06, rx: 0.2, ry: -0.3, rz: -0.6 },
     glow: [1, 0.55, 0.2], kick: [0.04, 0.1], flashI: 2.5, muzS: 1.1, title: 'MX-6 · SWARM',
+    parts: [pod, ...noses, ...slugs], imp: [1.1, 2.6, 1.8], lockTxt: 'POD LINKED',
+    rlT: { eject: 0.13, fetch: 0.24, seat: 0.43, rack: 0.82, ready: 0.92 }, grab: [0.7, 0.8],
+    LOAD: i => 0.47 + i * 0.045,
+    // pod snaps open and blows six spent canisters over the shoulder; six fresh missiles ram home one after another
+    reload(p, R) {
+      const o = easeOut(clamp((p - 0.05) / 0.07, 0, 1)) * (1 - easeIn(clamp((p - RL.rack + 0.07) / 0.07, 0, 1)));
+      hinge(pod, 0.036, -0.72, -0.6 * o); pod.position.y -= 0.004 * R.rk;
+      R.y -= 0.17 * o; R.rz += 0.42 * o; R.ry += 0.16 * o; R.z -= 0.1 * o; R.x -= 0.02 * o; R.rx -= 0.06 * R.rk;
+      let ram = 0;
+      slugs.forEach((m, i) => {
+        const t = (p - this.LOAD(i)) / 0.045;
+        m.visible = t > 0 && t < 1.3 && o > 0.02; m.position.z = 0.3 * (1 - easeIn(clamp(t, 0, 1)));
+        ram += spike(p, this.LOAD(i) + 0.045, 0.012);
+      });
+      R.z -= 0.012 * ram; R.rx -= 0.02 * ram; R.y -= 0.004 * ram;
+    },
+    fire(k, H) {
+      const m = this.muzzle, b = [m.x, m.y, -0.34], c = H.col;
+      H.cone(b, [rnd(-0.2, 0.2), 0.35, 1], { len: 120, w: 34, life: 0.14, c, min: 0.7 });
+      H.jet(b, [0, 0.3, 1], { n: 16, sp: [200, 800], spread: 0.9, life: [0.15, 0.4], c: H.hot });
+      H.puff(b, [0, 0.4, 1], { n: 6, sp: [60, 220], r: [14, 28], life: [0.5, 0.9], a: 0.3 });
+      H.puff(m, [0, 0.4, -1], { n: 5, sp: [40, 160], r: [12, 24], life: [0.6, 1.1], a: 0.32 });
+      H.jet(m, [0, 0, -1], { n: 12, sp: [200, 800], spread: 0.8, life: [0.12, 0.35], c: H.hot });
+      H.ring(m, { r0: 6, r1: 80, life: 0.24, c, w: 5 });
+    },
+    rfx(p, H) {
+      if (H.at(RL.eject)) tubes.forEach((t, i) => {
+        const q = [t.x, t.y, -0.34];
+        H.shell(H.pt(pod, q), [(t.x) * 14 + rnd(-0.2, 0.2), rnd(1.2, 2.1), rnd(0.5, 1.1)], 1.9);
+        if (i % 2) { H.puff(H.pt(pod, q), [0, 0.6, 1], { n: 2, sp: [80, 260], r: [12, 24], life: [0.5, 0.9], a: 0.34 }); H.jet(H.pt(pod, q), [0, 0.7, 1], { n: 7, sp: [150, 600], spread: 1, life: [0.2, 0.5], c: '255,170,70' }); }
+      });
+      tubes.forEach((t, i) => { if (H.at(this.LOAD(i) + 0.045)) { const q = H.pt(pod, [t.x, t.y, -0.335]); H.ring(q, { r0: 5, r1: 38, life: 0.22, c: H.col, w: 4 }); H.jet(q, [0, 0.5, 1], { n: 6, sp: [120, 460], spread: 1.6, life: [0.1, 0.28], c: H.hot }); } });
+      if (H.at(RL.rack)) {
+        H.ring([0, 0.075, -0.36], { r0: 14, r1: 160, life: 0.32, c: H.col, w: 7, hex: true });
+        for (const sx of [-1, 1]) { H.cone([sx * 0.05, 0.04, -0.36], [sx, 0.2, 0.2], { len: 90, w: 22, life: 0.16, c: H.col }); H.puff([sx * 0.05, 0.04, -0.4], [sx, 0.4, 0.3], { n: 3, sp: [80, 240], r: [12, 22], life: [0.4, 0.8], a: 0.32 }); }
+      }
+    },
     anim(s, st) {
+      hinge(pod, 0.036, -0.72, 0); pod.position.z += 0.03 * slide(s.since ?? 9, 0.03, 0.16);
+      if (!st.reloading) for (const m of slugs) m.visible = false;
       const n = noses.length, mag = s.mag || n;
-      const full = s.od || (st.reloading && s.rl >= RL.seat);
-      const loaded = full ? n : Math.round((s.ammo ?? mag) / mag * n);
+      const rl = st.reloading ? s.rl : -1;
+      const loaded = rl >= RL.eject ? noses.filter((o, i) => rl >= this.LOAD(i) + 0.045).length : s.od ? n : Math.round((s.ammo ?? mag) / mag * n);
       const fired = n - loaded;
-      noses.forEach((o, i) => { o.visible = i >= fired; });
+      const isIn = i => (rl >= RL.eject ? i < loaded : i >= fired);
+      noses.forEach((o, i) => { o.visible = isIn(i); });
+      breech.forEach((m, i) => { const g = isIn(i) ? [0.3, 1.2, 0.5] : [1.2, 0.25, 0.06], q = st.reloading ? 1 : 0.25; m.material.color.setRGB(g[0] * q, g[1] * q, g[2] * q); });
       const fresh = Math.exp(-(s.since ?? 9) * 3);
       rims.forEach((m, i) => {
         let k;
-        if (st.dead) k = 0.03;
+        if (rl >= RL.eject) k = isIn(i) ? 0.9 : 0.05;
+        else if (st.dead) k = 0.03;
         else if (i < fired) k = i === fired - 1 ? 0.15 + fresh * 1.5 : 0.05;
         else k = i === fired ? 0.6 + 0.4 * Math.sin(s.t * 9) : 0.35;
         const c = s.od ? [1, 0.25, 0.3] : i < fired ? [1, 0.35, 0.1] : [1, 0.6, 0.2];
@@ -1012,7 +1250,7 @@ export function createGun() {
   Object.assign(weapons.rifle, { glow: [0.55, 1, 0.3], kick: [0.035, 0.07], flashI: 2.2, muzS: 1, title: 'HX-02 · EM-PULSE' });
   Object.assign(weapons.sniper, { glow: [0.55, 1, 0.3], kick: [0.06, 0.16], flashI: 4, muzS: 1.3, title: 'LX-09 · POSITRON' });
   for (const w of Object.values(weapons)) {
-    bake(w.group); bake(w.mag);
+    bake(w.group); bake(w.mag); for (const o of w.parts || []) bake(o);
     // spare magazine the left hand brings in during a reload
     w.spare = w.mag.clone(); w.spare.visible = false;
     w.spare.traverse(o => { if (o.isMesh && o.material === M.cell) o.material = M.cellFull; });
@@ -1039,7 +1277,9 @@ export function createGun() {
     hands.L.position.copy(cur.fore.pos); hands.L.rotation.set(0, 0, 0);
     for (const w of Object.values(weapons)) hands.L.remove(w.spare);
     hands.L.add(cur.spare);
-    lastP = -1;
+    hands.R.quaternion.identity(); hands.R.rotation.set(cur.grip.rot, 0, 0); cur.group.position.set(0, 0, 0); cur.group.rotation.set(0, 0, 0);
+    Object.assign(RL, RL0, cur.rlT);
+    lastP = -1; shotN = null; kick.fill(0); kickV.fill(0); fx.length = 0;
   }
 
   // ---- image-based lighting from the live camera: the gun reflects and is lit by the real room
@@ -1146,6 +1386,63 @@ export function createGun() {
   let lastP = -1, surge = 0, emptyGlow = 0, lastNow = performance.now(), labelT = 0;
   const wellW = new THREE.Vector3(), wellS = { x: 0, y: 0 }, muzW = new THREE.Vector3();
   const vA = new THREE.Vector3(), qA = new THREE.Quaternion(), sA = new THREE.Vector3();
+  // gun-space effect helpers handed to each weapon's fire() / rfx() / idle()
+  let shotN = null, scrW = 1, scrH = 1, fu = 1, lpH = 0, pH = 0, dtH = 0, trailT = 0;
+  const kick = [0, 0, 0, 0], kickV = [0, 0, 0, 0];          // recoil spring: z, pitch, yaw, roll
+  const vB = new THREE.Vector3(), vC = new THREE.Vector3(), trailP = { x: 0, y: 0 };
+  const xyz = (v, o) => (Array.isArray(v) ? o.set(v[0], v[1], v[2]) : o.copy(v));
+  const qn = n => Math.max(1, Math.round(n * [0.4, 0.7, 1][quality]));
+  const put = f => { if (fx.length > 230) fx.splice(0, 12); f.t = 0; fx.push(f); };
+  const scr = v => toScreen(cur.group.localToWorld(xyz(v, vB)), scrW, scrH, { x: 0, y: 0 });
+  // screen position of a point plus the on-screen direction (and foreshortening) of a gun-space direction there
+  function aim2(pos, dir, min) {
+    const a = scr(pos);
+    xyz(dir, vC).normalize().multiplyScalar(0.06);
+    const b = scr(xyz(pos, vB).clone().add(vC));
+    const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+    return { x: a.x, y: a.y, dx: dx / l, dy: dy / l, f: clamp(l / (34 * fu), min, 1.25) };
+  }
+  const H = {
+    col: '140,255,170', hot: '255,255,255',
+    at: t => lpH < t && pH >= t,
+    chance: perSec => Math.random() < perSec * dtH * [0.4, 0.7, 1][quality],
+    pt: (o, q) => xyz(q, new THREE.Vector3()).applyMatrix4(o.matrix),
+    mid: o => { if (!o.userData.mid) { o.geometry.computeBoundingBox(); o.userData.mid = o.geometry.boundingBox.getCenter(new THREE.Vector3()); } return o.userData.mid; },
+    jet(pos, dir, { n, sp, spread, life, c, g = 0.7, w = 1 }) {
+      const d = aim2(pos, dir, 0.4), a0 = Math.atan2(d.dy, d.dx);
+      for (let i = qn(n); i > 0; i--) {
+        const a = a0 + rnd(-1, 1) * spread * Math.random() * 1.4, v = rnd(sp[0], sp[1]) * fu * d.f;
+        put({ k: 'spark', x: d.x, y: d.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(life[0], life[1]), c, w: rnd(1, 2.4) * w * Math.sqrt(fu), g });
+      }
+    },
+    puff(pos, dir, { n, sp, r, life, a = 0.3, c }) {
+      const d = aim2(pos, dir, 0.35);
+      for (let i = qn(n); i > 0; i--) {
+        const v = rnd(sp[0], sp[1]) * fu * d.f, j = rnd(-0.5, 0.5);
+        put({ k: 'smoke', x: d.x + rnd(-5, 5) * fu, y: d.y + rnd(-5, 5) * fu, vx: (d.dx - d.dy * j) * v, vy: (d.dy + d.dx * j) * v - 20 * fu, r: rnd(r[0], r[1]) * fu, life: rnd(life[0], life[1]), a, c });
+      }
+    },
+    cone(pos, dir, { len, w, life, c, min = 0.5 }) { const d = aim2(pos, dir, min); put({ k: 'cone', x: d.x, y: d.y, dx: d.dx, dy: d.dy, len: len * fu * d.f, w: w * fu, life, c }); },
+    ring(pos, o) { const q = scr(pos); put({ k: 'ring', x: q.x, y: q.y, ...o, r0: o.r0 * fu, r1: o.r1 * fu }); },
+    flash(pos, o) { const q = scr(pos); put({ k: 'flash', x: q.x, y: q.y, ...o, r: o.r * fu }); },
+    bolt(a, b, { n, life, c = H.col, w = 1.5 }) { for (let i = 0; i < n; i++) put({ k: 'bolt', a: xyz(a, new THREE.Vector3()), b: xyz(b, new THREE.Vector3()), life: life * rnd(0.7, 1.2), c, w: w * Math.sqrt(fu) }); },
+    // motes pulled into a point (charging)
+    suck(pos, { c, r }) { const q = scr(pos), a = rnd(0, TAU), l = rnd(0.16, 0.28), d = r * fu * rnd(0.6, 1.1); put({ k: 'spark', x: q.x + Math.cos(a) * d, y: q.y + Math.sin(a) * d, vx: -Math.cos(a) * d / l * 1.2, vy: -Math.sin(a) * d / l * 1.2, life: l, c, w: 1.6, g: 0 }); },
+    // light streak behind a fast-moving point
+    trail(pos) { const q = scr(pos); if (trailT > 0) put({ k: 'streak', x: q.x, y: q.y, x0: trailP.x, y0: trailP.y, life: 0.22, c: H.col, w: 9 * fu }); trailP.x = q.x; trailP.y = q.y; trailT = 0.1; },
+    shell: (pos, v, size = 1) => ejectShell(xyz(pos, new THREE.Vector3()), v, size),
+  };
+  // soft round sprite per colour: much cheaper on phones than a new gradient for every puff
+  const blobs = new Map();
+  function blob(c) {
+    let b = blobs.get(c);
+    if (b) return b;
+    b = document.createElement('canvas'); b.width = b.height = 64;
+    const x = b.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, `rgba(${c},1)`); g.addColorStop(0.45, `rgba(${c},.55)`); g.addColorStop(1, `rgba(${c},0)`);
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64); blobs.set(c, b);
+    return b;
+  }
   function toScreen(v, Wd, Hd, o) { vA.copy(v).project(cam); o.x = (vA.x * 0.5 + 0.5) * Wd; o.y = (-vA.y * 0.5 + 0.5) * Hd; return o; }
 
   function ejectMag(u) {
@@ -1169,15 +1466,19 @@ export function createGun() {
   }
   // SG-04: spent hex shell flicked out of the port while pumping
   const shellGeo = new THREE.CylinderGeometry(0.0085, 0.0085, 0.032, 6);
-  function ejectShell(port) {
+  function ejectShell(port, vel, size = 1) {
+    if (debris.length > 13) return;
     const cell = M.cell.clone();
     const m = new THREE.Mesh(shellGeo, cell); m.userData.glow = true;
     m.position.copy(port); cur.group.localToWorld(m.position);
     m.quaternion.copy(rig.quaternion); m.rotateX(PI / 2);
     scene.add(m);
-    const v = new THREE.Vector3(rnd(1.1, 1.6), rnd(1.0, 1.5), rnd(0.2, 0.6)).applyQuaternion(rig.quaternion);
+    m.scale.setScalar(size);
+    const v = (vel ? new THREE.Vector3(...vel) : new THREE.Vector3(rnd(1.1, 1.6), rnd(1.0, 1.5), rnd(0.2, 0.6))).applyQuaternion(rig.quaternion);
     debris.push({ o: m, v, w: new THREE.Vector3(rnd(8, 14), rnd(-6, 6), rnd(-6, 6)), t: 0, cell, small: true });
   }
+  const R = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, hx: 0, hy: 0, hz: 0, hrz: 0, spin: 0, sy: 0, srx: 0, e: 0, sk: 0, rk: 0 };   // reload pose scratch
+  const hv = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], qB = new THREE.Quaternion();
   const st = { dead: false, reloading: false, dt: 0, jitter: 0, tilt: 0, handOff: new THREE.Vector3(), eject: p => ejectShell(p) };
   function seatFx(u, col) {
     const c = `${Math.round(col[0] * 255)},${Math.round(col[1] * 255)},${Math.round(col[2] * 255)}`;
@@ -1196,10 +1497,10 @@ export function createGun() {
     const dx = mu.x - wellS.x, dy = mu.y - wellS.y, l = Math.hypot(dx, dy) || 1;
     for (let i = 0; i < 18; i++) {
       const a = Math.atan2(dy, dx) + rnd(-0.9, 0.9), sp = rnd(120, 420) * u;
-      fx.push({ k: 'spark', x: mu.x, y: mu.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80 * u, t: 0, life: rnd(0.15, 0.4), c: '200,255,220', w: rnd(1, 2), g: 0.2 });
+      fx.push({ k: 'spark', x: mu.x, y: mu.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80 * u, t: 0, life: rnd(0.15, 0.4), c: H.hot, w: rnd(1, 2), g: 0.2 });
     }
     for (let i = 0; i < 6; i++) fx.push({ k: 'smoke', x: mu.x, y: mu.y, vx: dx / l * rnd(40, 120) * u, vy: rnd(-140, -60) * u, r: rnd(10, 22) * u, t: 0, life: rnd(0.5, 0.9) });
-    fx.push({ k: 'flash', x: mu.x, y: mu.y, r: 70 * u, t: 0, life: 0.12, c: '180,255,200' });
+    fx.push({ k: 'flash', x: mu.x, y: mu.y, r: 70 * u, t: 0, life: 0.12, c: H.col });
   }
   function drawFx(ctx, dt, u) {
     if (!fx.length && !labelT) return;
@@ -1210,9 +1511,7 @@ export function createGun() {
       if (f.k === 'smoke') {
         const x = f.x + f.vx * f.t, y = f.y + f.vy * f.t, r = f.r * (1 + k * 2.2);
         ctx.globalCompositeOperation = 'source-over';
-        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-        g.addColorStop(0, `rgba(215,218,228,${0.32 * (1 - k)})`); g.addColorStop(1, 'rgba(215,218,228,0)');
-        ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+        ctx.globalAlpha = (f.a ?? 0.32) * (1 - k); ctx.drawImage(blob(f.c || '215,218,228'), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1;
         continue;
       }
       ctx.globalCompositeOperation = 'lighter';
@@ -1232,6 +1531,27 @@ export function createGun() {
         if (f.hex) for (let i = 0; i <= 6; i++) { const a = i / 6 * TAU + (f.rot || 0); ctx[i ? 'lineTo' : 'moveTo'](f.x + Math.cos(a) * r, f.y + Math.sin(a) * r * 0.8); }
         else ctx.arc(f.x, f.y, r, 0, TAU);
         ctx.stroke();
+      } else if (f.k === 'cone') {
+        // tongue of flame / plasma: bright root, tapering to nothing, shrinking back as it dies
+        const l = f.len * (0.55 + 0.45 * easeOut(Math.min(1, k * 3))), w = f.w * (1 - k * 0.7), nx = -f.dy, ny = f.dx, ex = f.x + f.dx * l, ey = f.y + f.dy * l;
+        const g = ctx.createLinearGradient(f.x, f.y, ex, ey), al = 1 - k * k;
+        g.addColorStop(0, `rgba(255,255,255,${al})`); g.addColorStop(0.28, `rgba(${f.c},${0.85 * al})`); g.addColorStop(1, `rgba(${f.c},0)`);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(f.x - f.dx * w * 0.2, f.y - f.dy * w * 0.2);
+        ctx.quadraticCurveTo(f.x + f.dx * l * 0.3 + nx * w, f.y + f.dy * l * 0.3 + ny * w, ex, ey);
+        ctx.quadraticCurveTo(f.x + f.dx * l * 0.3 - nx * w, f.y + f.dy * l * 0.3 - ny * w, f.x - f.dx * w * 0.2, f.y - f.dy * w * 0.2);
+        ctx.fill();
+      } else if (f.k === 'streak') {
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = `rgba(${f.c},${0.55 * (1 - k)})`; ctx.lineWidth = f.w * (1 - k) + 1; ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x, f.y); ctx.stroke();
+        ctx.strokeStyle = `rgba(255,255,255,${0.8 * (1 - k)})`; ctx.lineWidth = f.w * 0.25 * (1 - k) + 0.5; ctx.stroke();
+      } else if (f.k === 'bolt') {
+        // lightning pinned to two points of the gun, re-rolled every frame
+        const A = scr(f.a), B = scr(f.b), dx = B.x - A.x, dy = B.y - A.y, j = Math.min(0.13, 7 * u / (Math.hypot(dx, dy) || 1) + 0.04);
+        ctx.beginPath(); ctx.moveTo(A.x, A.y);
+        for (let i = 1; i < 8; i++) { const q = i / 8, o = rnd(-j, j); ctx.lineTo(A.x + dx * q - dy * o, A.y + dy * q + dx * o); }
+        ctx.lineTo(B.x, B.y);
+        ctx.strokeStyle = `rgba(${f.c},${0.4 * (1 - k)})`; ctx.lineWidth = f.w * 4; ctx.stroke();
+        ctx.strokeStyle = `rgba(255,255,255,${1 - k * k})`; ctx.lineWidth = f.w; ctx.stroke();
       } else if (f.k === 'arc') {
         ctx.strokeStyle = `rgba(${f.c},${1 - k})`; ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.moveTo(f.x, f.y);
@@ -1255,7 +1575,7 @@ export function createGun() {
     ctx.beginPath(); ctx.moveTo(wellS.x, wellS.y); ctx.lineTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
     ctx.font = `700 ${Math.round(15 * u)}px ${COND}`; ctx.textAlign = 'right'; ctx.fillStyle = c;
     ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 4;
-    ctx.fillText('MAG LOCKED', tx, ty - 4 * u);
+    ctx.fillText(cur.lockTxt, tx, ty - 4 * u);
     ctx.font = `600 ${Math.round(11 * u)}px ${COND}`; ctx.fillStyle = '#fff';
     ctx.fillText(`CELL ${String(ammo).padStart(2, '0')}/${mag}  ·  SYNC OK`, tx, ty + 10 * u);
     ctx.restore();
@@ -1356,37 +1676,56 @@ export function createGun() {
     if (cur.anim) cur.anim(s, st);
     if (st.jitter) { px += rnd(-1, 1) * st.jitter; py += rnd(-1, 1) * st.jitter; }
     rx += st.tilt;
-    // ---- reload choreography: cant the gun, magazine blows out, hand slams a fresh one in, rack, settle
+    // ---- recoil spring on top of the plain kick: overshoots and rattles back into place
+    for (let left = dt; left > 0; left -= 0.012) {
+      const h = Math.min(0.012, left);
+      for (let i = 0; i < 4; i++) { kickV[i] += (-520 * kick[i] - 21 * kickV[i]) * h; kick[i] += kickV[i] * h; }
+    }
+    pz += kick[0]; rx += kick[1]; ry += kick[2]; rz += kick[3];
+    // ---- reload: shared skeleton (cant the gun, left hand fetches and slams a magazine), each weapon adds its own moves
     const L = hands.L;
+    R.spin = 0; R.sy = 0; R.srx = 0;
     if (reloading) {
-      const p = rl;
-      const c = smooth(0, 0.12, p) * (1 - smooth(0.7, 0.92, p));
-      const e = spike(p, RL.eject, 0.035), st = spike(p, RL.seat, 0.045), rk = spike(p, RL.rack, 0.05);
+      const p = rl, RP = cur.rlPose;
+      const c = smooth(0, 0.12, p) * (1 - smooth(RL.rack + 0.02, Math.max(0.94, RL.ready + 0.04), p));
+      const e = spike(p, RL.eject, 0.035), sk = spike(p, RL.seat, 0.045), rk = spike(p, RL.rack, 0.05);
       const fumble = p > RL.eject && p < RL.seat ? Math.sin(p * 90) * 0.003 : 0;
-      const RP = cur.rlPose;
-      px += RP.x * c + fumble; py += RP.y * c + 0.012 * e + 0.03 * st; pz += RP.z * c + 0.05 * rk;
-      rx += RP.rx * c + 0.05 * e - 0.07 * st + 0.16 * rk;
-      ry += RP.ry * c;
-      rz += RP.rz * c + 0.14 * st;
+      R.e = e; R.sk = sk; R.rk = rk;
+      R.x = RP.x * c + fumble; R.y = RP.y * c + 0.012 * e + 0.03 * sk; R.z = RP.z * c + 0.05 * rk;
+      R.rx = RP.rx * c + 0.05 * e - 0.07 * sk + 0.16 * rk; R.ry = RP.ry * c; R.rz = RP.rz * c + 0.14 * sk;
       // left hand path (gun space)
-      const F = cur.fore.pos, S = cur.seat;
-      const OFF = vA.set(F.x - 0.12, F.y - 0.36, F.z + 0.26);
-      const S2x = S.x, S2y = S.y - 0.07, S2z = S.z + 0.025;
-      let hx, hy, hz, hrz = 0;
-      if (p < 0.08) { hx = F.x; hy = F.y; hz = F.z; }
-      else if (p < RL.fetch) { const t = easeIn((p - 0.08) / (RL.fetch - 0.08)); hx = lerp(F.x, OFF.x, t); hy = lerp(F.y, OFF.y, t); hz = lerp(F.z, OFF.z, t); hrz = -0.5 * t; }
-      else if (p < 0.31) { hx = OFF.x; hy = OFF.y; hz = OFF.z; hrz = -0.5; }
-      else if (p < 0.5) { const t = easeOut((p - 0.31) / 0.19); hx = lerp(OFF.x, S2x, t); hy = lerp(OFF.y, S2y, t); hz = lerp(OFF.z, S2z, t); hrz = lerp(-0.5, 0, t); }
-      else if (p < RL.seat) { const t = easeIn((p - 0.5) / (RL.seat - 0.5)); hx = lerp(S2x, S.x, t); hy = lerp(S2y, S.y, t); hz = lerp(S2z, S.z, t); }
-      else if (p < 0.6) { hx = S.x; hy = S.y - 0.004 * st; hz = S.z; }
-      else if (p < 0.8) { const t = easeInOut((p - 0.6) / 0.2); hx = lerp(S.x, F.x, t); hy = lerp(S.y, F.y, t) - Math.sin(t * PI) * 0.05; hz = lerp(S.z, F.z, t); }
-      else { hx = F.x; hy = F.y; hz = F.z; }
-      L.position.set(hx, hy, hz); L.rotation.set(0, 0, hrz);
+      const F = cur.fore.pos, S = cur.seat, [g0, g1] = cur.grab;
+      const O = hv[0].set(F.x - 0.12, F.y - 0.36, F.z + 0.26), S2 = hv[1].set(S.x, S.y - 0.07, S.z + 0.025), V = hv[2].set(F.x - 0.13, F.y - 0.12, F.z + 0.2);
+      const t0 = RL.eject * 0.6, t1 = RL.fetch + 0.04, t2 = RL.seat - 0.05, t3 = RL.seat + 0.05;
+      const go = (A, B, t) => { R.hx = lerp(A.x, B.x, t); R.hy = lerp(A.y, B.y, t); R.hz = lerp(A.z, B.z, t); };
+      R.hrz = 0;
+      if (p < t0) go(F, F, 0);
+      else if (p < t1) { const t = easeIn(clamp((p - t0) / (RL.fetch - t0), 0, 1)); go(F, O, t); R.hrz = -0.5 * t; }
+      else if (p < t2) { const t = easeOut((p - t1) / (t2 - t1)); go(O, S2, t); R.hrz = -0.5 * (1 - t); }
+      else if (p < RL.seat) go(S2, S, easeIn((p - t2) / 0.05));
+      else if (p < t3) { go(S, S, 0); R.hy -= 0.004 * sk; }
+      else if (cur.hover && p < g0) go(S, V, easeOut(clamp((p - t3) / 0.08, 0, 1)));
+      else if (p < g0) go(S, S, 0);
+      else if (p < g1) { const t = easeInOut((p - g0) / (g1 - g0)); go(cur.hover ? V : S, F, t); R.hy -= Math.sin(t * PI) * 0.05; }
+      else go(F, F, 0);
+      cur.reload(p, R);
+      px += R.x; py += R.y; pz += R.z; rx += R.rx; ry += R.ry; rz += R.rz;
+      L.position.set(R.hx, R.hy, R.hz); L.rotation.set(0, 0, R.hrz);
       cur.mag.visible = !(p >= RL.eject && p < RL.seat);
       cur.spare.visible = p >= RL.fetch + 0.02 && p < RL.seat;
+      cur.spare.position.copy(cur.mag.position).sub(cur.seat); cur.spare.position.y += R.sy;
+      cur.spare.rotation.copy(cur.mag.rotation); cur.spare.rotation.x += R.srx;
     } else {
       L.position.copy(cur.fore.pos).add(st.handOff); L.rotation.set(0, 0, 0);
       cur.mag.visible = true; cur.spare.visible = false;
+    }
+    // full spin around the trigger finger: the gun turns, the hands don't
+    const gp = cur.grip.pos;
+    hinge(cur.group, gp.y, gp.z, R.spin);
+    hands.R.position.copy(gp); hands.R.rotation.set(cur.grip.rot, 0, 0);
+    if (R.spin) {
+      qB.setFromAxisAngle(vA.set(1, 0, 0), -R.spin);
+      for (const h of [hands.R, L]) { h.position.sub(cur.group.position).applyQuaternion(qB); h.quaternion.premultiply(qB); }
     }
     const P = window.__gunPose;
     if (P) { px = P.x ?? px; py = P.y ?? py; pz = P.z ?? pz; rx = P.rx ?? rx; ry = P.ry ?? ry; rz = P.rz ?? rz; if (P.fov && cam.fov !== P.fov) { cam.fov = P.fov; cam.updateProjectionMatrix(); } }
@@ -1435,12 +1774,27 @@ export function createGun() {
     fxL.position.copy(wellW).add(vA.set(-0.2, 0.02, 0.2));
     fxL.intensity = Math.max(0, fxL.intensity - dt * 6);
 
+    // ---- shot fired: weapon-specific burst + recoil spring impulse
+    scrW = Wd; scrH = Hd; fu = u; dtH = dt; trailT -= dt;
+    const c3 = (s.od ? [1, 0.3, 0.4] : cur.glow.map(v => Math.min(1, v * 1.05 + 0.05))).map(v => Math.round(v * 255));
+    H.col = c3.join(','); H.hot = c3.map(v => Math.round(lerp(v, 255, 0.6))).join(',');
+    const scoped = cur.ads === 'scope' && a > 0.7;
+    if (s.shot !== undefined && s.shot !== shotN) {
+      if (shotN !== null) {
+        const k = s.shotK ?? 1, m = (0.35 + 0.65 * k) * (1 - 0.6 * a) * (s.od ? 1.15 : 1), im = cur.imp;
+        kickV[0] += im[0] * m; kickV[1] += im[1] * m; kickV[2] += rnd(-0.35, 0.35) * im[1] * m; kickV[3] += im[2] * m * (im[2] < 0 ? 1 : Math.random() < 0.5 ? -1 : 1);
+        if (!scoped) cur.fire(k, H);
+      }
+      shotN = s.shot;
+    }
+    if (cur.idle && !reloading) cur.idle(s, H);
     // reload events (edge-triggered so skipped frames still fire them)
     if (reloading) {
       const lp = lastP < 0 ? 0 : lastP;
       if (lp < RL.eject && rl >= RL.eject) { ejectMag(u); fxL.color.setRGB(1, 0.55, 0.2); fxL.intensity = 0.3; }
       if (lp < RL.seat && rl >= RL.seat) { seatFx(u, s.od ? [1, 0.3, 0.4] : cur.glow.map(v => Math.min(1, v * 1.05 + 0.05))); fxL.color.setRGB(...cur.glow.map(v => lerp(v, 1, 0.3))); fxL.intensity = 0.45; }
       if (lp < RL.rack && rl >= RL.rack) rackFx(u, Wd, Hd);
+      lpH = lp; pH = rl; cur.rfx(rl, H);
     }
     lastP = rl;
     // ejected magazines: simple ballistic flight with spin, cell cools from white-hot to dark

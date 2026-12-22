@@ -55,7 +55,7 @@ export const Sfx = {
   get muted() { return muted; },
   setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.9; },
 
-  shot(od) {
+  shot(od, n = 0) {
     if (!ok()) return;
     if (od) {
       tone('sawtooth', 900, 60, 0.32, 0.3);
@@ -66,7 +66,9 @@ export const Sfx = {
       tone('sawtooth', 1500 + Math.random() * 200, 110, 0.13, 0.2);
       tone('square', 420, 70, 0.09, 0.12);
       tone('sine', 110, 40, 0.12, 0.45);
-      noise(0.07, 0.32, 'bandpass', 3800, 900, 0.9);
+      noise(0.07, 0.36, 'bandpass', 3800, 900, 0.9);
+      tone('triangle', n % 2 ? 2900 : 2500, 1700, 0.03, 0.07, sfx, T() + 0.035);   // action cycling
+      noise(0.22, 0.1, 'lowpass', 1600, 200, 0.6, sfx, T() + 0.03);                 // tail
     }
   },
   // LX-09: capacitor snap + heavy positron boom
@@ -77,6 +79,9 @@ export const Sfx = {
     tone('sine', 90, 28, 0.7, 0.8);
     noise(0.45, 0.6, 'lowpass', 5200, 180, 0.6);
     noise(0.12, 0.35, 'bandpass', 2400, 800, 1.2);
+    noise(0.02, 0.8, 'highpass', 8000, 5000, 0.7);                                   // crack
+    noise(1.1, 0.16, 'lowpass', 900, 90, 0.6, sfx, T() + 0.12);                      // rolling echo
+    tone('square', 520, 180, 0.06, 0.12, sfx, T() + 0.3);                            // barrel returns
   },
   // VR-11: rails dump their charge — whip-crack + falling zap + sub boom
   rail(k = 1, od) {
@@ -185,6 +190,11 @@ export const Sfx = {
     tone('sine', 160, 30, big ? 0.6 : 0.4, 0.8);
     noise(0.08, 0.35, 'highpass', 7000, 2500);
   },
+  // seeker beeps while a missile lock builds up: each one higher than the last
+  lockTick(i) {
+    if (!ok()) return;
+    tone('square', 1300 + i * 260, 1300 + i * 260, 0.05, 0.045);
+  },
   lockOn() {
     if (!ok()) return;
     tone('square', 2800, 2800, 0.04, 0.05);
@@ -230,6 +240,15 @@ export const Sfx = {
     tone('sine', 1500, 2600, 0.12, 0.06, sfx, T() + 0.14);
     tone('sine', 2600, 2600, 0.12, 0.05, sfx, T() + 0.26);
   },
+  // ---- beats of the per-weapon reloads
+  whoosh(v = 1) { if (ok()) { noise(0.24, 0.32 * v, 'bandpass', 500, 2600, 1.4); noise(0.16, 0.2 * v, 'bandpass', 2600, 500, 1.4, sfx, T() + 0.14); } },
+  clank(i = 0) { if (ok()) { noise(0.045, 0.6, 'bandpass', i ? 1800 : 2800, 900, 1.6); tone('square', i ? 380 : 620, 170, 0.055, 0.2); tone('triangle', 2100, 1900, 0.05, 0.07); } },
+  servo(open) { if (ok()) { tone('sawtooth', open ? 180 : 620, open ? 620 : 180, 0.16, 0.09); noise(0.05, 0.5, 'bandpass', 2400, 1200, 1.4); tone('square', 300, 140, 0.05, 0.16, sfx, T() + 0.14); } },
+  steam(d = 0.5) { if (ok()) { noise(d, 0.42, 'highpass', 5200, 2200, 0.7); noise(d * 0.7, 0.2, 'bandpass', 1800, 700, 1.1); } },
+  crackle(d = 0.3) { if (ok()) for (let i = 0; i < 7; i++) { const t = T() + Math.random() * d; tone('square', 1400 + Math.random() * 2600, 260, 0.035, 0.07, sfx, t); noise(0.025, 0.3, 'highpass', 6000, 3500, 1, sfx, t); } },
+  riser(d = 0.28) { if (ok()) { tone('sawtooth', 110, 1500, d, 0.12, sfx, T(), d * 0.6); tone('sine', 300, 3200, d, 0.08, sfx, T(), d * 0.6); } },
+  pip(i) { if (ok()) { tone('sine', 520 * 2 ** (i / 6), 520 * 2 ** (i / 6), 0.09, 0.14); tone('square', 1040 * 2 ** (i / 6), 1040 * 2 ** (i / 6), 0.03, 0.05); } },
+  ram(i) { if (ok()) { tone('sine', 190 + i * 14, 70, 0.08, 0.5); noise(0.035, 0.55, 'bandpass', 2600, 1300, 1.5); tone('square', 900 + i * 130, 900 + i * 130, 0.03, 0.07, sfx, T() + 0.03); } },
   dry() {
     if (!ok()) return;
     noise(0.03, 0.4, 'highpass', 5000, 3500, 1);
