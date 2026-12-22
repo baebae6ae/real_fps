@@ -2,6 +2,7 @@
 let ctx = null, master, sfx, mus, noiseBuf;
 let muted = false;
 let music = null;
+let fireVoice = null;       // recorded "발사!" shout: a file, so it lands at the same instant on every phone
 
 function init() {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -398,14 +399,20 @@ export const Sfx = {
       tone('sine', 190, 52, 0.17, 0.95 * v * k, sfx, t); tone('triangle', 260, 90, 0.09, 0.4 * v * k, sfx, t); noise(0.05, 0.3 * v * k, 'lowpass', 700, 200, 1, sfx, t);
     }
   },
-  // DRAW: instant and piercing — whip crack, brass stab, bell
+  async loadVoice() {
+    if (!ctx || fireVoice) return;
+    try { const r = await fetch(new URL('../audio/fire.wav', import.meta.url)); if (r.ok) fireVoice = await ctx.decodeAudioData(await r.arrayBuffer()); } catch (e) { /* the signal sound alone still works */ }
+  },
+  // DRAW: instant and piercing — whip crack, brass stab, bell, and the shout on top
   drawSignal() {
     if (!ok()) return;
     const t = T();
     whip(t, 1, sfx);
-    for (const f of [659.3, 987.8, 1318.5]) { tone('sawtooth', f, f, 0.5, 0.2, sfx, t); tone('square', f * 1.004, f, 0.32, 0.1, sfx, t); }
-    tone('square', 1976, 1976, 0.14, 0.2, sfx, t); tone('square', 1976, 1976, 0.3, 0.2, sfx, t + 0.18);
-    bell(t, 329.6, 0.6, sfx);
+    const v = fireVoice ? 0.4 : 1;                  // leave room for the voice
+    for (const f of [659.3, 987.8, 1318.5]) { tone('sawtooth', f, f, 0.5, 0.2 * v, sfx, t); tone('square', f * 1.004, f, 0.32, 0.1 * v, sfx, t); }
+    tone('square', 1976, 1976, 0.14, 0.2, sfx, t); tone('square', 1976, 1976, 0.3, 0.2 * v * v, sfx, t + 0.18);
+    bell(t, 329.6, 0.6 * v, sfx);
+    if (fireVoice) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = fireVoice; g.gain.value = 1.5; s.connect(g); g.connect(master); s.start(t); }
   },
   // RV-6: crack + cannon boom + long canyon echo, then the hammer is fanned back
   magnum() {

@@ -11,7 +11,8 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 const wrapA = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
 const $ = s => document.querySelector(s);
-const vib = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* ignore */ } };
+// no vibration in a duel: iPhones can't vibrate from the web, so it would give Android players an extra cue
+const vib = ms => { if (G.duel) return; try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* ignore */ } };
 
 // ================================================================ dom
 const body = document.body;
@@ -2856,14 +2857,14 @@ function duelUpdate(dt) {
     const el = now - DU.armAt;
     if (now >= DU.beatAt && now < DU.goAt - 120) {
       DU.beatAt = now + lerp(980, 640, Math.min(1, el / DUEL.waitMax));       // tightens with time, not with the signal
-      Sfx.duelBeat(0.7 + 0.3 * Math.min(1, el / DUEL.waitMax)); vib([40, 120, 30]);
+      Sfx.duelBeat(0.7 + 0.3 * Math.min(1, el / DUEL.waitMax));
       D.dBeat.classList.remove('on'); void D.dBeat.offsetWidth; D.dBeat.classList.add('on');
     }
     if (el > DUEL.foulFrom && !DU.low) { if (!DU.upAt) DU.upAt = now; if (now - DU.upAt > 50) duelFoul(); } else DU.upAt = 0;
     if (now >= DU.goAt && !DU.fouls.me) {
       DU.goT = now;
       duelPhase('draw'); G.rstate = 'fight'; input.tap = 0;
-      Sfx.drawSignal(); vib(220);
+      Sfx.drawSignal();
       if (DU.wind) DU.wind.stop();
       G.flash = 0.7; G.flashRGB = [255, 90, 40];
       setMission('DRAW!', true);
@@ -3203,6 +3204,7 @@ async function begin(mode) {
   G.sim = false;
   // iPhone: play through the silent switch, a duel is decided by ear
   try { if (navigator.audioSession) navigator.audioSession.type = G.duel ? 'playback' : 'auto'; } catch (e) { /* not supported */ }
+  if (G.duel) Sfx.loadVoice();
   gun.setKind(G.duel ? 'revolver' : G.weapon);
   const motionAsk = (kind === 'pve' || G.duel) && isTouch ? requestMotion() : null;   // still inside the tap
   try { await startCamera(); }
