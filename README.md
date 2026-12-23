@@ -115,10 +115,11 @@ js/toon.js            카메라 화면을 만화처럼 바꾸는 필터 (WebGL)
 js/toonmat.js         총과 로봇의 셀 셰이딩 재질과 외곽선
 js/audio.js           효과음·BGM (WebAudio로 실시간 합성)
 js/quality.js         프레임 속도에 맞춰 화질을 자동 조절
-js/pose.js            사람 몸 인식 (MediaPipe Pose Landmarker)
+js/pose.js            사람 인식 켜기와 결과 전달
+js/people.js          사람 찾기: 물체 인식으로 사람인지 확인한 뒤 그 부분만 확대해 몸을 읽음
 js/pose-worker.js     사람 인식을 게임과 다른 스레드에서 실행
 js/net.js             1:1 P2P 연결 (PeerJS / WebRTC)
-lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, three.js r170, 포즈 모델
+lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, three.js r170, 포즈 모델, 사람 찾기 모델(EfficientDet-Lite0)
 ```
 
 ## 주의
@@ -129,7 +130,7 @@ lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, three.js r17
 
 ## 라이선스 고지
 
-- MediaPipe Tasks Vision / Pose Landmarker 모델: Apache License 2.0 (Google)
+- MediaPipe Tasks Vision / Pose Landmarker 모델 / EfficientDet-Lite0 모델: Apache License 2.0 (Google)
 - PeerJS: MIT License (`lib/peerjs.LICENSE`)
 - three.js: MIT License (`lib/three/LICENSE`)
 - 글꼴 Bangers, Black Han Sans, Noto Sans KR, Oswald: SIL Open Font License 1.1 (Google Fonts에서 불러옴)

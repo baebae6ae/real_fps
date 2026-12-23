@@ -2029,7 +2029,7 @@ const JOINTS = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 // track: matched to new detections by torso position, held for a short while when a detection is missed,
 // moved forward with its measured velocity between detections, and smoothed on screen.
 const TRK = { list: [], nextId: 1, lastT: -1 };
-const TRACK_HOLD = 500;     // ms a person survives without being detected
+const TRACK_HOLD = 620;     // ms a person survives without being detected
 const TRACK_PREDICT = 140;  // ms of motion extrapolation at most
 function poseCenter(lm) {
   let x = 0, y = 0;
