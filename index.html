@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HEXA STRIKE">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#ff7a00">
 <meta name="description" content="폰 카메라로 비친 진짜 사람을 쏘는 SF 슈팅 게임. 설치 없이 브라우저에서 바로.">
 <title>헥사 스트라이크 HEXA STRIKE</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@700;900&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Black+Han+Sans&family=Noto+Sans+KR:wght@500;700;900&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -42,6 +42,7 @@
     <symbol id="i-swarm" viewBox="0 0 120 40"><path d="M4 18h8l4-4h44v12H56l-4 4H44l-2 8h-8l2-8H26v6H14v-6h-2l-4 4H4z" fill="currentColor"/><path d="M46 5h64v19H46zM110 6.5h5v4h-5zM110 12.5h5v4h-5zM110 18.5h5v4h-5zM62 0h10v5H62z" fill="currentColor"/><path d="M58 5v19M90 5v19" stroke="#000" stroke-opacity=".45" stroke-width="2.2"/></symbol>
  <symbol id="i-reload" viewBox="0 0 48 48"><path d="M18 8h12l-1.5 20h-9z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M21 13h6M21 18h6" stroke="currentColor" stroke-width="2"/><path d="M9 30a15 15 0 0 0 28 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M39 29l-1.6 8-7.4-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 48 48"><path d="M18 10l14 14-14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-toon" viewBox="0 0 48 48"><path d="M5 7h38v25H24l-9 9v-9H5z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M27 11 17 22h6l-3 8 11-12h-6z" fill="currentColor"/></symbol>
   </defs>
 </svg>
 
@@ -62,14 +63,14 @@
     <span id="dSub">카메라가 바닥을 보게 팔을 내리세요</span>
     <div class="d-ready"><span id="dMe"><i></i><em id="dMeN">나</em></span><span id="dFoe"><i></i><em id="dFoeN">상대</em></span></div>
   </div>
-  <div class="d-hold"><i id="dBeat"></i><b>기다려…</b><span>신호 전에 들면 반칙패</span></div>
+  <div class="d-hold"><i id="dBeat"><u>두근</u><u>두근</u></i><b>기다려…</b><span>신호 전에 들면 반칙패!</span></div>
   <div id="hPoster" class="d-poster hidden"><div class="wp">
     <span class="wp-no" id="hNo">1 / 10</span><h2>WANTED</h2><h3>현상수배</h3>
     <canvas id="hPic" width="300" height="330"></canvas>
     <b id="hName"></b><small id="hEn"></small><q id="hSay"></q>
     <p><span>현상금<strong id="hPrize"></strong></span><span>쏘는 속도<strong id="hMs"></strong></span></p>
   </div></div>
-  <div class="d-go"><small>DRAW</small><b>발사!</b></div>
+  <div class="d-go"><small>DRAW!!</small><b>발사!</b></div>
   <div id="dTimes" class="d-times hidden"><p><label>나</label><b id="dMeT">—</b></p><p><label>상대</label><b id="dFoeT">—</b></p></div>
 </div>
 <div id="odFrame"></div>
@@ -80,9 +81,9 @@
   <div class="hud-top">
     <button id="btnPause" class="hbtn pause" aria-label="메뉴"><i></i><i></i></button>
     <div class="hud-timer"><span id="timer">00:00</span><small id="timerMs">.00</small></div>
-    <div class="hud-score"><label>SCORE <em>점수</em></label><span id="score">0000000</span></div>
+    <div class="hud-score"><label>점수</label><span id="score">0000000</span></div>
     <div class="hud-sync">
-      <label>SYNC <em>체력</em></label>
+      <label>체력</label>
       <div class="sync-bar"><i id="syncFill"></i></div>
       <span id="syncVal">100</span>
     </div>
@@ -91,92 +92,90 @@
   <!-- fighting-game style bar for camera modes -->
   <div id="vsbar" class="vsbar hidden">
     <div class="vb-side me">
-      <div class="vb-name"><b id="vbMeName">YOU</b><em id="vbMeTag">SYNC</em></div>
+      <div class="vb-name"><b id="vbMeName">나</b><em id="vbMeTag">나</em></div>
       <div class="vb-track"><i id="vbMeHp"></i></div>
       <div class="vb-val" id="vbMeVal">500</div>
     </div>
     <div class="vb-mid">
       <div class="vb-time" id="vbTime">90</div>
-      <div class="vb-round" id="vbRound">ROUND 1</div>
+      <div class="vb-round" id="vbRound">라운드 1</div>
       <div id="wins" class="wins"><span class="w-me"><i></i><i></i><i></i></span><span class="w-foe"><i></i><i></i><i></i></span></div>
     </div>
     <div class="vb-side foe">
-      <div class="vb-name"><em id="vbFoeTag">ENEMY</em><b id="vbFoeName">PILOT</b></div>
+      <div class="vb-name"><em id="vbFoeTag">상대</em><b id="vbFoeName">PILOT</b></div>
       <div class="vb-track"><i id="vbFoeHp"></i><s id="vbFoeBar"></s></div>
       <div class="vb-val" id="vbFoeVal">500</div>
     </div>
   </div>
 
-  <div class="mission"><span id="missionTxt">KEEP THE TARGET IN VIEW</span></div>
-  <div id="waveLbl" class="wave-lbl">WAVE 01</div>
+  <div class="mission"><span id="missionTxt">표적을 화면에 담으세요</span></div>
+  <div id="waveLbl" class="wave-lbl">제1화</div>
 
   <div id="bossBar" class="boss-bar hidden">
-    <div class="bb-name"><b id="bossName">第七異形體</b><span id="bossTag">ORBIS</span><em id="bossState">PHASE BARRIER ACTIVE</em></div>
+    <div class="bb-name"><b id="bossName">제7 이형체</b><span id="bossTag">오르비스</span><em id="bossState">방벽 작동 중</em></div>
     <div class="bb-track"><i id="bossHp"></i><i id="bossShield"></i></div>
   </div>
 
   <div id="ammo" class="ammo">
-    <label id="ammoLbl">AMMO</label>
+    <label id="ammoLbl">총알</label>
     <div class="a-num"><b id="ammoN">30</b><span id="ammoMax">/30</span></div>
     <div id="ammoTicks" class="a-ticks"></div>
-    <em>탄약</em>
   </div>
 
-  <div id="combo" class="combo"><b id="comboN">0</b><span>COMBO</span></div>
+  <div id="combo" class="combo"><b id="comboN">0</b><span>연속 명중!</span></div>
 
   <div id="joy" class="joy"><div id="joyKnob" class="knob"></div></div>
-  <button id="btnAim" class="cbtn aim"><svg class="ic"><use href="#i-aim"/></svg><b>AIM</b><small>조준</small></button>
+  <button id="btnAim" class="cbtn aim"><svg class="ic"><use href="#i-aim"/></svg><b>조준</b><small>AIM</small></button>
   <button id="btnOd" class="cbtn od">
     <svg class="ring-svg" viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle id="odRing" class="ring" cx="50" cy="50" r="44"/></svg>
-    <svg class="ic"><use href="#i-limit"/></svg><b>LIMIT</b><small>리미트</small>
+    <svg class="ic"><use href="#i-limit"/></svg><b>한계 돌파</b><small>LIMIT</small>
   </button>
   <button id="btnReload" class="cbtn reload">
     <svg class="ring-svg" viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle id="rlRing" class="ring" cx="50" cy="50" r="44"/></svg>
-    <svg class="ic"><use href="#i-reload"/></svg><b>RELOAD</b><small>재장전</small>
+    <svg class="ic"><use href="#i-reload"/></svg><b>장전</b><small>RELOAD</small>
   </button>
-  <button id="btnFire" class="cbtn fire"><svg class="ic"><use href="#i-fire"/></svg><b>FIRE</b><small>사격</small></button>
-  <button id="btnGyro" class="hbtn gyro">GYRO</button>
+  <button id="btnFire" class="cbtn fire"><svg class="ic"><use href="#i-fire"/></svg><b>발사</b><small>FIRE</small></button>
+  <button id="btnGyro" class="hbtn gyro">자이로</button>
   <button id="btnBarrier" class="cbtn barrier">
     <svg class="ring-svg" viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle id="barRing" class="ring" cx="50" cy="50" r="44"/></svg>
-    <svg class="ic"><use href="#i-barrier"/></svg><b>BARRIER</b><small>방벽</small>
+    <svg class="ic"><use href="#i-barrier"/></svg><b>방벽</b><small>BARRIER</small>
   </button>
 </div>
 
 <div id="alert" class="alert"></div>
-<div id="card" class="card"><div class="card-in"><small id="cardSmall">WAVE 01</small><b id="cardBig">제1파</b><span id="cardSub">정찰형 이형체 접근</span></div></div>
+<div id="card" class="card"><div class="card-in"><small id="cardSmall">제1화</small><b id="cardBig">제1파</b><span id="cardSub">정찰형 이형체 접근</span></div></div>
 
 <div id="warning" class="warning hidden">
   <div class="stripe top"></div>
   <div class="warn-center">
-    <div class="hexrow"><i>緊急</i><i>EMERGENCY</i><i>緊急</i></div>
-    <b>WARNING</b>
-    <span>거대 반응 접근 — 제7 이형체</span>
-    <div class="hexrow"><i>EMERGENCY</i><i>緊急</i><i>EMERGENCY</i></div>
+    <div class="hexrow"><i>긴급!</i><i>거대 이형체</i><i>긴급!</i></div>
+    <b>쿠궁!!!</b>
+    <span>거대한 무언가가 온다…!</span>
+    <div class="hexrow"><i>도망쳐!</i><i>긴급!</i><i>싸워라!</i></div>
   </div>
   <div class="stripe bottom"></div>
 </div>
 
 <!-- ============ TITLE ============ -->
 <div id="title" class="screen title">
-  <div class="bg-fx"><div class="hexbg"></div><div class="emblem"></div><div class="glow"></div></div>
-  <div class="sysbar"><span>HEX-LINE</span><i></i><span class="dim">REAL-WORLD COMBAT SYSTEM</span><span class="rec">● LIVE</span></div>
-  <div class="vtext">六角擊 — HEXA STRIKE</div>
+  <div class="bg-fx cover"><i class="rays"></i><i class="dots"></i></div>
+  <div class="sysbar"><b>HEXA COMICS</b><span>카메라 실사 배틀</span><em>제1화</em></div>
 
   <div class="hero">
-    <div class="h-kicker"><span>六角擊</span><i></i><span class="en">헥사 스트라이크</span></div>
-    <h1 class="h-title">HEXA</h1>
-    <div class="h-en">STRIKE</div>
-    <p class="h-tag">카메라 너머의 상대를 조준하라.</p>
+    <h1 class="logo"><span class="l1">HEXA</span><span class="l2">STRIKE</span></h1>
+    <div class="h-ko">헥사 스트라이크</div>
+    <canvas id="heroGun" width="1000" height="620" aria-hidden="true"></canvas>
+    <p class="h-tag">카메라 너머의<br>상대를 조준하라!</p>
   </div>
 
   <div class="arms">
-    <div class="arms-lbl"><i></i>무기 선택<em>PRIMARY ARMS · 6</em><span class="arms-nav"><button type="button" data-d="-1" aria-label="이전 무기">‹</button><button type="button" data-d="1" aria-label="다음 무기">›</button></span></div>
+    <div class="arms-lbl"><b>무기 선택</b><em>6종</em><span class="arms-nav"><button type="button" data-d="-1" aria-label="이전 무기">‹</button><button type="button" data-d="1" aria-label="다음 무기">›</button></span></div>
     <div class="arms-row" role="radiogroup" aria-label="무기 선택">
       <button class="arm" data-w="rifle" role="radio" data-info="버튼을 누르고 있으면 연사. 가장 무난한 기본 무기.">
         <svg class="a-sil"><use href="#i-rifle"/></svg>
         <span class="a-txt"><b>HX-02 <em>돌격소총</em></b><small>연사 · 몸 25 / 머리 50</small></span>
       </button>
-      <button class="arm" data-w="sniper" role="radio" data-info="한 방이 무겁다. 조준(AIM)하면 스코프가 열린다.">
+      <button class="arm" data-w="sniper" role="radio" data-info="한 방이 무겁다. 조준하면 스코프가 열린다.">
         <svg class="a-sil"><use href="#i-sniper"/></svg>
         <span class="a-txt"><b>LX-09 <em>저격소총</em></b><small>한 방 · 몸 90 / 머리 180</small></span>
       </button>
@@ -202,31 +201,31 @@
 
   <div class="modes">
     <button id="btnVersus" class="mode main">
-      <span class="m-no">01</span>
+      <span class="m-no">1</span>
       <svg class="m-ic"><use href="#i-versus"/></svg>
       <span class="m-txt"><b>1:1 대전</b><em>VERSUS</em><small>폰 2대 · 카메라로 서로를 쏜다</small></span>
       <svg class="m-go"><use href="#i-arrow"/></svg>
     </button>
     <button id="btnDuel" class="mode half duelm">
-      <span class="m-no">02</span>
+      <span class="m-no">2</span>
       <svg class="m-ic"><use href="#i-duel"/></svg>
       <span class="m-txt"><b>결투</b><em>QUICK DRAW</em><small>폰 2대 · 먼저 쏘기</small></span>
       <svg class="m-go"><use href="#i-arrow"/></svg>
     </button>
     <button id="btnHunt" class="mode half duelm huntm">
-      <span class="m-no">03</span>
+      <span class="m-no">3</span>
       <svg class="m-ic"><use href="#i-hunt"/></svg>
       <span class="m-txt"><b>혼자 결투</b><em>BOUNTY RUN</em><small id="huntSub">혼자 · 현상범 10명</small></span>
       <svg class="m-go"><use href="#i-arrow"/></svg>
     </button>
-    <button id="btnSolo" class="mode half">
-      <span class="m-no">03</span>
+    <button id="btnSolo" class="mode half solom">
+      <span class="m-no">4</span>
       <svg class="m-ic"><use href="#i-solo"/></svg>
       <span class="m-txt"><b>원폰 모드</b><em>ONE PHONE</em><small>폰 1대 · 친구가 표적</small></span>
       <svg class="m-go"><use href="#i-arrow"/></svg>
     </button>
-    <button id="btnPve" class="mode half">
-      <span class="m-no">04</span>
+    <button id="btnPve" class="mode half pvem">
+      <span class="m-no">5</span>
       <svg class="m-ic"><use href="#i-pve"/></svg>
       <span class="m-txt"><b>이형체 훈련</b><em>TRAINING</em><small>혼자 · AR 섬멸전</small></span>
       <svg class="m-go"><use href="#i-arrow"/></svg>
@@ -235,17 +234,19 @@
   <div id="titleMsg" class="title-msg hidden"></div>
 
   <div class="t-foot">
-    <button id="btnGuide" class="chip"><svg><use href="#i-help"/></svg>플레이 방법</button>
+    <button id="btnGuide" class="chip"><svg><use href="#i-help"/></svg><span>플레이 방법</span></button>
     <button id="btnSound" class="chip"><svg><use href="#i-sound"/></svg><span>사운드 ON</span></button>
+    <button id="btnToon" class="chip"><svg><use href="#i-toon"/></svg><span>만화 화면 ON</span></button>
   </div>
 </div>
 
 <!-- ============ GUIDE ============ -->
 <div id="guide" class="screen guide hidden">
+  <div class="bg-fx cover"><i class="rays"></i><i class="dots"></i></div>
   <div class="sheet">
     <header class="s-head">
       <button id="gClose" class="icon-btn" aria-label="닫기"><svg><use href="#i-back"/></svg></button>
-      <div><small>HOW TO PLAY</small><b>플레이 방법</b></div>
+      <div><small>HOW TO PLAY!</small><b>플레이 방법</b></div>
     </header>
     <div class="s-body">
       <section>
@@ -254,7 +255,7 @@
         <div class="dmg">
           <div><i class="hx head"></i><b>머리</b><span>50</span><small>저격 180</small></div>
           <div><i class="hx body"></i><b>몸통 · 팔다리</b><span>25</span><small>저격 90</small></div>
-          <div><i class="hx od"></i><b>리미트 해제 중</b><span>×2</span><small>모든 무기</small></div>
+          <div><i class="hx od"></i><b>한계 돌파 중</b><span>×2</span><small>모든 무기</small></div>
         </div>
         <p class="note">타이틀에서 무기 6종 중 하나를 골라요 (카드를 옆으로 넘기면 더 있어요). 위 숫자는 기본 돌격소총 기준이에요.</p>
       </section>
@@ -262,7 +263,7 @@
         <h3><span>★</span>무기 6종</h3>
         <ul class="wlist">
           <li><svg><use href="#i-rifle"/></svg><div><b>HX-02 돌격소총</b><p>누르고 있으면 빠르게 연사. 몸 25 · 머리 50 · 탄창 30.</p></div></li>
-          <li><svg><use href="#i-sniper"/></svg><div><b>LX-09 저격소총</b><p>약 1초마다 한 발씩 강력한 빔. 조준(AIM)하면 스코프. 몸 90 · 머리 180 · 탄창 5.</p></div></li>
+          <li><svg><use href="#i-sniper"/></svg><div><b>LX-09 저격소총</b><p>약 1초마다 한 발씩 강력한 빔. 조준하면 스코프. 몸 90 · 머리 180 · 탄창 5.</p></div></li>
           <li><svg><use href="#i-rail"/></svg><div><b>VR-11 레일건</b><p><em>꾹 눌러서 충전 → 손을 떼면 발사.</em> 1초 꽉 채우면 몸 115 · 머리 220. 탄이 모든 걸 <em>관통</em>해요. 탄창 4.</p></div></li>
           <li><svg><use href="#i-shotgun"/></svg><div><b>SG-04 산탄총</b><p>육각 산탄 8발이 퍼져 나가요. 한 발당 몸 9 · 머리 15라서 <em>가까이서 다 맞히면 최대 72~120</em>. 탄창 6.</p></div></li>
           <li><svg><use href="#i-arc"/></svg><div><b>AC-7 번개 방사기</b><p>누르고 있으면 번개가 조준점 근처(점선 원 안) 목표에 <em>알아서 달라붙어</em> 0.1초마다 피해 7. 훈련 모드에선 옆 적에게 <em>연쇄</em>돼요. 배터리 50.</p></div></li>
@@ -272,11 +273,11 @@
       <section>
         <h3><span>02</span>버튼</h3>
         <ul class="keys">
-          <li><span class="k fire"><svg><use href="#i-fire"/></svg></span><div><b>사격 FIRE</b><p>누르고 있으면 연사돼요 (레일건은 <em>누르는 동안 충전, 떼면 발사</em>). 탄창을 다 쓰면 자동으로 재장전해요.</p></div></li>
-          <li><span class="k"><svg><use href="#i-reload"/></svg></span><div><b>재장전 RELOAD</b><p>언제든 눌러서 탄창을 갈아 끼워요 (무기마다 1.35~1.8초). 재장전 중엔 못 쏘니까 타이밍이 중요! 대전에선 상대가 재장전하면 화면 위에 표시돼요.</p></div></li>
-          <li><span class="k"><svg><use href="#i-aim"/></svg></span><div><b>조준 AIM</b><p>화면을 확대하고 탄이 덜 퍼져요. 한 번 더 누르면 해제.</p></div></li>
-          <li><span class="k red"><svg><use href="#i-limit"/></svg></span><div><b>리미트 해제 LIMIT</b><p>맞힐수록 게이지가 차요. 가득 차면 6초 동안 데미지 2배 + 탄약 무한 + 연사 속도 업.</p></div></li>
-          <li><span class="k amber"><svg><use href="#i-barrier"/></svg></span><div><b>방벽 BARRIER</b><p>1:1 대전 전용. 2.5초 동안 모든 공격을 막아요. 다시 쓰려면 12초.</p></div></li>
+          <li><span class="k fire"><svg><use href="#i-fire"/></svg></span><div><b>발사</b><p>누르고 있으면 연사돼요 (레일건은 <em>누르는 동안 충전, 떼면 발사</em>). 탄창을 다 쓰면 자동으로 재장전해요.</p></div></li>
+          <li><span class="k"><svg><use href="#i-reload"/></svg></span><div><b>장전</b><p>언제든 눌러서 탄창을 갈아 끼워요 (무기마다 1.35~1.8초). 재장전 중엔 못 쏘니까 타이밍이 중요! 대전에선 상대가 재장전하면 화면 위에 표시돼요.</p></div></li>
+          <li><span class="k"><svg><use href="#i-aim"/></svg></span><div><b>조준</b><p>화면을 확대하고 탄이 덜 퍼져요. 한 번 더 누르면 해제.</p></div></li>
+          <li><span class="k red"><svg><use href="#i-limit"/></svg></span><div><b>한계 돌파</b><p>맞힐수록 게이지가 차요. 가득 차면 6초 동안 데미지 2배 + 탄약 무한 + 연사 속도 업.</p></div></li>
+          <li><span class="k amber"><svg><use href="#i-barrier"/></svg></span><div><b>방벽</b><p>1:1 대전 전용. 2.5초 동안 모든 공격을 막아요. 다시 쓰려면 12초.</p></div></li>
         </ul>
       </section>
       <section>
@@ -313,6 +314,7 @@
           <li>밝은 곳에서, 상대의 <b>상반신</b>이 화면에 들어오게 하세요.</li>
           <li>연결이 안 되면 두 폰을 <b>같은 Wi-Fi</b>에 연결해 보세요.</li>
           <li>공유 버튼 → <b>홈 화면에 추가</b>하면 앱처럼 전체화면으로 열려요.</li>
+          <li>카메라 화면이 만화처럼 바뀌는 효과는 타이틀이나 일시정지 메뉴의 <b>만화 화면</b> 버튼으로 끌 수 있어요. 폰이 느려지면 자동으로 꺼져요.</li>
           <li>카메라 영상은 폰 안에서만 처리되고 어디에도 전송되지 않아요.</li>
         </ul>
       </section>
@@ -321,18 +323,19 @@
   </div>
 </div>
 
-<div id="boot" class="screen boot hidden"><div class="boot-scan"></div><pre id="bootLog"></pre></div>
+<div id="boot" class="screen boot hidden"><div class="bg-fx cover"><i class="rays"></i><i class="dots"></i></div><b class="boot-t">출동 준비!</b><pre id="bootLog"></pre></div>
 
 <!-- ============ LOBBY ============ -->
 <div id="lobby" class="screen lobby hidden">
+  <div class="bg-fx cover"><i class="rays"></i><i class="dots"></i></div>
   <div class="sheet">
     <header class="s-head">
       <button id="lBack" class="icon-btn" aria-label="돌아가기"><svg><use href="#i-back"/></svg></button>
-      <div><small id="lKicker">VERSUS LINK</small><b id="lHead">1:1 대전</b></div>
-      <span class="s-badge">P2P</span>
+      <div><small id="lKicker">VERSUS!</small><b id="lHead">1:1 대전</b></div>
+      <span class="s-badge">폰 ↔ 폰</span>
     </header>
     <div class="s-body">
-      <label class="field"><span>콜사인 <em>CALLSIGN</em></span><input id="lName" maxlength="10" placeholder="내 이름" autocomplete="off"></label>
+      <label class="field"><span>내 이름</span><input id="lName" maxlength="10" placeholder="이름을 적어요" autocomplete="off"></label>
 
       <div id="lMenu" class="l-menu">
         <button id="lHost" class="opt">
@@ -352,11 +355,11 @@
       </div>
 
       <div id="lRoom" class="l-room hidden">
-        <div class="code-box"><small>ROOM CODE · 방 코드</small><b id="lCodeShow">----</b></div>
+        <div class="code-box"><small>방 코드</small><b id="lCodeShow">----</b></div>
         <div class="slots">
-          <div id="lSlot1" class="slot on"><span>P1 · HOST</span><b id="lP1">YOU</b><i>READY</i></div>
+          <div id="lSlot1" class="slot on"><span>방장</span><b id="lP1">나</b><i>준비!</i></div>
           <div class="vs">VS</div>
-          <div id="lSlot2" class="slot"><span>P2 · GUEST</span><b id="lP2">대기 중</b><i class="wait"><em></em><em></em><em></em></i></div>
+          <div id="lSlot2" class="slot"><span>도전자</span><b id="lP2">대기 중</b><i class="wait"><em></em><em></em><em></em></i></div>
         </div>
         <div id="lStatus" class="l-status">상대 접속 대기 중…</div>
         <p class="l-duel"><b>서로 3~5걸음 떨어져 마주 서세요.</b><br>신호는 <em>"발사!" 목소리</em>로 나와요. 음량을 크게, 아이폰은 무음 스위치를 꺼 주세요.</p>
@@ -368,22 +371,24 @@
 
 <!-- ============ PAUSE ============ -->
 <div id="pause" class="screen pausescr hidden">
-  <div class="p-title">PAUSE<small>작전 일시정지</small></div>
+  <div class="bg-fx"><i class="dots"></i></div>
+  <div class="p-title">잠깐!<small>일시정지</small></div>
   <div class="p-btns">
     <button id="pResume" class="cta"><b>계속하기</b></button>
     <button id="pRecenter" class="ghost-btn">정면 재설정</button>
     <button id="pSound" class="ghost-btn"><span>사운드: ON</span></button>
+    <button id="pToon" class="ghost-btn">만화 화면: ON</button>
     <button id="pQuit" class="ghost-btn danger">나가기</button>
   </div>
 </div>
 
 <!-- ============ RESULT ============ -->
 <div id="result" class="screen result hidden">
-  <div class="bg-fx"><div class="hexbg"></div><div class="glow"></div></div>
-  <div class="r-top"><span>MISSION REPORT</span><i></i><span>작전 결과</span></div>
-  <div class="r-head" id="rHead">MISSION COMPLETE</div>
+  <div class="bg-fx cover"><i class="rays"></i><i class="dots"></i></div>
+  <div class="r-top"><span>이번 화의 결말</span></div>
+  <div class="r-head" id="rHead">작전 성공!!</div>
   <div class="r-sub" id="rSub">이형체 섬멸 확인.</div>
-  <div class="r-rank"><div class="r-hex"></div><small>RANK</small><b id="rRank">S</b></div>
+  <div class="r-rank"><div class="r-hex"></div><small>등급</small><b id="rRank">S</b></div>
   <div class="r-stats" id="rStats"></div>
   <div class="r-btns">
     <button id="rRetry" class="cta"><b id="rRetryTxt">재출격</b></button>

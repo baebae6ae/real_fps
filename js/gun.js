@@ -2,13 +2,14 @@
 //   rifle  : HX-02 "HORNET"  electromagnetic pulse carbine (bullpup, full auto)
 //   sniper : LX-09 "LANCE"   charged positron-style long rifle (semi auto, scope)
 // Everything is built from extruded armour profiles + primitives, so there is no model file to download.
-// Look: physically based materials with procedural micro-surface maps, soft self-shadowing, image-based
-// lighting sampled from the live camera feed (so the gun is lit by the room you are standing in) and a
-// cheap bloom pass for the energy parts.
+// Look: comic book. Flat tones, printed dots and ink outlines (toonmat.js); the brightness and tint of the room
+// are sampled from the camera, so the gun still belongs to the place you are standing in.
 import * as THREE from '../lib/three/three.module.min.js';
 import { RoundedBoxGeometry } from '../lib/three/RoundedBoxGeometry.js';
 import { mergeGeometries, toCreasedNormals } from '../lib/three/BufferGeometryUtils.js';
 import { createGun as createGun2d } from './gun2d.js';
+import { toon, flat, createInk } from './toonmat.js';
+import * as K from './comic.js';
 
 // reload timeline of the weapon in hand (fractions of its reload time) — shared with main.js for sounds / ammo.
 // setKind() overwrites the values, because every weapon has its own choreography.
@@ -26,7 +27,6 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const PI = Math.PI, TAU = PI * 2;
 
 // ------------------------------------------------------------------ helpers
-const std = (color, metal, rough, extra = {}) => new THREE.MeshStandardMaterial({ color, metalness: metal, roughness: rough, ...extra });
 
 // side profile (u = along the barrel from the butt, v = up) extruded sideways by `w`, with rounded edges
 function prism(pts, w, bevel = 0.004) {
@@ -88,7 +88,7 @@ function bake(group) {
     if (!o.isMesh || o === group) return;
     for (let p = o; p && p !== group; p = p.parent) if (p.userData.keep) return;
     const mat = o.material;
-    if (mat.transparent || !(mat.isMeshStandardMaterial || mat.isMeshBasicMaterial)) return;
+    if (mat.transparent || !(mat.isToon || mat.isMeshBasicMaterial)) return;
     let g = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     if (g.index) g = g.toNonIndexed();
     for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
@@ -102,10 +102,10 @@ function bake(group) {
     const g = mergeGeometries(list, false);
     boxUV(g);
     const m = new THREE.Mesh(g, mat);
-    m.castShadow = m.receiveShadow = !!mat.isMeshStandardMaterial;
+    m.castShadow = m.receiveShadow = !!mat.isToon;
     group.add(m); made.push(m);
   }
-  bakeAO(made.filter(m => m.material.isMeshStandardMaterial), made);
+  bakeAO(made.filter(m => m.material.isToon), made);
 }
 
 // Ambient occlusion baked per vertex: every triangle near a vertex, in front of its surface, blocks some
@@ -166,125 +166,6 @@ function bakeAO(receivers, occluders) {
     m.geometry.setAttribute('ao', new THREE.BufferAttribute(ao, 1));
   }
 }
-// make a lit material use the baked 'ao' vertex attribute for ambient + reflection occlusion
-function withAO(mat) {
-  mat.onBeforeCompile = sh => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float ao;\nvarying float vAo;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAo = ao;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo;')
-      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
-      {
-        float ambientOcclusion = vAo;
-        reflectedLight.indirectDiffuse *= ambientOcclusion;
-        #if defined( USE_CLEARCOAT )
-          clearcoatSpecularIndirect *= ambientOcclusion;
-        #endif
-        #if defined( USE_SHEEN )
-          sheenSpecularIndirect *= ambientOcclusion;
-        #endif
-        float dotNVo = saturate( dot( geometryNormal, geometryViewDir ) );
-        reflectedLight.indirectSpecular *= computeSpecularOcclusion( dotNVo, ambientOcclusion, material.roughness );
-        reflectedLight.directDiffuse *= mix(0.55, 1.0, ambientOcclusion);
-      }`);
-  };
-  mat.customProgramCacheKey = () => 'ao1';
-  return mat;
-}
-
-// ------------------------------------------------------------------ procedural surface maps
-// tileable value noise (cx × cy lattice cells)
-function vnoise(size, cx, cy) {
-  const L = new Float32Array(cx * cy).map(() => Math.random());
-  const out = new Float32Array(size * size);
-  for (let y = 0; y < size; y++) {
-    const fy = y / size * cy, iy = Math.floor(fy), ty = fy - iy, sy = ty * ty * (3 - 2 * ty), y0 = iy % cy, y1 = (iy + 1) % cy;
-    for (let x = 0; x < size; x++) {
-      const fx = x / size * cx, ix = Math.floor(fx), tx = fx - ix, sx = tx * tx * (3 - 2 * tx), x0 = ix % cx, x1 = (ix + 1) % cx;
-      const a = L[y0 * cx + x0], b = L[y0 * cx + x1], c = L[y1 * cx + x0], d = L[y1 * cx + x1];
-      out[y * size + x] = (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy;
-    }
-  }
-  return out;
-}
-function fbm(size, c0, oct, stretch = 1) {
-  const out = new Float32Array(size * size); let amp = 1, tot = 0;
-  for (let o = 0; o < oct; o++) {
-    const c = c0 << o, n = vnoise(size, Math.max(1, Math.round(c / stretch)), c);
-    for (let i = 0; i < out.length; i++) out[i] += n[i] * amp;
-    tot += amp; amp *= 0.5;
-  }
-  for (let i = 0; i < out.length; i++) out[i] /= tot;
-  return out;
-}
-// thin scratches carved into a height field (wraps around so the map still tiles)
-function scratches(h, size, n, depth, maxLen, dir = null) {
-  for (let k = 0; k < n; k++) {
-    let x = Math.random() * size, y = Math.random() * size;
-    const a = dir === null ? Math.random() * TAU : dir + rnd(-0.25, 0.25), len = rnd(4, maxLen), d = depth * rnd(0.4, 1);
-    for (let s = 0; s < len; s++) {
-      x += Math.cos(a); y += Math.sin(a);
-      const i = ((Math.floor(y) % size + size) % size) * size + ((Math.floor(x) % size + size) % size);
-      h[i] -= d * (1 - s / len * 0.6);
-    }
-  }
-}
-function texFrom(size, fill, srgb = false) {
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  const cx = c.getContext('2d'), img = cx.createImageData(size, size);
-  fill(img.data);
-  cx.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-function normalTex(h, size, strength) {
-  return texFrom(size, d => {
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const l = h[y * size + (x + size - 1) % size], r = h[y * size + (x + 1) % size];
-      const u = h[((y + size - 1) % size) * size + x], b = h[((y + 1) % size) * size + x];
-      let nx = (l - r) * strength, ny = (b - u) * strength, nz = 1;
-      const k = 1 / Math.hypot(nx, ny, nz); nx *= k; ny *= k; nz *= k;
-      const i = (y * size + x) * 4;
-      d[i] = (nx * 0.5 + 0.5) * 255; d[i + 1] = (ny * 0.5 + 0.5) * 255; d[i + 2] = (nz * 0.5 + 0.5) * 255; d[i + 3] = 255;
-    }
-  });
-}
-function grayTex(v, size) {
-  return texFrom(size, d => { for (let i = 0; i < v.length; i++) { const g = clamp(v[i], 0, 1) * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = g; d[i * 4 + 3] = 255; } });
-}
-function surfaceMaps() {
-  const S = 256;
-  // satin paint: orange-peel + handling scratches; roughness has smudges / polished wear
-  const hp = fbm(S, 32, 3); for (let i = 0; i < hp.length; i++) hp[i] *= 0.35;
-  scratches(hp, S, 70, 0.6, 40);
-  const rp = fbm(S, 3, 5); const sp = new Float32Array(S * S); scratches(sp, S, 70, -0.5, 40);
-  for (let i = 0; i < rp.length; i++) rp[i] = 0.62 + rp[i] * 0.38 + sp[i];
-  // polymer: fine stipple texture
-  const hq = fbm(S, 64, 2); const hq2 = vnoise(S, 128, 128); for (let i = 0; i < hq.length; i++) hq[i] = hq[i] * 0.6 + hq2[i] * 0.6;
-  const rq = fbm(S, 4, 4); for (let i = 0; i < rq.length; i++) rq[i] = 0.78 + rq[i] * 0.22;
-  // brushed / machined metal: long streaks along one axis
-  const hm = fbm(S, 64, 3, 24); scratches(hm, S, 50, 0.4, 60, 0);
-  const rm = fbm(S, 64, 3, 24); const rm2 = fbm(S, 3, 4); for (let i = 0; i < rm.length; i++) rm[i] = 0.55 + rm[i] * 0.3 + rm2[i] * 0.2;
-  // glove fabric: woven cross-hatch
-  const hg = new Float32Array(S * S), gn = vnoise(S, 64, 64);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const a = Math.sin((x + y) / S * TAU * 24), b = Math.sin((x - y) / S * TAU * 24);
-    hg[y * S + x] = Math.max(a, b) * 0.5 + gn[y * S + x] * 0.4;
-  }
-  // albedo grime: faint blotches + streaks so large painted faces aren't perfectly uniform
-  const gm = fbm(S, 4, 5), gs = fbm(S, 8, 3, 12);
-  for (let i = 0; i < gm.length; i++) gm[i] = 1 - Math.max(0, gm[i] - 0.45) * 0.55 - Math.max(0, gs[i] - 0.55) * 0.3;
-  const grime = texFrom(S, d => { for (let i = 0; i < gm.length; i++) { const v = clamp(gm[i], 0, 1) * 255; d[i * 4] = v; d[i * 4 + 1] = v * 0.98; d[i * 4 + 2] = v * 0.95; d[i * 4 + 3] = 255; } }, true);
-  return {
-    grime,
-    paintN: normalTex(hp, S, 1.6), paintR: grayTex(rp, S),
-    polyN: normalTex(hq, S, 2.6), polyR: grayTex(rq, S),
-    metalN: normalTex(hm, S, 1.4), metalR: grayTex(rm, S),
-    gloveN: normalTex(hg, S, 1.8),
-  };
-}
-
 // canvas decals --------------------------------------------------------
 function decalTex(w, h, paint) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -294,8 +175,8 @@ function decalTex(w, h, paint) {
   return t;
 }
 function decal(tex, w, h, x, v, u, side = -1, parent, opacity = 1) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({
-    map: tex, transparent: true, opacity, roughness: 0.6, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false,
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), toon(0xffffff, {
+    map: tex, transparent: true, opacity, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false,
   }));
   m.rotation.y = side < 0 ? -PI / 2 : PI / 2;
   m.position.set(x, v, -u);
@@ -1226,96 +1107,69 @@ export function createGun() {
   let renderer;
   try {
     const cv = document.createElement('canvas');
-    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
   } catch (e) { return fallback(); }
   if (!renderer.getContext()) return fallback();
 
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 0.95;
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
 
+  const ink = createInk(renderer);
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environmentIntensity = 0.8;
   const cam = new THREE.PerspectiveCamera(55, 1, 0.01, 10);
 
-  // lights: soft sky/ground fill + a shadow-casting key from above/behind the shooter + cool rim
-  const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x1a1612, 0.15); scene.add(hemi);
-  // key is a nearby soft spot (like a ceiling lamp / the sun through a window) so big faces get gradients
-  const key = new THREE.SpotLight(0xfff1e2, 3, 0, 0.85, 0.9, 2);
+  // one hard key light from above/behind the shooter: the cel shader turns it into three flat tones
+  const key = new THREE.DirectionalLight(0xffffff, 1);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
-  key.shadow.bias = -0.0004; key.shadow.normalBias = 0.002; key.shadow.radius = 3;
-  key.shadow.camera.near = 0.2; key.shadow.camera.far = 3;
+  key.shadow.bias = -0.0006; key.shadow.normalBias = 0.003;
+  Object.assign(key.shadow.camera, { left: -0.75, right: 0.75, top: 0.75, bottom: -0.75, near: 0.1, far: 2.6 });
   scene.add(key); scene.add(key.target);
-  const KEY_DIR = new THREE.Vector3(-0.4, 1.0, -0.1).normalize(), KEY_D = 1.1;
-  const rim = new THREE.DirectionalLight(0xbcd4ff, 0.9); rim.position.set(0.9, 0.35, -1.0); scene.add(rim);
-  const flashL = new THREE.PointLight(0x9dffb0, 0, 1.2, 1.6); scene.add(flashL);
-  const glowL = new THREE.PointLight(0x8cff3a, 0.05, 0.4, 2); scene.add(glowL);
-  const fxL = new THREE.PointLight(0x9fe8ff, 0, 0.5, 2); scene.add(fxL);       // reload sparks / slam light
+  const KEY_DIR = new THREE.Vector3(-0.62, 1.0, 0.34).normalize(), KEY_D = 1.2;
+  const flashL = new THREE.PointLight(0x9dffb0, 0, 1.2, 1.2); scene.add(flashL);
+  const fxL = new THREE.PointLight(0x9fe8ff, 0, 0.5, 1.2); scene.add(fxL);       // reload sparks / slam light
 
-  // ---- materials: physically based, with procedural micro-surface detail
-  const SM = surfaceMaps();
-  SM.paintN.repeat.set(5, 5); SM.paintR.repeat.set(3, 3);
-  SM.polyN.repeat.set(9, 9); SM.polyR.repeat.set(4, 4);
-  SM.metalN.repeat.set(6, 6); SM.metalR.repeat.set(5, 5);
-  SM.gloveN.repeat.set(14, 14); SM.grime.repeat.set(1.6, 1.6);
-  const paint = (color, o = {}) => withAO(new THREE.MeshPhysicalMaterial({
-    color, map: SM.grime, metalness: 0.05, roughness: 0.5, roughnessMap: SM.paintR, normalMap: SM.paintN, normalScale: new THREE.Vector2(0.35, 0.35),
-    clearcoat: 0.8, clearcoatRoughness: 0.2, ...o,
-  }));
-  const poly = (color, o = {}) => withAO(new THREE.MeshStandardMaterial({
-    color, map: SM.grime, metalness: 0.0, roughness: 0.78, roughnessMap: SM.polyR, normalMap: SM.polyN, normalScale: new THREE.Vector2(0.6, 0.6), ...o,
-  }));
-  const steel = (color, rough, o = {}) => withAO(new THREE.MeshStandardMaterial({
-    color, metalness: 1.0, roughness: rough, roughnessMap: SM.metalR, normalMap: SM.metalN, normalScale: new THREE.Vector2(0.25, 0.25), ...o,
-  }));
-  const glowM = new THREE.MeshBasicMaterial({ color: 0x8cff3a, toneMapped: false });
+  // ---- materials: flat comic colours. gloss = one crisp highlight, metal = hard reflection bands
+  const lac = (color, o = {}) => toon(color, { ao: true, gloss: 0.8, ...o });
+  const poly = (color, o = {}) => toon(color, { ao: true, ...o });
+  const steel = (color, o = {}) => toon(color, { ao: true, gloss: 0.5, metal: 1, ...o });
   const M = {
-    dark: poly(0x18191d),
-    mid: steel(0x3c3f46, 0.45),
-    black: poly(0x0c0d0f, { roughness: 0.9 }),
-    metal: steel(0x9da2ab, 0.32),
-    armor: paint(0x3a1d72),
-    armorDS: paint(0x3a1d72, { side: THREE.DoubleSide }),
-    armor2: paint(0x55369a, { metalness: 0.3, roughness: 0.4 }),
-    white: paint(0xcdc8ba, { clearcoat: 0.4, roughness: 0.52 }),
-    orange: paint(0xcf4f08, { clearcoat: 0.5 }),
-    glove: withAO(new THREE.MeshPhysicalMaterial({
-      color: 0x15161a, metalness: 0, roughness: 0.88, normalMap: SM.gloveN, normalScale: new THREE.Vector2(0.7, 0.7),
-      sheen: 1, sheenColor: new THREE.Color(0x5a6070), sheenRoughness: 0.55,
-    })),
-    glow: glowM,
-    glowHot: new THREE.MeshBasicMaterial({ color: 0xc8ffd0, toneMapped: false }),
-    cell: new THREE.MeshBasicMaterial({ color: 0x8cff3a, toneMapped: false }),
-    cellFull: new THREE.MeshBasicMaterial({ color: 0x8cff3a, toneMapped: false }),
-    port: new THREE.MeshBasicMaterial({ color: 0x331a00, toneMapped: false }),
-    holo: new THREE.MeshPhysicalMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide, iridescence: 1, iridescenceIOR: 1.5 }),
+    dark: poly(0x333647),
+    mid: steel(0x6c7489, { metal: 0.7 }),
+    black: poly(0x20222f),
+    metal: steel(0xb4bfd2),
+    armor: lac(0x6d2fe0),
+    armorDS: lac(0x6d2fe0, { side: THREE.DoubleSide }),
+    armor2: lac(0x9a66ff),
+    white: lac(0xfdf6e3),
+    orange: lac(0xff7a0a),
+    glove: poly(0x2c3044),
+    glow: flat(0x8cff3a),
+    glowHot: flat(0xc8ffd0),
+    cell: flat(0x8cff3a),
+    cellFull: flat(0x8cff3a),
+    port: flat(0x331a00),
+    holo: flat(0x7fe6ff, { transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }),
     reticle: null, screen: null,
-    red: paint(0x6e121b),
-    blued: steel(0x2a3448, 0.27),
-    brass: steel(0xc9963a, 0.3),
-    brassLit: new THREE.MeshStandardMaterial({ color: 0xe0ab4c, metalness: 0.9, roughness: 0.28, emissive: 0x4a2c08 }),
-    walnut: paint(0x5e2a10, { metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.25, roughness: 0.5 }),
-    yellow: paint(0xc39a1c, { clearcoat: 0.55, roughness: 0.48 }),
-    olive: paint(0x4a5232, { clearcoat: 0.15, clearcoatRoughness: 0.45, roughness: 0.7 }),
-    sand: paint(0xa8976e, { clearcoat: 0.12, clearcoatRoughness: 0.5, roughness: 0.72 }),
-    blue: paint(0x1f3566, { metalness: 0.2, roughness: 0.42 }),
-    copper: steel(0xc0703c, 0.3),
-    glass: new THREE.MeshPhysicalMaterial({ color: 0xbfd8ff, transparent: true, opacity: 0.22, roughness: 0.04, metalness: 0, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide }),
-    railGlow: new THREE.MeshBasicMaterial({ color: 0x3ad0ff, toneMapped: false }),
-    railCap: [0, 1, 2].map(() => new THREE.MeshBasicMaterial({ color: 0x0a2030, toneMapped: false })),
-    hexHot: new THREE.MeshBasicMaterial({ color: 0xffc060, toneMapped: false }),
-    arcCore: new THREE.MeshBasicMaterial({ color: 0xaab4ff, toneMapped: false }),
-    arcCoil: new THREE.MeshBasicMaterial({ color: 0x6070ff, toneMapped: false }),
-    lens: withAO(new THREE.MeshPhysicalMaterial({
-      color: 0x060c14, metalness: 0.2, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02,
-      iridescence: 1, iridescenceIOR: 1.8, iridescenceThicknessRange: [250, 520], emissive: 0x06243a, emissiveIntensity: 0.6,
-    })),
+    red: lac(0xe0203c),
+    blued: steel(0x4d63a0),
+    brass: steel(0xffc23d, { metal: 0.8 }),
+    brassLit: toon(0xffcf52, { gloss: 0.8, metal: 0.8 }),
+    walnut: lac(0xb4581f, { gloss: 0.5 }),
+    yellow: lac(0xffc814),
+    olive: lac(0x8a9c3a, { gloss: 0.3 }),
+    sand: lac(0xe8cd8c, { gloss: 0.3 }),
+    blue: lac(0x2b62e6),
+    copper: steel(0xf08a48, { metal: 0.8 }),
+    glass: flat(0xbfe4ff, { transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide }),
+    railGlow: flat(0x3ad0ff),
+    railCap: [0, 1, 2].map(() => flat(0x0a2030)),
+    hexHot: flat(0xffc060),
+    arcCore: flat(0xaab4ff),
+    arcCoil: flat(0x6070ff),
+    lens: toon(0x1d6fb8, { ao: true, gloss: 1, metal: 0.8 }),
   };
   const recTex = decalTex(128, 128, (c, w, h) => {
     c.strokeStyle = '#ff2a40'; c.fillStyle = '#ff2a40'; c.lineWidth = 6;
@@ -1323,10 +1177,10 @@ export function createGun() {
     c.beginPath(); c.arc(w / 2, h / 2, 6, 0, PI * 2); c.fill();
     for (let i = 0; i < 4; i++) { c.save(); c.translate(w / 2, h / 2); c.rotate(i * PI / 2); c.fillRect(-3, -60, 6, 14); c.restore(); }
   });
-  M.reticle = new THREE.MeshBasicMaterial({ map: recTex, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending });
+  M.reticle = flat(0xffffff, { map: recTex, transparent: true, depthWrite: false });
   const scrCanvas = document.createElement('canvas'); scrCanvas.width = 256; scrCanvas.height = 112;
   const scrTex = new THREE.CanvasTexture(scrCanvas); scrTex.colorSpace = THREE.SRGBColorSpace;
-  M.screen = new THREE.MeshBasicMaterial({ map: scrTex, toneMapped: false });
+  M.screen = flat(0xffffff, { map: scrTex });
 
   const T = {
     rifleA: decalTex(512, 128, (c, w, h) => {
@@ -1391,7 +1245,7 @@ export function createGun() {
     w.seat = bottom.add(new THREE.Vector3(0, -0.012, 0.032));
     w.spare.position.copy(w.mag.position).sub(w.seat);
     w.spare.rotation.copy(w.mag.rotation);
-    w.group.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !o.material.transparent) o.castShadow = o.receiveShadow = true; });
+    w.group.traverse(o => { if (o.isMesh && o.material.isToon && !o.material.transparent) o.castShadow = o.receiveShadow = true; });
   }
   hands.L.add(weapons.rifle.spare);
   const rig = new THREE.Group(); scene.add(rig);         // hip/ADS pose + recoil
@@ -1414,102 +1268,18 @@ export function createGun() {
     lastP = -1; shotN = null; kick.fill(0); kickV.fill(0); fx.length = 0;
   }
 
-  // ---- image-based lighting from the live camera: the gun reflects and is lit by the real room
-  const envCv = document.createElement('canvas'); envCv.width = 128; envCv.height = 64;
-  const ectx = envCv.getContext('2d');
-  const smp = document.createElement('canvas'); smp.width = 24; smp.height = 14;
+  // ---- brightness and tint of the room, from the live camera
+  const smp = document.createElement('canvas'); smp.width = 12; smp.height = 8;
   const sctx = smp.getContext('2d', { willReadFrequently: true });
-  const envTex = new THREE.CanvasTexture(envCv);
-  envTex.colorSpace = THREE.SRGBColorSpace;
-  // environment scene: the (blurred) camera image on a sphere around us + soft "studio" panels that
-  // give glossy paint and metal the crisp highlights real objects show
-  const envScene = new THREE.Scene();
-  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(5, 32, 16), new THREE.MeshBasicMaterial({ map: envTex, side: THREE.BackSide, toneMapped: false })));
-  const panel = (w, h, x, y, z) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, side: THREE.DoubleSide }));
-    m.position.set(x, y, z); m.lookAt(0, 0, 0); envScene.add(m); return m;
-  };
-  const panels = [
-    [panel(3.2, 1.6, -0.6, 3.4, -0.6), 5.0],    // overhead
-    [panel(0.5, 2.6, -3.4, 0.6, 0.4), 2.2],     // left strip (shooter side)
-    [panel(0.5, 2.6, 3.4, 0.8, -1.2), 1.4],     // right strip
-    [panel(2.4, 1.0, 0.2, 1.2, 3.4), 1.1],      // behind the shooter
-  ];
-  let envRT = null, envAt = -1e9, envOk = false;
-  const lit = { lum: 0.5, top: new THREE.Color(1, 1, 1), avg: new THREE.Color(1, 1, 1), bot: new THREE.Color(0.3, 0.3, 0.3) };
-  const litT = { lum: 0.5, top: new THREE.Color(1, 1, 1), avg: new THREE.Color(1, 1, 1), bot: new THREE.Color(0.3, 0.3, 0.3) };
+  let envAt = -1e9; const room = [1, 1, 1], roomT = [1, 1, 1];
   function sampleEnv(src) {
-    const vw = src.videoWidth || src.naturalWidth || src.width, vh = src.videoHeight || src.naturalHeight || src.height;
-    if (!vw || !vh || (src.readyState !== undefined && src.readyState < 2)) return;
+    const vw = src.videoWidth || src.naturalWidth || src.width;
+    if (!vw || (src.readyState !== undefined && src.readyState < 2)) return;
     let d;
-    try { sctx.drawImage(src, 0, 0, 24, 14); d = sctx.getImageData(0, 0, 24, 14).data; } catch (e) { return; }
-    const acc = (y0, y1) => {
-      let r = 0, g = 0, b = 0, n = 0;
-      for (let y = y0; y < y1; y++) for (let x = 0; x < 24; x++) { const i = (y * 24 + x) * 4; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
-      return [r / n / 255, g / n / 255, b / n / 255];
-    };
-    buildEnv(acc(0, 14), acc(0, 5), acc(9, 14), true);
-  }
-  function buildEnv(A, Tp, B, real) {
-    const css = c => `rgb(${c.map(v => Math.round(clamp(v, 0, 1) * 255)).join(',')})`;
-    const sc = (c, k) => c.map(v => v * k);
-    // sky -> horizon -> floor gradient, then the (blurred) camera view in front and a mirrored copy behind
-    const gr = ectx.createLinearGradient(0, 0, 0, 64);
-    gr.addColorStop(0, css(sc(Tp, 1.25))); gr.addColorStop(0.45, css(A)); gr.addColorStop(1, css(sc(B, 0.5)));
-    ectx.globalAlpha = 1; ectx.fillStyle = gr; ectx.fillRect(0, 0, 128, 64);
-    ectx.imageSmoothingEnabled = true;
-    if (real) {
-      // sphere uv: -z (straight ahead) sits at u = .75 and runs mirrored when seen from inside
-      ectx.save(); ectx.translate(96, 0); ectx.scale(-1, 1); ectx.globalAlpha = 0.9; ectx.drawImage(smp, -36, 10, 72, 40); ectx.restore();
-      ectx.globalAlpha = 0.5; ectx.drawImage(smp, -4, 10, 72, 40);
-    }
-    ectx.globalAlpha = 1;
-    envTex.needsUpdate = true;
-    const lum0 = A[0] * 0.2126 + A[1] * 0.7152 + A[2] * 0.0722;
-    const tint = Tp.map(v => lerp(1, v / Math.max(0.05, ...Tp), 0.35));
-    for (const [m, k] of panels) m.material.color.setRGB(...tint.map(v => v * k * lerp(0.35, 1.2, clamp(lum0 * 1.6, 0, 1))));
-    const rt = pmrem.fromScene(envScene, 0.015, 0.1, 20);
-    scene.environment = rt.texture;
-    if (envRT) envRT.dispose();
-    envRT = rt; envOk = real;
-    litT.lum = lum0;
-    const norm = c => { const m = Math.max(0.05, c[0], c[1], c[2]); return c.map(v => lerp(1, v / m, 0.45)); };
-    litT.top.setRGB(...norm(Tp)); litT.avg.setRGB(...norm(A)); litT.bot.setRGB(...B.map(v => clamp(v * 0.8, 0.02, 0.6)));
-  }
-
-  buildEnv([0.42, 0.42, 0.44], [0.62, 0.63, 0.66], [0.2, 0.19, 0.18], false);
-
-  // ---- bloom: render only the emissive parts small, blur, add back on top
-  const bloomA = document.createElement('canvas'), bloomB = document.createElement('canvas');
-  const bA = bloomA.getContext('2d'), bB = bloomB.getContext('2d');
-  const canFilter = 'filter' in bB;
-  const occluder = new THREE.MeshBasicMaterial({ color: 0x000000 });
-  const glowMats = new Set([M.glow, M.glowHot, M.cell, M.cellFull, M.screen, M.reticle, M.railGlow, ...M.railCap, M.hexHot, M.arcCore, M.arcCoil]);
-  const swapped = [];
-  function bloomPass(Wd, Hd, dpr) {
-    const bw = Math.max(8, Math.round(Wd / 4)), bh = Math.max(8, Math.round(Hd / 4));
-    scene.traverse(o => {
-      if (!o.isMesh || !o.visible) return;
-      const glow = glowMats.has(o.material) || (cur.ports && cur.ports.includes(o)) || o.userData.glow;
-      if (glow) return;
-      swapped.push(o, o.material);
-      if (o.material.transparent) o.visible = false; else o.material = occluder;
-    });
-    renderer.setViewport(0, 0, bw, bh);
-    const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
-    renderer.render(scene, cam);
-    renderer.toneMapping = tm;
-    for (let i = 0; i < swapped.length; i += 2) { const o = swapped[i]; if (o.material === occluder) o.material = swapped[i + 1]; else o.visible = true; }
-    swapped.length = 0;
-    renderer.setViewport(0, 0, Wd, Hd);
-    const pw = Math.round(bw * dpr), ph = Math.round(bh * dpr), H = renderer.domElement.height;
-    const sw = Math.max(4, Math.round(Wd / 8)), sh = Math.max(4, Math.round(Hd / 8));
-    if (bloomA.width !== sw || bloomA.height !== sh) { bloomA.width = bloomB.width = sw; bloomA.height = bloomB.height = sh; }
-    bA.clearRect(0, 0, sw, sh);
-    bA.drawImage(renderer.domElement, 0, H - ph, pw, ph, 0, 0, sw, sh);
-    bB.clearRect(0, 0, sw, sh);
-    if (canFilter) { bB.filter = 'blur(3px)'; bB.drawImage(bloomA, 0, 0); bB.filter = 'none'; }
-    else { bB.drawImage(bloomA, 0, 0, sw / 4, sh / 4); bB.globalCompositeOperation = 'copy'; bB.drawImage(bloomB, 0, 0, sw / 4, sh / 4, 0, 0, sw, sh); bB.globalCompositeOperation = 'source-over'; }
+    try { sctx.drawImage(src, 0, 0, 12, 8); d = sctx.getImageData(0, 0, 12, 8).data; } catch (e) { return; }
+    const c = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) c[j] += d[i + j] / 255 / 96;
+    const m = Math.max(0.06, ...c), lum = (c[0] + c[1] + c[2]) / 3, k = lerp(0.78, 1.06, clamp(lum * 2, 0, 1));
+    for (let j = 0; j < 3; j++) roomT[j] = lerp(1, c[j] / m, 0.18) * k;
   }
 
   // ---- reload: ejected magazines (3D debris) + screen-space sparks / shockwaves
@@ -1564,17 +1334,6 @@ export function createGun() {
     trail(pos) { const q = scr(pos); if (trailT > 0) put({ k: 'streak', x: q.x, y: q.y, x0: trailP.x, y0: trailP.y, life: 0.22, c: H.col, w: 9 * fu }); trailP.x = q.x; trailP.y = q.y; trailT = 0.1; },
     shell: (pos, v, size = 1) => ejectShell(xyz(pos, new THREE.Vector3()), v, size),
   };
-  // soft round sprite per colour: much cheaper on phones than a new gradient for every puff
-  const blobs = new Map();
-  function blob(c) {
-    let b = blobs.get(c);
-    if (b) return b;
-    b = document.createElement('canvas'); b.width = b.height = 64;
-    const x = b.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, `rgba(${c},1)`); g.addColorStop(0.45, `rgba(${c},.55)`); g.addColorStop(1, `rgba(${c},0)`);
-    x.fillStyle = g; x.fillRect(0, 0, 64, 64); blobs.set(c, b);
-    return b;
-  }
   function toScreen(v, Wd, Hd, o) { vA.copy(v).project(cam); o.x = (vA.x * 0.5 + 0.5) * Wd; o.y = (-vA.y * 0.5 + 0.5) * Hd; return o; }
 
   function ejectMag(u) {
@@ -1636,81 +1395,66 @@ export function createGun() {
   }
   function drawFx(ctx, dt, u) {
     if (!fx.length && !labelT) return;
-    ctx.save();
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const smoke = [], sparks = new Map(), tick = K.twos(lastNow / 1000), o = clamp(1.7 * u, 1.4, 3);
     for (const f of fx) {
       f.t += dt;
       if (f.t >= f.life) continue;                       // dead: removed below, never drawn past its end
-      const k = f.t / f.life;
-      if (f.k === 'smoke') {
-        const x = f.x + f.vx * f.t, y = f.y + f.vy * f.t, r = f.r * (1 + k * 2.2);
-        ctx.globalCompositeOperation = 'source-over';
-        ctx.globalAlpha = (f.a ?? 0.32) * (1 - k); ctx.drawImage(blob(f.c || '215,218,228'), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1;
-        continue;
-      }
-      ctx.globalCompositeOperation = 'lighter';
-      if (f.k === 'spark') {
+      const k = f.t / f.life; f.s ??= Math.random() * 99;
+      if (f.k === 'smoke') smoke.push([f.x + f.vx * f.t, f.y + f.vy * f.t, f.r * 0.62 * (1 + k * 1.3) * Math.min(1, (1 - k) * 1.8)]);
+      else if (f.k === 'spark') {
         f.vy += 1500 * u * (f.g ?? 1) * dt; f.vx *= Math.exp(-2 * dt); f.vy *= Math.exp(-2 * dt);
-        f.x += f.vx * dt; f.y += f.vy * dt;
-        ctx.strokeStyle = `rgba(${f.c},${1 - k})`; ctx.lineWidth = f.w;
-        ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x - f.vx * 0.028, f.y - f.vy * 0.028); ctx.stroke();
-      } else if (f.k === 'flash') {
-        const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
-        g.addColorStop(0, `rgba(255,255,255,${0.9 * (1 - k)})`); g.addColorStop(0.3, `rgba(${f.c},${0.55 * (1 - k)})`); g.addColorStop(1, `rgba(${f.c},0)`);
-        ctx.fillStyle = g; ctx.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
-      } else if (f.k === 'ring') {
-        const r = lerp(f.r0, f.r1, easeOut(k));
-        ctx.strokeStyle = `rgba(${f.c},${1 - k})`; ctx.lineWidth = f.w * (1 - k) + 0.5;
-        ctx.beginPath();
-        if (f.hex) for (let i = 0; i <= 6; i++) { const a = i / 6 * TAU + (f.rot || 0); ctx[i ? 'lineTo' : 'moveTo'](f.x + Math.cos(a) * r, f.y + Math.sin(a) * r * 0.8); }
-        else ctx.arc(f.x, f.y, r, 0, TAU);
-        ctx.stroke();
-      } else if (f.k === 'cone') {
-        // tongue of flame / plasma: bright root, tapering to nothing, shrinking back as it dies
-        const l = f.len * (0.55 + 0.45 * easeOut(Math.min(1, k * 3))), w = f.w * (1 - k * 0.7), nx = -f.dy, ny = f.dx, ex = f.x + f.dx * l, ey = f.y + f.dy * l;
-        const g = ctx.createLinearGradient(f.x, f.y, ex, ey), al = 1 - k * k;
-        g.addColorStop(0, `rgba(255,255,255,${al})`); g.addColorStop(0.28, `rgba(${f.c},${0.85 * al})`); g.addColorStop(1, `rgba(${f.c},0)`);
-        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(f.x - f.dx * w * 0.2, f.y - f.dy * w * 0.2);
-        ctx.quadraticCurveTo(f.x + f.dx * l * 0.3 + nx * w, f.y + f.dy * l * 0.3 + ny * w, ex, ey);
-        ctx.quadraticCurveTo(f.x + f.dx * l * 0.3 - nx * w, f.y + f.dy * l * 0.3 - ny * w, f.x - f.dx * w * 0.2, f.y - f.dy * w * 0.2);
-        ctx.fill();
-      } else if (f.k === 'streak') {
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = `rgba(${f.c},${0.55 * (1 - k)})`; ctx.lineWidth = f.w * (1 - k) + 1; ctx.beginPath(); ctx.moveTo(f.x0, f.y0); ctx.lineTo(f.x, f.y); ctx.stroke();
-        ctx.strokeStyle = `rgba(255,255,255,${0.8 * (1 - k)})`; ctx.lineWidth = f.w * 0.25 * (1 - k) + 0.5; ctx.stroke();
-      } else if (f.k === 'bolt') {
-        // lightning pinned to two points of the gun, re-rolled every frame
-        const A = scr(f.a), B = scr(f.b), dx = B.x - A.x, dy = B.y - A.y, j = Math.min(0.13, 7 * u / (Math.hypot(dx, dy) || 1) + 0.04);
-        ctx.beginPath(); ctx.moveTo(A.x, A.y);
-        for (let i = 1; i < 8; i++) { const q = i / 8, o = rnd(-j, j); ctx.lineTo(A.x + dx * q - dy * o, A.y + dy * q + dx * o); }
-        ctx.lineTo(B.x, B.y);
-        ctx.strokeStyle = `rgba(${f.c},${0.4 * (1 - k)})`; ctx.lineWidth = f.w * 4; ctx.stroke();
-        ctx.strokeStyle = `rgba(255,255,255,${1 - k * k})`; ctx.lineWidth = f.w; ctx.stroke();
-      } else if (f.k === 'arc') {
-        ctx.strokeStyle = `rgba(${f.c},${1 - k})`; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(f.x, f.y);
-        for (let i = 1; i <= 6; i++) { const d = f.len * i / 6, j = rnd(-10, 10) * u; ctx.lineTo(f.x + Math.cos(f.a) * d - Math.sin(f.a) * j, f.y + Math.sin(f.a) * d + Math.cos(f.a) * j); }
-        ctx.stroke();
+        f.x += f.vx * dt; f.y += f.vy * dt; f.kk = k;
+        if (!sparks.has(f.c)) sparks.set(f.c, []); sparks.get(f.c).push(f);
       }
+    }
+    K.puffs(ctx, smoke, '#fff', '#c6c2da', o);
+    for (const f of fx) {
+      if (f.t >= f.life || f.k === 'smoke' || f.k === 'spark') continue;
+      const k = f.t / f.life;
+      if (f.k === 'flash') K.burst(ctx, f.x, f.y, f.r * 0.62 * (0.7 + 0.5 * easeOut(k)) * (1 - k * k), f.c, { seed: f.s + tick, n: 10, lw: o });
+      else if (f.k === 'ring') {
+        const r = lerp(f.r0, f.r1, easeOut(k));
+        ctx.beginPath();
+        if (f.hex) { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + (f.rot || 0); ctx[i ? 'lineTo' : 'moveTo'](f.x + Math.cos(a) * r, f.y + Math.sin(a) * r * 0.8); } ctx.closePath(); }
+        else ctx.arc(f.x, f.y, r, 0, TAU);
+        if (k < 0.92) K.inkStroke(ctx, K.tone(f.c), f.w * 1.5 * (1 - k), o);
+      } else if (f.k === 'cone') {
+        // tongue of flame / plasma: three flat colours, shrinking back as it dies
+        const L = f.len * (0.55 + 0.45 * easeOut(Math.min(1, k * 3))) * (1 - k * k * 0.6), W = f.w * 1.15 * (1 - k * 0.85), nx = -f.dy, ny = f.dx, j = 1 + 0.18 * (K.hash(tick + f.s) - 0.5);
+        const tongue = q => {
+          const l = L * q * j, w = W * q, ex = f.x + f.dx * l, ey = f.y + f.dy * l; ctx.beginPath(); ctx.moveTo(f.x - f.dx * w * 0.3, f.y - f.dy * w * 0.3);
+          ctx.quadraticCurveTo(f.x + f.dx * l * 0.3 + nx * w, f.y + f.dy * l * 0.3 + ny * w, ex, ey); ctx.quadraticCurveTo(f.x + f.dx * l * 0.3 - nx * w, f.y + f.dy * l * 0.3 - ny * w, f.x - f.dx * w * 0.3, f.y - f.dy * w * 0.3); ctx.closePath();
+        };
+        tongue(1); K.inkFill(ctx, K.tone(f.c), o); tongue(0.72); ctx.fillStyle = K.tone(f.c, 0.55); ctx.fill(); tongue(0.45); ctx.fillStyle = '#fff'; ctx.fill();
+      } else if (f.k === 'streak') K.taper(ctx, f.x0, f.y0, f.x, f.y, f.w * (1 - k), f.w * 0.5 * (1 - k), K.tone(f.c, 0.4), o * 0.7);
+      else if (f.k === 'bolt') {
+        // lightning pinned to two points of the gun, re-drawn on twos
+        const A = scr(f.a), B = scr(f.b), dx = B.x - A.x, dy = B.y - A.y, j = Math.min(0.16, 9 * u / (Math.hypot(dx, dy) || 1) + 0.05), pts = [[A.x, A.y]];
+        for (let i = 1; i < 7; i++) { const q = i / 7, d = (K.hash(tick * 9 + f.s + i) - 0.5) * 2 * j; pts.push([A.x + dx * q - dy * d, A.y + dy * q + dx * d]); }
+        pts.push([B.x, B.y]); K.bolt(ctx, pts, f.c, f.w * 1.1 * (1 - k * 0.6));
+      } else if (f.k === 'arc') {
+        const pts = [[f.x, f.y]];
+        for (let i = 1; i <= 5; i++) { const d = f.len * i / 5, j = rnd(-10, 10) * u; pts.push([f.x + Math.cos(f.a) * d - Math.sin(f.a) * j, f.y + Math.sin(f.a) * d + Math.cos(f.a) * j]); }
+        K.bolt(ctx, pts, f.c, 1.3 * (1 - k));
+      }
+    }
+    if (sparks.size) {
+      const one = f => { const q = (1 - f.kk) * f.w; K.taperPath(ctx, f.x - f.vx * 0.03, f.y - f.vy * 0.03, f.x, f.y, 0.3, q * 2.1); };
+      ctx.beginPath(); for (const l of sparks.values()) l.forEach(one); ctx.strokeStyle = K.INK; ctx.lineWidth = o * 1.5; ctx.stroke();
+      for (const [c, l] of sparks) { ctx.beginPath(); l.forEach(one); ctx.fillStyle = K.tone(c); ctx.fill(); }
     }
     for (let i = fx.length - 1; i >= 0; i--) if (fx[i].t >= fx[i].life) fx.splice(i, 1);
     ctx.restore();
   }
-  // "MAG LOCKED" tag that pops next to the well after a seat
+  // "CLACK!" lettering plus a small caption next to the magazine well after a seat
   function drawLabel(ctx, dt, u, ammo, mag, col) {
     if (labelT <= 0) return;
     labelT = Math.max(0, labelT - dt * 1.25);
-    const a = Math.min(1, labelT * 3), k = 1 - labelT;
-    const x = wellS.x - 40 * u, y = wellS.y - 26 * u, tx = x - 70 * u - k * 10 * u, ty = y - 40 * u;
+    const k = 1 - labelT, p = K.popK(k), x = Math.max(74 * u, wellS.x - 112 * u), y = wellS.y - 58 * u, c = `rgb(${col.map(v => Math.round(v * 255)).join(',')})`;
     ctx.save();
-    ctx.globalAlpha = a;
-    const c = `rgb(${col.map(v => Math.round(v * 255)).join(',')})`;
-    ctx.strokeStyle = c; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(wellS.x, wellS.y); ctx.lineTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
-    ctx.font = `700 ${Math.round(15 * u)}px ${COND}`; ctx.textAlign = 'right'; ctx.fillStyle = c;
-    ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 4;
-    ctx.fillText(cur.lockTxt, tx, ty - 4 * u);
-    ctx.font = `600 ${Math.round(11 * u)}px ${COND}`; ctx.fillStyle = '#fff';
-    ctx.fillText(`CELL ${String(ammo).padStart(2, '0')}/${mag}  ·  SYNC OK`, tx, ty + 10 * u);
+    K.letter(ctx, '철컥!', x, y, 46 * u * p, { rot: -0.14, col: c, hot: '#fff' });
+    if (k > 0.1 && k < 0.88) K.tag(ctx, `${cur.lockTxt}  ${ammo}/${mag}`, x, y + 34 * u, { size: Math.round(13 * u), col: c, align: 'center', font: K.F_EN });
     ctx.restore();
   }
 
@@ -1745,7 +1489,7 @@ export function createGun() {
   function draw(ctx, Wd, Hd, s) {
     const nowMs = performance.now();
     const dt = s.dt ?? Math.min(0.05, (nowMs - lastNow) / 1000); lastNow = nowMs;
-    // adaptive quality: drop bloom, then shadows, then resolution when frames get slow
+    // adaptive quality: drop the smooth edges, then the shadows and resolution when frames get slow
     ema = lerp(ema, dt, 0.05);
     if (s.dt === undefined || !window.__gunNoAdapt) {
       if (ema > 1 / 38 && quality > 0) { slowT += dt; if (slowT > 2.5) { quality--; slowT = 0; size = [0, 0, 0]; } } else slowT = Math.max(0, slowT - dt);
@@ -1757,29 +1501,14 @@ export function createGun() {
       cam.aspect = Wd / Hd;
       cam.fov = Wd < Hd ? 58 : 46;
       cam.updateProjectionMatrix();
-      key.castShadow = quality >= 1;
+      key.castShadow = quality >= 1; renderer.shadowMap.needsUpdate = true;
     }
     const u = Math.min(Wd, Hd) / 400;
     // ---- lighting follows the camera image
-    if (s.env && nowMs - envAt > (envOk ? 2000 : 300)) { envAt = nowMs; sampleEnv(s.env); }
+    if (s.env && nowMs - envAt > 700) { envAt = nowMs; sampleEnv(s.env); }
     const kL = 1 - Math.exp(-dt * 2.5);
-    lit.lum = lerp(lit.lum, litT.lum, kL); lit.top.lerp(litT.top, kL); lit.avg.lerp(litT.avg, kL); lit.bot.lerp(litT.bot, kL);
-    if (envOk) {
-      scene.environmentIntensity = lerp(0.75, 1.0, clamp(1 - lit.lum * 1.6, 0, 1));
-      key.intensity = lerp(1.1, 4.0, clamp(lit.lum * 1.5, 0, 1));
-      key.color.copy(lit.top).lerp(new THREE.Color(1, 0.97, 0.92), 0.4);
-      hemi.color.copy(lit.top); hemi.groundColor.copy(lit.bot); hemi.intensity = 0.15;
-      rim.color.copy(lit.avg); rim.intensity = lerp(0.4, 1.0, lit.lum);
-    }
-
-    const TU = window.__gunTune;
-    if (TU) {
-      if (TU.tm) renderer.toneMapping = THREE[TU.tm + 'ToneMapping'];
-      if (TU.exp) renderer.toneMappingExposure = TU.exp;
-      if (TU.env !== undefined) scene.environmentIntensity = TU.env;
-      if (TU.key !== undefined) key.intensity = TU.key;
-      if (TU.cc !== undefined) for (const m of [M.armor, M.armorDS, M.armor2, M.white, M.orange]) { m.clearcoat = TU.cc; m.clearcoatRoughness = TU.ccr ?? m.clearcoatRoughness; }
-    }
+    for (let i = 0; i < 3; i++) room[i] = lerp(room[i], roomT[i], kL);
+    ink.tint.set(...room);
     const land = Wd > Hd * 1.1;
     const rl = s.rl ?? -1, reloading = rl >= 0;
     const a = s.aim;
@@ -1887,7 +1616,6 @@ export function createGun() {
     const cc = s.od ? [1, 0.2, 0.3] : fr > 0.25 ? cur.glow : [1, 0.6, 0.1];
     M.cell.color.setRGB(...cc.map(v => lerp(0.03, v, Math.max(0.08, fr)) * (1 + sg)));
     M.cellFull.color.setRGB(...(s.od ? [1, 0.2, 0.3] : cur.glow).map(v => v * (0.85 + 0.15 * pulse)));
-    glowL.color.setRGB(col[0], col[1], col[2]);
     if (cur.ports) {
       const c = reloading ? (rl < RL.seat ? 0 : clamp((rl - RL.seat) / (RL.rack - RL.seat), 0, 1)) : (s.ready ?? 1);
       const full = c >= 1 ? 0.15 * Math.sin(s.t * 8) : 0;
@@ -1901,9 +1629,8 @@ export function createGun() {
     cur.group.updateMatrixWorld(true);
     v3.copy(cur.muzzle); cur.group.localToWorld(v3); muzW.copy(v3);
     flashL.position.copy(v3).add(new THREE.Vector3(0.03, 0.04, 0.12));
-    flashL.intensity = s.flash * cur.flashI;
+    flashL.intensity = s.flash * cur.flashI * 0.05;
     flashL.color.setRGB(...(s.flashRGB || [120, 255, 160]).map(v => v / 255));
-    glowL.position.set(rig.position.x - 0.05, rig.position.y + 0.05, rig.position.z - 0.2);
     // magazine well on screen (for 2D effects)
     wellW.copy(cur.mag.position); cur.group.localToWorld(wellW);
     toScreen(wellW, Wd, Hd, wellS);
@@ -1961,12 +1688,10 @@ export function createGun() {
     key.target.updateMatrixWorld();
 
     const hidden = cur.ads === 'scope' && a > 0.7 && !debris.length;
-    const doBloom = quality >= 2 && !hidden;
     if (hidden) renderer.clear();
     else {
-      if (doBloom) bloomPass(Wd, Hd, dpr);
       renderer.shadowMap.needsUpdate = key.castShadow;
-      renderer.render(scene, cam);
+      ink.render(scene, cam, { line: 2.3 * clamp(u, 0.85, 1.5), dpr, samples: quality >= 2 ? 4 : 0 });
     }
     // project the muzzle for tracers/flash
     v3.project(cam);
@@ -1976,18 +1701,42 @@ export function createGun() {
     if (cur.ads === 'scope' && a > 0.7) { out.muzzle.x = Wd * 0.62; out.muzzle.y = Hd * 1.02; }
     if (!hidden) {
       ctx.drawImage(renderer.domElement, 0, 0, Wd, Hd);
-      if (doBloom) {
-        ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = 0.85 + surge * 0.6; ctx.drawImage(bloomB, 0, 0, Wd, Hd);
-        ctx.globalAlpha = 0.45; ctx.drawImage(bloomA, 0, 0, Wd, Hd);
-        ctx.restore();
-      }
     }
     drawFx(ctx, dt, u);
     drawLabel(ctx, dt, u, ammo, mag, s.od ? [1, 0.3, 0.4] : cur.glow.map(v => Math.min(1, v * 1.05 + 0.05)));
   }
 
-  return { draw, out, setKind, is3d: true, RL };
+  // a weapon on its own, without hands: cover art, weapon cards, guide. Seen from the decal side
+  const pcam = new THREE.PerspectiveCamera(16, 1, 0.05, 30), box = new THREE.Box3(), b1 = new THREE.Box3();
+  function portrait(k, w, h, { yaw = 0, pitch = 0.08, fill = 0.94 } = {}) {
+    const back = kind; if (k !== kind) setKind(k);
+    const g = cur.group; g.remove(hands.R, hands.L);
+    rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); cur.mag.visible = true; if (cur.reticle) cur.reticle.visible = false;
+    const fl = [flashL.intensity, fxL.intensity]; flashL.intensity = fxL.intensity = 0;
+    M.glow.color.setRGB(...cur.glow); M.glowHot.color.setRGB(...cur.glow.map(v => lerp(v, 1, 0.6))); M.cell.color.setRGB(...cur.glow); M.cellFull.color.setRGB(...cur.glow);
+    paintScreen({ t: 0 }); ink.tint.set(1.04, 1.03, 1); scene.updateMatrixWorld(true);
+    box.makeEmpty(); g.traverse(o => { if (!o.isMesh || !o.castShadow) return; for (let q = o; q; q = q.parent) if (!q.visible) return; o.geometry.computeBoundingBox(); box.union(b1.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); });
+    const c = box.getCenter(new THREE.Vector3()), dir = new THREE.Vector3(-Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.sin(yaw) * Math.cos(pitch));
+    pcam.aspect = w / h; pcam.updateProjectionMatrix();
+    // fit: project the box corners, scale the distance, re-centre
+    const D0 = 5, p = new THREE.Vector3(), up = new THREE.Vector3(), rt = new THREE.Vector3(); let D = D0;
+    for (let it = 0; it < 4; it++) {
+      pcam.position.copy(c).addScaledVector(dir, D); pcam.lookAt(c); pcam.updateMatrixWorld(true);
+      let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+      for (let i = 0; i < 8; i++) { p.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(pcam); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+      const hh = Math.tan(8 * PI / 180) * D; rt.setFromMatrixColumn(pcam.matrixWorld, 0); up.setFromMatrixColumn(pcam.matrixWorld, 1);
+      c.addScaledVector(rt, (x0 + x1) / 2 * hh * pcam.aspect).addScaledVector(up, (y0 + y1) / 2 * hh);
+      D *= Math.max((x1 - x0) / 2, (y1 - y0) / 2) / fill;
+    }
+    pcam.position.copy(c).addScaledVector(dir, D); pcam.lookAt(c); pcam.updateMatrixWorld(true);
+    key.target.position.copy(box.getCenter(p)); key.position.copy(key.target.position).addScaledVector(KEY_DIR, KEY_D); key.target.updateMatrixWorld(); key.castShadow = true; renderer.shadowMap.needsUpdate = true;
+    renderer.setPixelRatio(1); renderer.setSize(w, h, false); ink.render(scene, pcam, { line: Math.max(1.6, w / 260), dpr: 1, samples: 4 });
+    const o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(renderer.domElement, 0, 0);
+    [flashL.intensity, fxL.intensity] = fl; size = [0, 0, 0]; if (cur.reticle) cur.reticle.visible = true; lastScr = 0;
+    kind = ''; setKind(back); return o;
+  }
+
+  return { draw, out, setKind, portrait, is3d: true, RL };
 }
 
 function fallback() {

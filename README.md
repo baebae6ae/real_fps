@@ -1,6 +1,6 @@
 # 헥사 스트라이크 HEXA STRIKE
 
-폰 카메라로 비친 **진짜 사람**을 쏘는 SF 슈팅 게임. 브라우저에서 바로 실행되고, 앱 설치가 필요 없습니다.
+폰 카메라로 비친 **진짜 사람**을 쏘는 SF 만화풍 슈팅 게임. 브라우저에서 바로 실행되고, 앱 설치가 필요 없습니다.
 
 **▶ 플레이: https://baebae6ae.github.io/real_fps/**
 
@@ -29,12 +29,16 @@
 
 ### 조작
 
-- **FIRE**: 누르고 있으면 연사. 탄창을 다 쓰면 자동으로 재장전
-- **RELOAD**: 언제든 탄창 교체 (PC는 R 키). 재장전 중에는 쏠 수 없음. 대전에서는 상대의 재장전이 화면에 표시됨
-- **AIM**: 줌인. 탄이 덜 퍼짐
-- **LIMIT**: 명중시킬수록 게이지가 찹니다. 가득 차면 리미트 해제(데미지 2배, 탄약 무한, 연사 속도 증가)
-- **BARRIER** (대전 전용): 2.5초 동안 모든 피격을 막는 위상 방벽. 재사용 대기 12초
-- 판정: 몸통·팔다리 25, **머리 50**. 리미트 해제 중에는 2배
+- **발사 FIRE**: 누르고 있으면 연사. 탄창을 다 쓰면 자동으로 재장전
+- **장전 RELOAD**: 언제든 탄창 교체 (PC는 R 키). 재장전 중에는 쏠 수 없음. 대전에서는 상대의 재장전이 화면에 표시됨
+- **조준 AIM**: 줌인. 탄이 덜 퍼짐
+- **한계 돌파 LIMIT**: 명중시킬수록 게이지가 찹니다. 가득 차면 6초 동안 한계 돌파(데미지 2배, 탄약 무한, 연사 속도 증가)
+- **방벽 BARRIER** (대전 전용): 2.5초 동안 모든 피격을 막습니다. 재사용 대기 12초
+- 판정: 몸통·팔다리 25, **머리 50**. 한계 돌파 중에는 2배
+
+### 만화 화면
+
+카메라 화면을 실시간으로 만화 그림처럼 바꿉니다. 타이틀 아래쪽이나 일시정지 메뉴의 **만화 화면** 버튼으로 끄고 켤 수 있고, 폰이 느려지면 화질을 낮추다가 자동으로 꺼집니다. 사람 인식은 원본 영상으로 하므로 켜든 끄든 판정은 같습니다.
 
 ### 1:1 대전 하는 법
 
@@ -97,11 +101,14 @@ python3 -m http.server 8000
 
 ```
 index.html            화면 구성 (타이틀, 플레이 방법, 로비, HUD, 결과)
-css/style.css         SF 스타일 UI
+css/style.css         만화 스타일 UI
 js/main.js            게임 루프, 모드, 판정, 이펙트, HUD
-js/gun.js             1인칭 무기 6종 + 결투용 리볼버 (three.js 3D 모델·손, 실사 재질·그림자·카메라 조명, 재장전·펌프·충전 연출)
+js/gun.js             1인칭 무기 6종 + 결투용 리볼버 (three.js 3D 모델·손, 셀 셰이딩·먹선, 재장전·펌프·충전 연출)
 js/outlaw.js          혼자 결투의 총잡이 로봇 10명 (three.js 3D 모델·동작·표정, 방 밝기에 맞춘 조명)
 js/gun2d.js           WebGL이 안 될 때 쓰는 2D 권총 (img/gun.svg)
+js/comic.js           만화 표현 도구 (효과음 글자, 집중선, 먹선, 망점, 폭발)
+js/toon.js            카메라 화면을 만화처럼 바꾸는 필터 (WebGL)
+js/toonmat.js         총과 로봇의 셀 셰이딩 재질과 외곽선
 js/audio.js           효과음·BGM (WebAudio로 실시간 합성)
 js/pose.js            사람 몸 인식 (MediaPipe Pose Landmarker)
 js/net.js             1:1 P2P 연결 (PeerJS / WebRTC)
@@ -119,4 +126,5 @@ lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, three.js r17
 - MediaPipe Tasks Vision / Pose Landmarker 모델: Apache License 2.0 (Google)
 - PeerJS: MIT License (`lib/peerjs.LICENSE`)
 - three.js: MIT License (`lib/three/LICENSE`)
+- 글꼴 Bangers, Black Han Sans, Noto Sans KR, Oswald: SIL Open Font License 1.1 (Google Fonts에서 불러옴)
 - "발사!" 음성(`audio/fire.wav`): Supertone의 Supertonic 3 모델(OpenRAIL-M)로 만든 합성 음성

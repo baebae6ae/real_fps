@@ -3,6 +3,7 @@
 import * as THREE from '../lib/three/three.module.min.js';
 import { RoundedBoxGeometry } from '../lib/three/RoundedBoxGeometry.js';
 import { mergeGeometries } from '../lib/three/BufferGeometryUtils.js';
+import { toon, flat, createInk } from './toonmat.js';
 
 const PI = Math.PI, TAU = PI * 2;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -23,39 +24,6 @@ export const OUTLAWS = [
   { id: 'cain', name: '번개손 카인', en: 'QUICKHAND CAIN', ms: 770, prize: 10000, say: '내 손을 본 사람은 없다.', eye: 'cross', glow: 0x50ffd0, metal: 0x22262a, cloth: 0x0f3a3a, trim: 0x30c0a0, coat: 'poncho', hat: [0.27, 0.055, 0.14, 0.1], slim: 1.02, tall: 1.05 },
   { id: 'zero', name: '석양의 제로', en: 'SUNDOWN ZERO', ms: 700, prize: 20000, say: '해가 지기 전에 끝내자.', eye: 'cross', glow: 0xff5a1a, metal: 0x17151a, cloth: 0x5a0d10, trim: 0xe8a028, coat: 'duster', hat: [0.34, 0.06, 0.17, 0.11], slim: 1.12, tall: 1.16, horns: 1, boss: 1 },
 ];
-
-// ---------------------------------------------------------------- textures: worn metal and coarse cloth
-function noiseTex(size, paint) {
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  const x = c.getContext('2d'); paint(x, size);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-  return t;
-}
-function wornTex(rust) {
-  const t = noiseTex(256, (x, s) => {
-    x.fillStyle = '#d8d8d8'; x.fillRect(0, 0, s, s);
-    for (let i = 0; i < 260; i++) {
-      const r = 4 + Math.random() ** 3 * 46, px = Math.random() * s, py = Math.random() * s, d = Math.random() < 0.6;
-      for (const ox of [0, -s, s]) for (const oy of [0, -s, s]) {
-        const g = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, r);
-        const c = rust && d ? '96,44,18' : d ? '60,58,60' : '250,248,240';
-        g.addColorStop(0, `rgba(${c},${0.22 + rust * 0.2})`); g.addColorStop(1, `rgba(${c},0)`);
-        x.fillStyle = g; x.fillRect(px + ox - r, py + oy - r, r * 2, r * 2);
-      }
-    }
-    x.strokeStyle = 'rgba(255,255,255,.5)';
-    for (let i = 0; i < 70; i++) { x.lineWidth = 0.4 + Math.random(); const a = Math.random() * TAU, l = 6 + Math.random() * 34, px = Math.random() * s, py = Math.random() * s; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * l, py + Math.sin(a) * l); x.stroke(); }
-  });
-  t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-function clothTex() {
-  const t = noiseTex(256, (x, s) => {
-    x.fillStyle = '#cfcac2'; x.fillRect(0, 0, s, s);
-    for (let i = 0; i < s; i += 2) { x.fillStyle = `rgba(0,0,0,${0.1 + Math.random() * 0.16})`; x.fillRect(i, 0, 1, s); x.fillRect(0, i, s, 1); }
-    for (let i = 0; i < 90; i++) { const r = 10 + Math.random() * 40, px = Math.random() * s, py = Math.random() * s, g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(${Math.random() < 0.5 ? '40,30,20' : '255,235,205'},.16)`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); }
-  });
-  t.colorSpace = THREE.SRGBColorSpace; t.repeat.set(3, 2); return t;
-}
 
 // ---------------------------------------------------------------- building
 const add = (g, mat, p, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = m.receiveShadow = !mat.isMeshBasicMaterial; p.add(m); return m; };
@@ -114,14 +82,15 @@ function revolver(M) {
   return { g, mz };
 }
 
-function build(o, TX) {
-  const std = (color, metalness, roughness, e = {}) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...e });
-  const worn = o.rust ? TX.rust : TX.worn;
+function build(o) {
+  // the palette is pushed towards poster colours: brighter and more saturated than the real material would be
+  const pop = (c, l = 1.25) => { const q = new THREE.Color(c), h = q.getHSL({}); return q.setHSL(h.h, Math.min(1, h.s * 1.35), clamp(h.l * l + 0.05, 0.1, 0.86)); };
+  const T = (c, e = {}) => toon(c, { far: 7, ...e });
   const M = {
-    metal: std(o.metal, 0.72, 0.44, { map: worn, bumpMap: worn, bumpScale: 0.6 }), steel: std(0x858b94, 0.85, 0.32, { map: TX.worn }), dark: std(0x1b1c20, 0.55, 0.55),
-    trim: std(o.trim, 0.8, 0.34, { map: TX.worn }), leather: std(0x3a2214, 0.05, 0.62, { map: TX.cloth }),
-    cloth: std(o.cloth, 0, 0.92, { map: TX.cloth, bumpMap: TX.cloth, bumpScale: 1.2, side: THREE.DoubleSide }), hat: std(new THREE.Color(o.cloth).multiplyScalar(0.72), 0, 0.88, { map: TX.cloth, side: THREE.DoubleSide }),
-    glow: new THREE.MeshBasicMaterial({ color: o.glow, toneMapped: false }),
+    metal: T(pop(o.metal, 1.35), { gloss: 0.6, metal: 0.45 }), steel: T(0xb6c0d2, { gloss: 0.6, metal: 0.8 }), dark: T(0x2c2e3c),
+    trim: T(pop(o.trim, 1.35), { gloss: 0.7, metal: 0.4 }), leather: T(0x7a4423, { gloss: 0.3 }),
+    cloth: T(pop(o.cloth, 1.5), { side: THREE.DoubleSide }), hat: T(pop(o.cloth, 1.1), { side: THREE.DoubleSide }),
+    glow: flat(o.glow, { far: 7 }),
   };
   const s = o.slim, root = new THREE.Group(), B = { root };
   const fall = B.fall = joint(root, 0, 0, 0);                    // tips over backwards from the heels
@@ -178,7 +147,7 @@ function build(o, TX) {
   }
   // neck, bandana, head
   add(cyl(0.045, 0.055, 0.12, 14), M.steel, chest, 0, 0.4, 0);
-  add(new THREE.TorusGeometry(0.075, 0.03, 10, 26), o.coat === 'poncho' ? M.hat : new THREE.MeshStandardMaterial({ color: o.trim, roughness: 0.9, map: TX.cloth }), chest, 0, 0.39, 0.0, PI / 2 + 0.12);
+  add(new THREE.TorusGeometry(0.075, 0.03, 10, 26), o.coat === 'poncho' ? M.hat : T(pop(o.trim, 1.2)), chest, 0, 0.39, 0.0, PI / 2 + 0.12);
   const head = B.head = joint(chest, 0, 0.445, 0); head.scale.setScalar(1.14);
   const sk = add(ball(0.112), M.metal, head, 0, 0.11, -0.005); sk.scale.set(0.92, 1.12, 1);
   add(box(0.15, 0.1, 0.13, 0.32), M.metal, head, 0, 0.03, 0.03); add(box(0.172, 0.055, 0.12, 0.3), M.dark, head, 0, 0.108, 0.052);
@@ -190,7 +159,7 @@ function build(o, TX) {
   else if (o.eye === 'mono') { add(new THREE.TorusGeometry(0.034, 0.009, 8, 26), M.trim, head, 0, 0.11, 0.114); add(new THREE.CircleGeometry(0.026, 24), M.glow, B.eyes, 0, 0, 0.003); add(new THREE.CircleGeometry(0.009, 16), M.dark, B.eyes, 0, 0, 0.005); }
   else { add(box(0.14, 0.013, 0.008, 0.4), M.glow, B.eyes); add(box(0.013, 0.075, 0.008, 0.4), M.glow, B.eyes, 0, -0.018, 0.001); }
   if (o.horns) for (const d of [-1, 1]) add(new THREE.ConeGeometry(0.018, 0.12, 10), M.trim, head, d * 0.125, 0.15, 0, 0, 0, -d * 1.0);
-  if (o.cigar) { add(cyl(0.008, 0.008, 0.075, 8), M.leather, head, 0.04, 0.0, 0.13, PI / 2 - 0.15, 0, -0.35); add(ball(0.009), new THREE.MeshBasicMaterial({ color: 0xff6a20, toneMapped: false }), head, 0.052, -0.006, 0.168); }
+  if (o.cigar) { add(cyl(0.008, 0.008, 0.075, 8), M.leather, head, 0.04, 0.0, 0.13, PI / 2 - 0.15, 0, -0.35); add(ball(0.009), flat(0xff6a20, { far: 7 }), head, 0.052, -0.006, 0.168); }
   const hat = B.hat = joint(head, 0, 0.165, -0.008); 
   add(hatGeo(o.hat, o.bowler), M.hat, hat); add(cyl(0.1275, 0.1345, 0.032, 40, true), M.trim, hat, 0, 0.026, 0);
   // arms
@@ -232,20 +201,12 @@ export const STAGE = { W2: 1.2, Y0: -0.4, Y1: 2.6, dist: 3.4, eye: 1.4 };
 export function createOutlaw() {
   const cv = document.createElement('canvas');
   let R;
-  try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, premultipliedAlpha: true }); } catch (e) { return null; }
-  R.toneMapping = THREE.ACESFilmicToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.setClearColor(0, 0);
+  try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: true, premultipliedAlpha: true }); } catch (e) { return null; }
+  const ink = createInk(R); R.shadowMap.enabled = true; R.setClearColor(0, 0);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), bust = new THREE.PerspectiveCamera(21, 0.8, 0.1, 10);
-  const TX = { worn: wornTex(0), rust: wornTex(1), cloth: clothTex() };
-  // a dusky street for reflections: dark ground, bright horizon, soft window lights
-  const pm = new THREE.PMREMGenerator(R), es = new THREE.Scene();
-  const sky = noiseTex(128, (x, s) => { const g = x.createLinearGradient(0, 0, 0, s); g.addColorStop(0, '#8b95a5'); g.addColorStop(0.42, '#c9c0b4'); g.addColorStop(0.5, '#f0d8b4'); g.addColorStop(0.54, '#4a4038'); g.addColorStop(1, '#15120f'); x.fillStyle = g; x.fillRect(0, 0, s, s); });
-  sky.colorSpace = THREE.SRGBColorSpace; es.add(new THREE.Mesh(new THREE.SphereGeometry(5, 24, 16), new THREE.MeshBasicMaterial({ map: sky, side: THREE.BackSide })));
-  for (const [x, y, z, w, h, c] of [[-3, 2.6, 2.6, 1.6, 2, 5], [3.4, 1.4, 1, 0.8, 2.4, 3], [0, 4, -1, 2.5, 1.4, 3]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c, c * 0.95, c * 0.86), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 1, 0); es.add(m); }
-  scene.environment = pm.fromScene(es, 0.03).texture;
-  const key = new THREE.DirectionalLight(0xfff0dc, 3.6); key.position.set(-2.2, 4, 3); key.target.position.set(0, 1, 0); key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -1.4, right: 1.4, top: 1.6, bottom: -1.6, near: 1, far: 9 }); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.012; key.shadow.radius = 5;
-  const rim = new THREE.DirectionalLight(0xffb070, 1.7); rim.position.set(2.4, 2.4, -3);
-  const mzl = new THREE.PointLight(0xffb050, 0, 4); scene.add(key, key.target, rim, mzl);
+  const key = new THREE.DirectionalLight(0xffffff, 1); key.position.set(-2.2, 4, 3); key.target.position.set(0, 1, 0); key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -1.4, right: 1.4, top: 1.6, bottom: -1.6, near: 1, far: 9 }); key.shadow.bias = -0.002; key.shadow.normalBias = 0.03;
+  const mzl = new THREE.PointLight(0xffb050, 0, 4); scene.add(key, key.target, mzl);
   // match the brightness and tint of the room
   const pc = document.createElement('canvas'); pc.width = pc.height = 8; const px = pc.getContext('2d', { willReadFrequently: true });
   let amb = [0.45, 0.45, 0.45], ambT = 0;
@@ -254,7 +215,7 @@ export function createOutlaw() {
     try { px.drawImage(src, 0, 0, 8, 8); const d = px.getImageData(0, 0, 8, 8).data, s = [0, 0, 0]; for (let i = 0; i < 256; i++) if (i % 4 < 3) s[i % 4] += d[i] / 16320; if (s[0] + s[1] + s[2] > 0.01) amb = amb.map((v, i) => lerp(v, s[i], 0.5)); } catch (e) { /* no frame yet */ }
   }
   let B = null, spec = null; const v = new THREE.Vector3();
-  function set(o) { if (B) { scene.remove(B.root); B.dispose(); } spec = o; B = build(o, TX); scene.add(B.root); }
+  function set(o) { if (B) { scene.remove(B.root); B.dispose(); } spec = o; B = build(o); scene.add(B.root); }
 
   // s: { t, draw: 0..1 (gun coming up), shot: s since their shot or -1, hit: s since they were hit or -1, won: s or -1, tense: 0..1 }
   function pose(s) {
@@ -290,19 +251,19 @@ export function createOutlaw() {
     const W = Math.round(clamp(px1, 200, 1000)), H = Math.round(W * (STAGE.Y1 - STAGE.Y0) / (2 * STAGE.W2));
     if (cv.width !== W || cv.height !== H) R.setSize(W, H, false);
     pose(s);
-    const lum = (amb[0] + amb[1] + amb[2]) / 3, ex = clamp(0.72 + lum * 1.3, 0.8, 1.7), m = lum + 0.08;
-    R.toneMappingExposure = ex; key.color.setRGB(...amb.map(c => lerp(1, (c + 0.08) / m, 0.65)));
-    if (s.shot >= 0 && s.shot < 0.09) { B.root.updateMatrixWorld(true); B.mz.getWorldPosition(mzl.position); mzl.position.z += 0.15; mzl.intensity = 9; } else mzl.intensity = 0;
+    const lum = (amb[0] + amb[1] + amb[2]) / 3, m = Math.max(0.06, ...amb), q = lerp(0.82, 1.06, clamp(lum * 2, 0, 1));
+    ink.tint.set(...amb.map(c => lerp(1, c / m, 0.18) * q));
+    if (s.shot >= 0 && s.shot < 0.09) { B.root.updateMatrixWorld(true); B.mz.getWorldPosition(mzl.position); mzl.position.z += 0.15; mzl.intensity = 2; } else mzl.intensity = 0;
     const n = 0.5, k = n / STAGE.dist; cam.position.set(0, STAGE.eye, STAGE.dist); cam.near = n; cam.far = 12;
     cam.projectionMatrix.makePerspective(-STAGE.W2 * k, STAGE.W2 * k, (STAGE.Y1 - STAGE.eye) * k, (STAGE.Y0 - STAGE.eye) * k, n, 12); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    R.render(scene, cam);
+    ink.render(scene, cam, { line: clamp(W / 330, 1.1, 2.8), dpr: clamp(W / 420, 1, 2) });
   }
   // wanted-poster portrait into a 2D canvas
   function portrait(c) {
     pose({ t: 1.2, draw: 0, shot: -1, hit: -1, won: -1, tense: 0 });
-    const w = c.width, h = c.height; R.setSize(w, h, false); R.toneMappingExposure = 1.7; mzl.intensity = 0; key.color.set(0xffffff);
+    const w = c.width, h = c.height; R.setSize(w, h, false); mzl.intensity = 0; ink.tint.set(1.06, 1.04, 1);
     const y = 1.72 * spec.tall; bust.aspect = w / h; bust.position.set(-0.6, y - 0.12, 2.75); bust.lookAt(0, y - 0.02, 0); bust.updateProjectionMatrix();
-    R.render(scene, bust); const x = c.getContext('2d'); x.clearRect(0, 0, w, h); x.drawImage(cv, 0, 0);
+    ink.render(scene, bust, { line: w / 130, dpr: w / 260 }); const x = c.getContext('2d'); x.clearRect(0, 0, w, h); x.drawImage(cv, 0, 0);
   }
   const at = (o, x = 0, y = 0, z = 0) => { o.localToWorld(v.set(x, y, z)); return [v.x, v.y, v.z]; };
   // world positions the game needs: pose landmarks (MediaPipe numbering) and the muzzle

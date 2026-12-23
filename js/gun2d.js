@@ -21,7 +21,19 @@ export function createGun() {
   function raster(k) {
     const c = document.createElement('canvas');
     c.width = Math.ceil(SW * k); c.height = Math.ceil(SH * k);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const x = c.getContext('2d'), w = c.width, h = c.height; x.drawImage(img, 0, 0, w, h);
+    // same comic treatment as the 3D guns: few flat tones, strong colour, ink outline
+    try {
+      const d = x.getImageData(0, 0, w, h), p = d.data;
+      for (let i = 0; i < p.length; i += 4) {
+        const m = (p[i] * 0.3 + p[i + 1] * 0.6 + p[i + 2] * 0.1) || 1, q = (Math.round(Math.pow(m / 255, 0.7) * 4) / 4 * 235 + 14) / m;
+        for (let j = 0; j < 3; j++) p[i + j] = Math.max(0, Math.min(255, (m + (p[i + j] - m) * 1.5) * q));
+        p[i + 3] = p[i + 3] > 120 ? 255 : 0;
+      }
+      x.putImageData(d, 0, 0);
+      const s = document.createElement('canvas'); s.width = w; s.height = h; const y = s.getContext('2d'); y.drawImage(c, 0, 0); y.globalCompositeOperation = 'source-in'; y.fillStyle = '#0b0912'; y.fillRect(0, 0, w, h);
+      x.globalCompositeOperation = 'destination-over'; for (let i = 0; i < 12; i++) x.drawImage(s, Math.cos(i * 0.524) * 5 * k, Math.sin(i * 0.524) * 5 * k);
+    } catch (e) { /* plain sprite */ }
     cache = c; cacheK = k;
   }
 
@@ -56,29 +68,12 @@ export function createGun() {
     const rgb = col.map(v => v | 0).join(',');
     const pulse = 0.75 + 0.25 * Math.sin(s.t * 6);
 
-    ctx.globalCompositeOperation = 'lighter';
+    const dot = (x, y, r, c) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = '#0b0912'; ctx.fill(); ctx.beginPath(); ctx.arc(x, y, r * 0.66, 0, 7); ctx.fillStyle = c; ctx.fill(); };
     ctx.lineCap = 'round';
-    for (const [[x0, y0], [x1, y1]] of ENERGY) {
-      ctx.strokeStyle = `rgba(${rgb},${0.18 * pulse})`; ctx.lineWidth = 9;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      ctx.strokeStyle = `rgba(${rgb},${0.85 * pulse})`; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    }
-    // emitter core
-    const eg = ctx.createRadialGradient(300, 159, 0, 300, 159, 26 + s.flash * 30);
-    eg.addColorStop(0, `rgba(255,255,255,${0.55 + s.flash * 0.45})`);
-    eg.addColorStop(0.3, `rgba(${rgb},${0.55 * pulse + s.flash * 0.4})`);
-    eg.addColorStop(1, `rgba(${rgb},0)`);
-    ctx.fillStyle = eg; ctx.fillRect(250, 110, 100, 100);
-    // tritium sight dots + fluorescent front post
-    for (const [x, y] of [[264, 246], [336, 246]]) {
-      const g = ctx.createRadialGradient(x, y, 0, x, y, 9);
-      g.addColorStop(0, 'rgba(200,255,170,1)'); g.addColorStop(0.35, 'rgba(120,255,80,.8)'); g.addColorStop(1, 'rgba(120,255,80,0)');
-      ctx.fillStyle = g; ctx.fillRect(x - 9, y - 9, 18, 18);
-    }
-    const fg = ctx.createRadialGradient(300, 128, 0, 300, 128, 16);
-    fg.addColorStop(0, 'rgba(255,170,60,.7)'); fg.addColorStop(1, 'rgba(255,120,0,0)');
-    ctx.fillStyle = fg; ctx.fillRect(284, 112, 32, 32);
+    for (const [[x0, y0], [x1, y1]] of ENERGY) for (const [c, w] of [['#0b0912', 9], [`rgb(${rgb})`, 5], ['#fff', 1.6]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
+    dot(300, 159, 13 + s.flash * 14, s.flash > 0.3 ? '#fff' : `rgb(${rgb})`);
+    for (const [x, y] of [[264, 246], [336, 246]]) dot(x, y, 6, '#7dff2e');
+    dot(300, 128, 7, '#ff7a00');
     for (const [x, y] of RAIL_LIGHTS) {
       ctx.fillStyle = `rgba(${rgb},${0.5 + 0.5 * pulse})`;
       ctx.fillRect(x - 3, y - 1.5, 6, 3);
@@ -89,26 +84,15 @@ export function createGun() {
     for (let i = 0; i < bars; i++) {
       const on = i < filled;
       const c = s.overheated ? rgb : s.od ? '255,60,80' : i >= bars - 2 ? '255,150,40' : '110,255,150';
-      ctx.fillStyle = `rgba(${c},${on ? 0.9 : 0.1})`;
+      ctx.fillStyle = on ? `rgb(${c})` : '#2d2440';
       ctx.fillRect(252 + i * 10, 302, 7, 19);
     }
-    ctx.globalCompositeOperation = 'source-over';
     ctx.font = '700 9px "Oswald",Arial,sans-serif';
     ctx.fillStyle = s.overheated ? `rgba(${rgb},1)` : s.od ? 'rgba(255,90,100,1)' : 'rgba(140,255,170,.9)';
     ctx.textAlign = 'left';
     ctx.fillText(s.overheated ? 'RELOAD' : s.od ? 'LIMIT' : 'PLASMA', 252, 296);
     ctx.textAlign = 'right';
     ctx.fillText(String(Math.round((1 - heat) * 100)).padStart(3, '0'), 348, 296);
-
-    // muzzle flash light spilling onto the gun
-    if (s.flash > 0) {
-      ctx.globalCompositeOperation = 'lighter';
-      const fr = s.od ? '255,60,80' : '140,255,180';
-      const lg = ctx.createRadialGradient(300, 160, 0, 300, 160, 260);
-      lg.addColorStop(0, `rgba(${fr},${0.4 * s.flash})`); lg.addColorStop(1, `rgba(${fr},0)`);
-      ctx.fillStyle = lg; ctx.fillRect(40, -100, 520, 520);
-      ctx.globalCompositeOperation = 'source-over';
-    }
     ctx.restore();
 
     const dx = (MUZZLE.x - SIGHT.x) * sc, dy = (MUZZLE.y - SIGHT.y) * sc;

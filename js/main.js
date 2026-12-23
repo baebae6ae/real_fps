@@ -3,6 +3,8 @@ import { createGun, RL } from './gun.js';
 import { loadPose, detectPose, poseState } from './pose.js';
 import { Net, netErrorText } from './net.js';
 import { createOutlaw, OUTLAWS, STAGE } from './outlaw.js';
+import { createToon } from './toon.js';
+import * as K from './comic.js';
 
 // ================================================================ utils
 const TAU = Math.PI * 2, PI = Math.PI;
@@ -19,6 +21,8 @@ const vib = ms => { if (G.duel) return; try { navigator.vibrate && navigator.vib
 const body = document.body;
 const cam = $('#cam'), bg = $('#bg'), cv = $('#fx');
 const bctx = bg.getContext('2d'), ctx = cv.getContext('2d');
+const toon = createToon(cam);                              // comic filter over the live camera
+const toonMood = () => G.odActive ? 'od' : !G.duel ? '' : DU.ph === 'lower' || DU.ph === 'hold' ? 'noir' : DU.ph === 'intro' ? 'dusk' : '';
 const D = {
   hud: $('#hud'), timer: $('#timer'), timerMs: $('#timerMs'), score: $('#score'),
   syncFill: $('#syncFill'), syncVal: $('#syncVal'), syncBar: $('.sync-bar'),
@@ -118,11 +122,11 @@ for (const m of Object.values(MODELS)) {
 
 const TYPES = {
   drone: { model: 'bipyr', size: 1.25, hp: 3, shield: 0, dist: [13, 20], approach: 1.2, rgb: [255, 40, 80], edge: '255,90,120',
-    attack: 'bolt', charge: 0.7, cd: [2.6, 4.2], dmg: 7, interrupt: 1, score: 150, name: 'TYPE-γ 偵察體' },
+    attack: 'bolt', charge: 0.7, cd: [2.6, 4.2], dmg: 7, interrupt: 1, score: 150, name: '정찰체 감마' },
   crystal: { model: 'octa', size: 2.3, hp: 7, shield: 8, dist: [20, 28], approach: 0.6, rgb: [40, 170, 255], edge: '120,220,255',
-    attack: 'beam', charge: 2.3, cd: [4.5, 6.5], dmg: 15, interrupt: 5, score: 500, name: 'TYPE-β 結晶體' },
+    attack: 'beam', charge: 2.3, cd: [4.5, 6.5], dmg: 15, interrupt: 5, score: 500, name: '결정체 베타' },
   boss: { model: 'ico', size: 5.6, hp: 220, shield: 60, dist: [36, 36], approach: 0.35, rgb: [235, 230, 245], edge: '255,255,255',
-    attack: 'boss', charge: 2.8, cd: [3.2, 4.4], dmg: 20, interrupt: 16, score: 6000, name: '第七異形體 ORBIS' },
+    attack: 'boss', charge: 2.8, cd: [3.2, 4.4], dmg: 20, interrupt: 16, score: 6000, name: '제7 이형체 오르비스' },
 };
 
 // ================================================================ game state
@@ -134,13 +138,13 @@ const G = {
   od: 0, odActive: false, odT: 0,
   aim: false, aimBlend: 0,
   wave: -1, waveT: 0, waveQueue: [], waveActive: false, betweenT: 0,
-  enemies: [], bolts: [], parts: [], rings: [], pillars: [], texts: [], tracers: [], ebeams: [], cracks: [], portals: [],
+  enemies: [], bolts: [], parts: [], rings: [], pillars: [], texts: [], tracers: [], ebeams: [], cracks: [], portals: [], sfx: [], cut: null,
   shake: 0, flash: 0, flashRGB: [255, 255, 255], hurtFlash: 0, hitstop: 0, slowmo: 0, timeScale: 1,
   hitMarker: 0, hitCrit: false, recoil: 0, gunFlash: 0, sway: { x: 0, y: 0 },
   lockT: 0, lockE: null, beat: 0, boss: null, ended: false,
   // person modes
   kind: null, maxHp: 100, odMax: 7, rstate: null, rT: 0, left: 0, roundNo: 0,
-  foe: { name: 'PILOT', hp: 500, max: 500, od: false, barrier: false }, wins: { me: 0, foe: 0 },
+  foe: { name: '파일럿', hp: 500, max: 500, od: false, barrier: false }, wins: { me: 0, foe: 0 },
   bar: { active: false, t: 0, cd: 0 }, barFlash: 0, persons: [], personLock: null, lockHead: false,
   dmgTotal: 0, heads: 0, kos: 0, menuOpen: false, steam: [], duel: false, holster: 0, twirl: 0,
 };
@@ -153,10 +157,10 @@ const oriLive = () => G.gyroOn && ori.ok && performance.now() - ori.t < 700;
 
 // ================================================================ waves
 const WAVES = [
-  { small: 'WAVE 01', big: '제1파', sub: '정찰형 이형체 접근', list: [['drone', 0], ['drone', 0.8], ['drone', 2.2], ['drone', 4], ['drone', 4.6]] },
-  { small: 'WAVE 02', big: '제2파', sub: '결정형 이형체 출현 — 위상 방벽 확인', list: [['drone', 0], ['crystal', 1.2], ['drone', 2], ['drone', 4.5], ['drone', 5], ['drone', 7]] },
-  { small: 'WAVE 03', big: '제3파', sub: '다수 반응 — 전 방위 경계', list: [['crystal', 0], ['drone', 0.6], ['drone', 1.2], ['crystal', 3.5], ['drone', 5], ['drone', 5.4], ['crystal', 8], ['drone', 9], ['drone', 9.5]] },
-  { boss: true, small: 'FINAL PHASE', big: '제7 이형체', sub: '「ORBIS」 강림', list: [['boss', 0]] },
+  { small: '제1화', big: '습격 개시!', sub: '정찰형 이형체 접근', list: [['drone', 0], ['drone', 0.8], ['drone', 2.2], ['drone', 4], ['drone', 4.6]] },
+  { small: '제2화', big: '방벽을 깨라!', sub: '결정형 이형체 출현 — 위상 방벽 확인', list: [['drone', 0], ['crystal', 1.2], ['drone', 2], ['drone', 4.5], ['drone', 5], ['drone', 7]] },
+  { small: '제3화', big: '포위됐다!', sub: '다수 반응 — 전 방위 경계', list: [['crystal', 0], ['drone', 0.6], ['drone', 1.2], ['crystal', 3.5], ['drone', 5], ['drone', 5.4], ['crystal', 8], ['drone', 9], ['drone', 9.5]] },
+  { boss: true, small: '최종화', big: '제7 이형체', sub: '오르비스 강림!!', list: [['boss', 0]] },
 ];
 
 function startWave(i) {
@@ -171,12 +175,12 @@ function startWave(i) {
     D.warning.classList.remove('hidden');
     Sfx.alarm(7);
     Sfx.setIntensity(2);
-    setMission('WARNING — MASSIVE SIGNAL', true);
+    setMission('경고! 거대 반응!', true);
     setTimeout(() => { D.warning.classList.add('hidden'); showCard(w); }, 3000);
   } else {
     Sfx.setIntensity(i >= 1 ? 1 : 0);
     showCard(w);
-    setMission('KEEP THE TARGET IN VIEW');
+    setMission('이형체를 격파하라!');
   }
 }
 function showCard(w) {
@@ -214,7 +218,7 @@ function spawn(type, opts = {}) {
   if (type === 'boss') {
     G.boss = e;
     D.bossBar.classList.remove('hidden');
-    setMission('BREAK THE BARRIER — DESTROY THE CORE', true);
+    setMission('방벽을 부수고 코어를 쏴라!', true);
   }
   return e;
 }
@@ -268,7 +272,7 @@ function gainOd(v) {
   if (G.odActive) return;
   const was = G.od >= 100;
   G.od = Math.min(100, G.od + v);
-  if (!was && G.od >= 100) { alertText('LIMIT RELEASE READY', '#ff2050'); Sfx.ui(1800); }
+  if (!was && G.od >= 100) { alertText('한계 돌파 준비 완료!', '#ff2050'); Sfx.ui(1800); }
 }
 
 function fire(k = 1) {
@@ -322,7 +326,7 @@ function killBolt(b) {
   b.alive = false;
   sparks(b, '255,140,60', 16, 10);
   G.rings.push({ x: b.x, y: b.y, z: b.z, r0: 0.2, r1: 2.2, t: 0, life: 0.3, rgb: '255,140,60', w: 3 });
-  addText(b.x, b.y, b.z, 'INTERCEPT', '#ffb21a', 14, 0.6);
+  addText(b.x, b.y, b.z, '요격!', '#ffb21a', 14, 0.6);
   G.score += 80; addCombo(); gainOd(3); G.hits++;
   Sfx.hit(false);
   G.hitMarker = 0.14; G.hitCrit = false;
@@ -354,6 +358,16 @@ function shotFx(od, k = 1) {
   G.punch = Math.max(G.punch, F.punch * q); G.speed = Math.max(G.speed, F.speed * q);
   if (F.flash) { G.flash = Math.max(G.flash, F.flash * q); G.flashRGB = rgb; }
   G.hitstop = Math.max(G.hitstop, F.stop * q);
+  // the shot written into the picture, beside the barrel
+  const mz = gun.out.muzzle, wx = clamp(mz.x - W * 0.3, W * 0.2, W * 0.8), wy = clamp(mz.y + H * 0.13, H * 0.6, H * 0.76);
+  switch (WP.fx) {
+    case 'lance': boom(wx, wy, '콰아앙!', 60, { col: '#19e0a0' }); break;
+    case 'rail': boom(wx, wy, k > 0.6 ? '쿠콰앙!!' : '파앙!', lerp(36, 66, k), { col: '#2fa8ff', life: 0.7 }); break;
+    case 'pellet': boom(wx, wy, '쾅!', 76, { col: '#ff8a00', hot: '#ffd91a' }); break;
+    case 'missile': boom(wx, wy, '슈웅!', 46, { col: '#fff', hot: '#ffb21a', vx: 120, vy: -90 }); break;
+    case 'magnum': boom(W * 0.27, H * 0.75, '타앙!!', 92, { col: '#ff7a00', hot: '#ffd91a', life: 0.8, jit: 3 }); break;
+    default: if (G.shotN % 3 === 1) boom(wx + rand(-20, 20), wy + rand(-24, 24), od ? '투콰!' : ['탕!', '타탕!', '투둥!'][(G.shotN / 3 | 0) % 3], 34, { col: od ? '#ff3b62' : '#5dff7a', life: 0.32 });
+  }
   switch (WP.fx) {
     case 'lance': Sfx.snipe(od); vib(od ? [45, 25, 20] : [35, 25, 12]); break;
     case 'rail': Sfx.rail(k, od); vib(k > 0.6 ? [Math.round(20 + 35 * k), 20, 20] : 15); break;
@@ -505,6 +519,7 @@ function arcTick(WP) {
   if (arcSnd) arcSnd.set(!!tg);
   if (!tg) { G.arc.id = 0; return; }
   if (Math.random() < 0.5) Sfx.zap();
+  if (G.shots % 7 === 1) boom(W * rand(0.24, 0.34), H * rand(0.6, 0.72), ['파지직!', '찌릿!', '파직!'][(G.shots / 7 | 0) % 3], 40, { col: od ? '#ff3b62' : '#8f9bff', life: 0.5, jit: 4 });
   if (tg.p) {
     const p = tg.p;
     G.arc.id = p.id || 0;
@@ -631,7 +646,7 @@ function updateMissiles(dt) {
 function missileImpact(ms, WP, person) {
   const x = ms.tx, y = ms.ty;
   Sfx.impact(false);
-  impactFx(x, y, 'missile', ms.od, 1);
+  impactFx(x, y, 'missile', ms.od, 1); boom(x - W * 0.18, y - H * 0.11, '쾅!!', 58, { col: '#ff5a1a', hot: '#ffd91a' });
   G.shake = Math.max(G.shake, 11); G.punch = Math.max(G.punch, 0.35);
   if (person) {
     const wp = unproject(x, y, 5);
@@ -639,7 +654,7 @@ function missileImpact(ms, WP, person) {
     let h = hitPerson(x, y);
     if (h && !seen(h.p)) h = null;                               // nobody is really there any more
     if (!h && ms.lock && !ms.lost && ms.lock.p) h = { p: ms.lock.p, head: false };
-    if (!h && ms.lost) addText(wp.x, wp.y + 0.25, wp.z, 'EVADED', '#9fb4c8', 18, 0.7, 0.4);
+    if (!h && ms.lost) addText(wp.x, wp.y + 0.25, wp.z, '빗나감', '#9fb4c8', 18, 0.7, 0.4);
     if (h) personDamage({ ...h, head: false }, WP.body * (ms.od ? 2 : 1), x, y, { blast: true });
     return;
   }
@@ -692,7 +707,7 @@ function updateReload(dt) {
   G.rl += dt / WP.reload;
   const p = G.rl;
   for (const [at, fn] of CUES[G.duel ? 'revolver' : G.weapon] || []) if (p0 < at && p >= at) fn();
-  if (p0 < RL.eject && p >= RL.eject) { Sfx.magOut(); vib(25); G.shake = Math.max(G.shake, 7); }
+  if (p0 < RL.eject && p >= RL.eject) { Sfx.magOut(); boom(W * 0.28, H * 0.74, '팅!', 34, { col: '#ffb21a' }); vib(25); G.shake = Math.max(G.shake, 7); }
   if (p0 < RL.seat && p >= RL.seat) {
     G.ammo = WP.mag;
     Sfx.magIn(); vib([20, 20, 45]);
@@ -701,7 +716,7 @@ function updateReload(dt) {
     G.punch = Math.max(G.punch, 0.35); G.rlFlash = 1;
   }
   if (p0 < RL.rack && p >= RL.rack) {
-    Sfx.rack(); vib([30, 30, 15]);
+    Sfx.rack(); boom(W * 0.44, H * 0.35, '찰칵!!', 50, { col: '#fff', hot: null, rot: 0.08 }); vib([30, 30, 15]);
     G.shake = Math.max(G.shake, 12); G.recoil = Math.min(2, G.recoil + 0.6);
     G.punch = Math.max(G.punch, 0.6); G.speed = Math.max(G.speed, 0.45); G.flash = Math.max(G.flash, 0.07); G.flashRGB = G.odActive ? [255, 60, 80] : WP.rgb;
   }
@@ -729,16 +744,16 @@ function hitEnemy(e, sx, sy, dmg, soft = false) {
       e.shield = 0;
       burst(e.x, e.y, e.z, 30, { kind: 'hex', speed: [T.size * 2, T.size * 7], life: [0.5, 1.1], size: [T.size * 0.18, T.size * 0.35], rgb: '255,160,40', drag: 1.5 });
       G.rings.push({ x: e.x, y: e.y, z: e.z, r0: T.size, r1: T.size * 5, t: 0, life: 0.6, rgb: '255,160,40', w: 6, hex: true, rot: 0 });
-      Sfx.shieldBreak();
+      Sfx.shieldBreak(); boom(e.sx, e.sy, '쨍그랑!!', 58, { col: '#ffc21a', hot: '#fff', life: 0.7 });
       G.shake = Math.max(G.shake, 10); G.flash = 0.25; G.flashRGB = [255, 150, 40];
-      addText(e.x, e.y + T.size * 1.6, e.z, 'BARRIER BREAK', '#ffb21a', 22, 1.1);
-      if (e.type === 'boss') { alertText('CORE EXPOSED', '#ff2050'); D.bossState.textContent = 'CORE EXPOSED — FIRE!'; }
+      addText(e.x, e.y + T.size * 1.6, e.z, '방벽 파괴!', '#ffb21a', 22, 1.1);
+      if (e.type === 'boss') { alertText('코어 노출! 쏴라!', '#ff2050'); D.bossState.textContent = '코어 노출 — 지금 쏴라!'; }
       gainOd(8);
     }
   } else {
     e.hp -= d; e.hitFlash = 1;
     sparks(wp, soft ? '170,180,255' : crit ? '255,230,120' : '200,240,255', soft ? 4 : crit ? 18 : 10, crit ? 16 : 12);
-    if (!soft || Math.random() < 0.4) addText(wp.x + rand(-0.4, 0.4), wp.y + 0.3, wp.z, (crit ? 'CRIT ' : '') + Math.round(d * 37), crit ? '#ffcf3a' : soft ? '#b8c0ff' : '#ffffff', soft ? 12 : crit ? 22 : 15, 0.5);
+    if (!soft || Math.random() < 0.4) addText(wp.x + rand(-0.4, 0.4), wp.y + 0.3, wp.z, (crit ? '치명타 ' : '') + Math.round(d * 37), crit ? '#ffcf3a' : soft ? '#b8c0ff' : '#ffffff', soft ? 12 : crit ? 22 : 15, 0.5);
     if (!soft) Sfx.hit(crit);
     G.hitMarker = 0.14; G.hitCrit = crit;
     if (crit) vib(8);
@@ -748,7 +763,7 @@ function hitEnemy(e, sx, sy, dmg, soft = false) {
     e.interrupt += d;
     if (e.interrupt >= T.interrupt) {
       e.state = 'hover'; e.cd = rand(T.cd[0], T.cd[1]); e.interrupt = 0;
-      addText(e.x, e.y + T.size * 1.2, e.z, 'INTERRUPT!', '#3ce8ff', 24, 1);
+      addText(e.x, e.y + T.size * 1.2, e.z, '공격 저지!', '#3ce8ff', 24, 1);
       Sfx.interrupt(); G.score += 200; gainOd(6);
     }
   }
@@ -760,8 +775,8 @@ function kill(e) {
   const gain = Math.round(e.T.score * (1 + G.combo * 0.05));
   G.score += gain; G.kills++;
   gainOd(big ? 0 : 12);
-  explosion(e, big);
-  addText(e.x, e.y + e.T.size, e.z, big ? 'TARGET DESTROYED' : 'ELIMINATED', big ? '#ff2050' : '#ff7a00', big ? 34 : 22, 1.4);
+  explosion(e, big); boom(e.sx, e.sy - e.sr * 0.6, big ? '콰아아앙!!!' : '콰앙!', big ? 90 : 52, { col: '#ff3a1a', hot: '#ffd91a', life: big ? 1.6 : 0.7, jit: 3 });
+  addText(e.x, e.y + e.T.size, e.z, big ? '목표 격파!!' : '격파!', big ? '#ff2050' : '#ff7a00', big ? 34 : 22, 1.4);
   addText(e.x, e.y + e.T.size - 1.6, e.z, '+' + gain, '#ffffff', big ? 26 : 18, 1.4);
   if (big) {
     Sfx.bigExplode(); G.slowmo = 2.2; G.hitstop = 0.15; vib([80, 40, 160]);
@@ -779,17 +794,20 @@ function hurt(dmg, srcX, srcY) {
   G.hp = Math.max(0, G.hp - dmg);
   G.hurtFlash = 1; G.shake = Math.max(G.shake, 10 + dmg); G.combo = 0; G.comboT = 0;
   D.combo.classList.remove('on');
+  boom((Math.random() < 0.5 ? 0.24 : 0.74) * W, H * 0.68, dmg > 12 ? '퍼어억!' : '퍽!', dmg > 12 ? 66 : 46, { col: '#ff1f45', hot: '#fff' });
   Sfx.hurt(dmg > 12); vib(dmg > 12 ? [60, 30, 90] : 50);
   body.classList.remove('glitch'); void body.offsetWidth; body.classList.add('glitch');
   if (dmg >= 10) addCrack(clamp(srcX ?? rand(W * 0.2, W * 0.8), W * 0.15, W * 0.85), clamp(srcY ?? rand(H * 0.2, H * 0.7), H * 0.15, H * 0.75));
   if (G.hp <= 0) {
     G.ended = true;
-    alertText('SIGNAL LOST', '#ff2050');
+    alertText('쓰러졌다…', '#ff2050');
     G.slowmo = 1.5;
     G.endAt = 1.8; G.endWin = false;
   }
 }
 function addCrack(x, y) {
+  x = x < W / 2 ? Math.min(x, W * 0.16) : Math.max(x, W * 0.84);      // towards the edges: the opponent stays visible
+  if (G.cracks.length > 1) G.cracks.shift();
   const segs = [];
   const n = 7 + (Math.random() * 4 | 0);
   for (let i = 0; i < n; i++) {
@@ -839,8 +857,8 @@ function updateEnemy(e, dt) {
   }
   if (e.type === 'boss') {
     if (!e.phase2 && e.shield <= 0 && e.hp < e.maxHp * 0.5) {
-      e.phase2 = true; alertText('PHASE 2 — 폭주 반응', '#ff2050'); Sfx.alarm(3); G.shake = 20;
-      D.bossState.textContent = 'BERSERK REACTION';
+      e.phase2 = true; alertText('폭주한다!!', '#ff2050'); Sfx.alarm(3); G.shake = 20;
+      D.bossState.textContent = '폭주 상태';
     }
     e.summonT = (e.summonT ?? 6) - dt;
     if (e.summonT <= 0) {
@@ -858,12 +876,13 @@ function shootBolt(e, speedMul = 1, idx = 0) {
   // aim a little off-axis so bolts curve in from different directions
   const off = (idx % 2 ? 1 : -1) * idx * 0.04;
   G.bolts.push({ x: ox, y: oy, z: oz, vx: -ox / l * sp + off * sp, vy: -oy / l * sp, vz: -oz / l * sp, t: 0, alive: true, size: 0.55, sx: 0, sy: 0, sz: 0, sr: 0, on: false, dmg: e.type === 'boss' ? 8 : e.T.dmg, trail: [] });
-  Sfx.enemyShot();
+  Sfx.enemyShot(); if (e.on) boom(e.sx, e.sy + e.sr * 1.6, '피융!', 24, { col: '#ff5a1a', life: 0.35 });
 }
 function enemyBeam(e, dmg) {
   G.ebeams.push({ e, t: 0, life: 0.45 });
   Sfx.beam();
   project(e.x, e.y, e.z);
+  boom(W * 0.5, H * 0.34, '즈아앙!!', 74, { col: '#ff1f45', hot: '#fff', life: 0.7, jit: 4 });
   hurt(dmg, PJ.x, PJ.y);
   G.flash = 0.5; G.flashRGB = [255, 40, 60];
 }
@@ -944,7 +963,7 @@ function update(dt) {
       G.waveActive = false;
       if (G.wave < WAVES.length - 1) {
         G.betweenT = 1.6;
-        alertText('WAVE CLEAR', '#8cff3a');
+        alertText('전원 격파!!', '#8cff3a');
         G.hp = Math.min(100, G.hp + 15);
         Sfx.ui(1200); setTimeout(() => Sfx.ui(1600), 120);
       }
@@ -981,11 +1000,12 @@ function update(dt) {
     p.x += p.vx * wdt; p.y += p.vy * wdt; p.z += p.vz * wdt; p.rot += p.vr * wdt;
   }
   G.parts = G.parts.filter(p => p.life < p.max);
-  for (const arr of ['rings', 'pillars', 'texts', 'tracers', 'ebeams', 'cracks', 'portals', 'steam']) {
+  for (const arr of ['rings', 'pillars', 'texts', 'tracers', 'ebeams', 'cracks', 'portals', 'steam', 'sfx']) {
     if (!G[arr]) continue;
-    for (const o of G[arr]) o.t += arr === 'tracers' || arr === 'cracks' || arr === 'steam' ? dt : wdt;
+    for (const o of G[arr]) o.t += arr === 'tracers' || arr === 'cracks' || arr === 'steam' || arr === 'sfx' ? dt : wdt;
     G[arr] = G[arr].filter(o => o.t < o.life);
   }
+  if (G.cut) G.cut.t += dt;
 
   G.shake = damp(G.shake, 0, 9, dt);
   G.flash = Math.max(0, G.flash - dt * 3);
@@ -1029,7 +1049,7 @@ function updateHud() {
   if (hudCache.ast !== st) {
     hudCache.ast = st;
     D.ammo.className = 'ammo ' + st;
-    D.ammoLbl.textContent = { rl: 'RELOADING', ok: 'LOCKED', inf: 'LIMIT ∞', empty: 'EMPTY', low: 'LOW AMMO', '': 'AMMO' }[st];
+    D.ammoLbl.textContent = { rl: '장전 중', ok: '장전!', inf: '무한!!', empty: '비었다!', low: '부족!', '': '총알' }[st];
     D.reload.classList.toggle('need', st === 'low' || st === 'empty');
   }
   D.reload.classList.toggle('busy', G.rl >= 0);
@@ -1045,7 +1065,7 @@ function updateHud() {
     }
     if (G.kind === 'solo') setTxt(D.vbMeVal, 'vdmg', 'DMG ' + G.dmgTotal.toLocaleString());
     const sec = Math.ceil(Math.max(0, G.left));
-    setTxt(D.vbTime, 'vt', !G.duel ? String(sec) : DU.ph === 'draw' ? ((performance.now() - DU.goT) / 1000).toFixed(1) : '決');
+    setTxt(D.vbTime, 'vt', !G.duel ? String(sec) : DU.ph === 'draw' ? ((performance.now() - DU.goT) / 1000).toFixed(1) : 'VS');
     D.vbTime.classList.toggle('hurry', G.rstate === 'fight' && !G.duel && sec <= 10);
     const fhp = Math.max(0, Math.ceil(G.foe.hp));
     if (hudCache.fhp !== fhp || hudCache.fmax !== G.foe.max) {
@@ -1058,7 +1078,7 @@ function updateHud() {
       const frl = performance.now() < (G.foe.rlUntil || 0);
       if (hudCache.frl !== frl) {
         hudCache.frl = frl;
-        D.vbFoeTag.textContent = frl ? 'RELOADING — 지금이야!' : wpnOf(G.foe.weapon).name + ' · ENEMY';
+        D.vbFoeTag.textContent = frl ? '장전 중 — 지금이야!' : wpnOf(G.foe.weapon).name + ' · 상대';
         D.vbFoeTag.classList.toggle('rl', frl);
       }
     }
@@ -1077,8 +1097,6 @@ function updateHud() {
 }
 
 // ================================================================ rendering
-const fontC = '"Oswald","Arial Narrow",Arial,sans-serif';
-const fontS = '"Noto Serif KR",serif';
 
 function render(dt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -1090,10 +1108,13 @@ function render(dt) {
   const sh = G.shake;
   const shx = (Math.random() - 0.5) * sh, shy = (Math.random() - 0.5) * sh;
   const camZ = view.zoom * (1 + G.recoil * 0.006 + G.punch * 0.045);
-  if (!G.sim) cam.style.transform = `translate(${shx * 0.6}px,${shy * 0.6}px) scale(${camZ})`;
+  if (!G.sim) {
+    cam.style.transform = `translate(${shx * 0.6}px,${shy * 0.6}px) scale(${camZ})`;
+    if (toon.on) { toon.cv.style.transform = cam.style.transform; toon.render(cam, W, H, dt, toonMood()); }
+  }
   if (G.sim) drawSimBg(shx, shy);
-  if (G.hunt) drawHunt(shx * 0.6, shy * 0.6, camZ / view.zoom);
-  else if (G.kind !== 'pve') { updatePersons(dt, shx * 0.6, shy * 0.6, camZ); drawPersons(); }
+  if (G.hunt) { drawHunt(shx * 0.6, shy * 0.6, camZ / view.zoom); snapCut(camZ); }
+  else if (G.kind !== 'pve') { updatePersons(dt, shx * 0.6, shy * 0.6, camZ); snapCut(camZ); drawPersons(); }
 
   ctx.save();
   ctx.translate(shx, shy);
@@ -1133,99 +1154,125 @@ function render(dt) {
   drawSpeedLines();
   drawOwnBarrier();
   drawScreenFx();
+  drawSfx();
+  drawCut();
 }
 
 
+// ---------------- comic drawing helpers (shapes themselves live in comic.js)
+const UU = () => Math.min(W, H) / 400;
+const flatC = K.tone;
+// three nested flat colours make every beam, dart and flame
+function beam(x0, y0, x1, y1, w0, w1, rgb, o = 2.4) {
+  if (Math.max(w0, w1) < 0.8) return;
+  ctx.lineCap = 'round';
+  K.taper(ctx, x0, y0, x1, y1, w0, w1, flatC(rgb), o);
+  ctx.beginPath(); K.taperPath(ctx, x0, y0, x1, y1, w0 * 0.62, w1 * 0.62); ctx.fillStyle = flatC(rgb, 0.6); ctx.fill();
+  ctx.beginPath(); K.taperPath(ctx, x0, y0, x1, y1, w0 * 0.3, w1 * 0.3); ctx.fillStyle = '#fff'; ctx.fill();
+}
+const ink = (col, w, o = 1.8) => K.inkStroke(ctx, col, w, o);
+function hexPath(x, y, r, rot = 0) {
+  for (let i = 0; i <= 6; i++) {
+    const a = rot + i * Math.PI / 3;
+    i ? ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+  }
+}
+function hexagon(x, y, r, rot = 0) { ctx.beginPath(); hexPath(x, y, r, rot); ctx.closePath(); }
+function easeOutBack(t) { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+const easeOutQ = t => 1 - (1 - t) * (1 - t);
+// tapered spike from the origin along angle a
+function spikeAt(a, l, w) { const c = Math.cos(a), n = Math.sin(a); ctx.moveTo(-n * w, c * w); ctx.lineTo(c * l, n * l); ctx.lineTo(n * w, -c * w); ctx.lineTo(-c * w, -n * w); ctx.closePath(); }
+// printed dots that get bigger towards the screen edge (hurt, LIMIT)
+const edgeCache = {};
+function edgeDots(col, a) {
+  if (a <= 0.02) return;
+  const key = W + 'x' + H; let c = edgeCache[col];
+  if (!c || c.key !== key) {
+    c = edgeCache[col] = document.createElement('canvas'); c.key = key; c.width = W; c.height = H;
+    const x = c.getContext('2d'), st = 15, R = Math.hypot(W, H) / 2; x.fillStyle = col; x.beginPath();
+    for (let j = 0; j * st / 2 < H + st; j++) for (let i = 0; i * st < W + st; i++) {
+      const px = i * st + (j & 1) * st / 2, py = j * st / 2, dx = (px - W / 2) / (W / 2), dy = (py - H / 2) / (H / 2), d = Math.max(Math.abs(dx) ** 3, Math.abs(dy) ** 3, Math.hypot(px - W / 2, py - H / 2) / R * 0.9);
+      const r = st * 0.62 * clamp((d - 0.42) / 0.58, 0, 1); if (r > 0.5) { x.moveTo(px + r, py); x.arc(px, py, r, 0, TAU); }
+    }
+    x.fill();
+  }
+  ctx.globalAlpha = Math.min(1, a); ctx.drawImage(c, 0, 0, W, H); ctx.globalAlpha = 1;
+}
+
+// ---------------- sound effects written into the picture
+// x, y in screen px, size in 1/400 of the short side
+function boom(x, y, txt, size, o = {}) {
+  const u = UU(); if (G.sfx.length > 9) G.sfx.shift();
+  size = Math.min(size, W * 0.84 / (txt.length * 0.86 * u));                    // always fits the page
+  const half = Math.min(W * 0.48, txt.length * size * u * 0.46);
+  G.sfx.push({ x: clamp(x, half, W - half), y: clamp(y, 70, H - 40), txt, size: size * u, t: 0, life: o.life || 0.55, rot: o.rot ?? rand(-0.22, 0.12), col: o.col || '#ffd91a', hot: o.hot === undefined ? '#fff' : o.hot, vx: (o.vx || 0) * u, vy: (o.vy ?? -26) * u, jit: o.jit ?? 1.6 });
+}
+function drawSfx() {
+  for (const s of G.sfx) {
+    const k = s.t / s.life, p = K.popK(k), n = K.twos(G.realT) + s.size;
+    K.letter(ctx, s.txt, s.x + s.vx * s.t + (K.hash(n) - 0.5) * s.jit * 3, s.y + s.vy * s.t + (K.hash(n + 9) - 0.5) * s.jit * 3, s.size * p, { col: s.col, hot: s.hot, rot: s.rot + (K.hash(n + 4) - 0.5) * 0.03 * s.jit });
+  }
+}
+
 const duelQuiet = () => G.duel && DU.ph !== 'draw' && DU.ph !== 'over';
+// people the camera sees: ink brackets, a target around the head and a name plate
 function drawPersons() {
   if (!G.persons.length || duelQuiet()) return;
-  const vs = G.kind === 'versus';
+  const vs = G.kind === 'versus', tick = K.twos(G.realT), u = Math.max(0.9, UU());
   ctx.save();
-  ctx.lineJoin = 'round';
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   for (const p of G.persons) {
     const locked = G.personLock === p;
     ctx.globalAlpha = p.alpha ?? 1;
-    const base = locked ? '255,45,70' : vs ? '255,122,0' : '60,232,255';
-    const b = { x0: clamp(p.box.x0, 4, W - 4), y0: clamp(p.box.y0, 4, H - 4), x1: clamp(p.box.x1, 4, W - 4), y1: clamp(p.box.y1, 4, H - 4) };
+    const base = locked ? '255,42,74' : vs ? '255,150,20' : '40,216,255';
+    const b = { x0: clamp(p.box.x0, 6, W - 6), y0: clamp(p.box.y0, 6, H - 6), x1: clamp(p.box.x1, 6, W - 6), y1: clamp(p.box.y1, 6, H - 6) };
     const bw = b.x1 - b.x0, bh = b.y1 - b.y0;
     if (bw < 8 || bh < 8) continue;
-    ctx.globalCompositeOperation = 'lighter';
-    // enemy limit-release aura
+    const my0 = (b.y0 + b.y1) / 2;
+    // enemy limit release: a crown of flames around them, open in the middle so the player stays visible
     if (vs && G.foe.od) {
-      const r = Math.max(bw, bh) * 0.8;
-      const g = ctx.createRadialGradient(p.cx, p.cy, 0, p.cx, p.cy, r);
-      g.addColorStop(0, 'rgba(255,20,50,.0)'); g.addColorStop(0.6, `rgba(255,20,50,${0.18 + 0.1 * Math.sin(G.realT * 20)})`); g.addColorStop(1, 'rgba(255,20,50,0)');
-      ctx.fillStyle = g; ctx.fillRect(p.cx - r, p.cy - r, r * 2, r * 2);
-    }
-    // skeleton scan
-    ctx.strokeStyle = `rgba(${base},.42)`; ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    for (const [a, c] of BONES) {
-      if (p.pts[a].v < 0.3 || p.pts[c].v < 0.3) continue;
-      ctx.moveTo(p.pts[a].x, p.pts[a].y); ctx.lineTo(p.pts[c].x, p.pts[c].y);
-    }
-    ctx.moveTo(p.neck[0].x, p.neck[0].y); ctx.lineTo(p.neck[1].x, p.neck[1].y);
-    ctx.stroke();
-    ctx.fillStyle = `rgba(${base},.85)`;
-    for (const i of JOINTS) if (p.pts[i].v > 0.4) ctx.fillRect(p.pts[i].x - 2, p.pts[i].y - 2, 4, 4);
-    // head reticle
-    const hl = locked && G.lockHead;
-    ctx.strokeStyle = `rgba(${hl ? '255,210,60' : base},${hl ? 1 : 0.65})`; ctx.lineWidth = hl ? 2.5 : 1.2;
-    hexagon(p.head.x, p.head.y, p.head.r * 1.15, G.realT * 0.8); ctx.stroke();
-    hexagon(p.head.x, p.head.y, p.head.r * 0.55, -G.realT * 1.4); ctx.stroke();
-    // phase barrier around the enemy pilot
-    if (vs && G.foe.barrier) {
-      const rx = bw * 0.62, ry = bh * 0.58, a = 0.35 + 0.25 * Math.sin(G.realT * 18);
-      ctx.save();
-      ctx.beginPath(); ctx.ellipse(p.cx, (b.y0 + b.y1) / 2, rx, ry, 0, 0, TAU); ctx.clip();
-      ctx.strokeStyle = `rgba(255,150,30,${a})`; ctx.lineWidth = 1.4;
-      const hs = Math.max(10, Math.min(rx, ry) * 0.16);
-      ctx.beginPath();
-      for (let yy = -ry - hs; yy < ry + hs; yy += hs * 1.5) for (let xx = -rx - hs; xx < rx + hs; xx += hs * 1.732) {
-        const ox = (Math.round(yy / (hs * 1.5)) & 1) * hs * 0.866;
-        hexPath(p.cx + xx + ox, (b.y0 + b.y1) / 2 + yy, hs * 0.92, Math.PI / 6);
+      const rx = bw * 0.62, ry = bh * 0.56, n = 26;
+      for (const [q, col] of [[1, flatC('255,31,69')], [0.55, '#ffb21a']]) {
+        ctx.beginPath();
+        for (let i = 0; i <= n * 2; i++) { const a = i / (n * 2) * TAU, r = i % 2 ? 1 : 1 + q * (0.16 + 0.22 * K.hash(tick * 3 + i)); ctx[i ? 'lineTo' : 'moveTo'](p.cx + Math.cos(a) * rx * r, my0 + Math.sin(a) * ry * r - (i % 2 ? 0 : 8 * q)); }
+        ctx.closePath(); ctx.ellipse(p.cx, my0, rx * 0.985, ry * 0.985, 0, 0, TAU, true);
+        if (q === 1) { ctx.strokeStyle = K.INK; ctx.lineWidth = 5; ctx.stroke(); }
+        ctx.fillStyle = col; ctx.fill('evenodd');
       }
-      ctx.stroke();
-      ctx.fillStyle = `rgba(255,120,0,${a * 0.25})`; ctx.fillRect(p.cx - rx, b.y0, rx * 2, bh);
-      ctx.restore();
-      ctx.strokeStyle = `rgba(255,170,40,${a + 0.3})`; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.ellipse(p.cx, (b.y0 + b.y1) / 2, rx, ry, 0, 0, TAU); ctx.stroke();
     }
-    ctx.globalCompositeOperation = 'source-over';
-    // corner brackets
-    const L = Math.min(28, bw * 0.25, bh * 0.25);
-    const pulse = locked ? 1 + Math.sin(G.realT * 24) * 0.02 : 1;
-    const mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2;
+    // head target
+    const hl = locked && G.lockHead, hr = p.head.r * 1.2;
+    ctx.beginPath(); ctx.arc(p.head.x, p.head.y, hr, 0, TAU); ink(hl ? '#ffd91a' : flatC(base), hl ? 4 : 2, 1.6);
+    ctx.beginPath(); for (let i = 0; i < 4; i++) { const a = i * PI / 2 + (hl ? G.realT * 3 : 0.785); ctx.moveTo(p.head.x + Math.cos(a) * hr * 1.08, p.head.y + Math.sin(a) * hr * 1.08); ctx.lineTo(p.head.x + Math.cos(a) * hr * 1.4, p.head.y + Math.sin(a) * hr * 1.4); } ink(hl ? '#ffd91a' : flatC(base), hl ? 5 : 3, 1.8);
+    // phase barrier around the enemy: a honeycomb shell of flat yellow
+    if (vs && G.foe.barrier) {
+      const rx = bw * 0.62, ry = bh * 0.58;
+      ctx.save(); ctx.beginPath(); ctx.ellipse(p.cx, my0, rx, ry, 0, 0, TAU); ctx.save(); ctx.clip();
+      ctx.fillStyle = 'rgba(255,196,20,.2)'; ctx.fillRect(p.cx - rx, b.y0 - ry, rx * 2, ry * 4);
+      const hs = Math.max(12, Math.min(rx, ry) * 0.2); ctx.beginPath();
+      for (let yy = -ry - hs; yy < ry + hs; yy += hs * 1.5) for (let xx = -rx - hs; xx < rx + hs; xx += hs * 1.732) hexPath(p.cx + xx + (Math.round(yy / (hs * 1.5)) & 1) * hs * 0.866, my0 + yy, hs * 0.94, PI / 6);
+      ctx.strokeStyle = '#ffd91a'; ctx.lineWidth = tick % 2 ? 2.4 : 1.6; ctx.stroke();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(p.cx, my0, rx * 0.86, ry * 0.86, 0, PI * 1.05, PI * 1.4); ctx.stroke();
+      ctx.restore(); ctx.beginPath(); ctx.ellipse(p.cx, my0, rx, ry, 0, 0, TAU); ink('#ffb21a', 5, 2.6); ctx.restore();
+    }
+    // corner brackets, slightly hand-drawn
+    const L = Math.min(34, bw * 0.28, bh * 0.28), pulse = locked ? 1.03 + 0.03 * (tick % 2) : 1;
+    const mx = (b.x0 + b.x1) / 2, my = my0, j = i => (K.hash(tick * 5 + i) - 0.5) * 2;
     const X0 = mx + (b.x0 - mx) * pulse, X1 = mx + (b.x1 - mx) * pulse, Y0 = my + (b.y0 - my) * pulse, Y1 = my + (b.y1 - my) * pulse;
-    ctx.strokeStyle = `rgba(${base},.95)`; ctx.lineWidth = locked ? 3 : 2;
-    ctx.beginPath();
-    ctx.moveTo(X0, Y0 + L); ctx.lineTo(X0, Y0); ctx.lineTo(X0 + L, Y0);
-    ctx.moveTo(X1 - L, Y0); ctx.lineTo(X1, Y0); ctx.lineTo(X1, Y0 + L);
-    ctx.moveTo(X1, Y1 - L); ctx.lineTo(X1, Y1); ctx.lineTo(X1 - L, Y1);
-    ctx.moveTo(X0 + L, Y1); ctx.lineTo(X0, Y1); ctx.lineTo(X0, Y1 - L);
-    ctx.stroke();
-    // label + hp bar
-    const name = vs ? G.foe.name : 'TARGET-' + String(p.idx + 1).padStart(2, '0');
-    const lw = clamp(bw, 90, 180);
-    const LX = clamp(X0, 44, W - lw - 8);
-    const topSafe = G.kind === 'versus' ? 178 : 150;
-    const ly = Y0 - 10 < topSafe ? Math.min(Y1 - 8, Math.max(Y0 + 30, topSafe)) : Y0 - 10;
-    ctx.font = `italic 700 13px ${fontC}`; ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(LX, ly - 24, lw, 22);
-    ctx.fillStyle = `rgb(${base})`; ctx.fillRect(LX, ly - 24, 3, 22);
-    ctx.fillStyle = '#fff'; ctx.fillText(name, LX + 8, ly - 9);
-    const hp = Math.max(0, G.foe.hp) / G.foe.max;
-    if (G.duel) continue;
-    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(LX, ly - 1, lw, 5);
-    ctx.fillStyle = hp > 0.3 ? '#8cff3a' : '#ff2050'; ctx.fillRect(LX, ly - 1, lw * hp, 5);
-    ctx.font = `600 10px ${fontC}`; ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(255,255,255,.85)';
-    ctx.fillText(`${Math.max(0, Math.ceil(G.foe.hp))}`, LX + lw - 4, ly - 10);
-    // analysis tag under the box
-    ctx.textAlign = 'left'; ctx.font = `600 9px ${fontC}`;
-    ctx.fillStyle = `rgba(${base},.85)`;
-    const tag = locked ? (G.lockHead ? 'LOCK — HEAD ×2' : 'LOCK — BODY') : 'PATTERN: HUMAN';
-    if (Y1 + 14 < H) ctx.fillText(`${tag}   ${(p.sw / 10).toFixed(1)}`, X0, Y1 + 12);
+    ctx.beginPath(); ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+    [[X0, Y0, 1, 1], [X1, Y0, -1, 1], [X1, Y1, -1, -1], [X0, Y1, 1, -1]].forEach(([x, y, sx, sy], i) => { ctx.moveTo(x + j(i), y + sy * L); ctx.lineTo(x + j(i), y + j(i + 4)); ctx.lineTo(x + sx * L, y + j(i + 4)); });
+    ctx.strokeStyle = K.INK; ctx.lineWidth = locked ? 11 : 8; ctx.stroke(); ctx.strokeStyle = flatC(base); ctx.lineWidth = locked ? 6 : 3.6; ctx.stroke();
+    // name plate + hp gauge
+    const name = vs ? G.foe.name : '표적 ' + (p.idx + 1), lw = clamp(bw, 96, 180), LX = clamp(X0, 44, W - lw - 12);
+    const topSafe = 180, ly = Y0 - 16 < topSafe ? Math.min(Y1 - 8, Math.max(Y0 + 30, topSafe)) : Y0 - 16;
+    K.tag(ctx, name, LX, ly - 14, { size: Math.round(15 * u), col: K.INK, bg: flatC(base), edge: K.INK });
+    if (!G.duel) {
+      const hp = Math.max(0, G.foe.hp) / G.foe.max;
+      K.gauge(ctx, LX, ly, lw, 9, hp, hp > 0.3 ? '#7dff2e' : '#ff2a4a');
+      ctx.font = `400 ${Math.round(15 * u)}px ${K.F_EN}`; ctx.textAlign = 'right'; ctx.lineJoin = 'round'; ctx.strokeStyle = K.INK; ctx.lineWidth = 4; const v = String(Math.max(0, Math.ceil(G.foe.hp)));
+      ctx.strokeText(v, LX + lw, ly - 5); ctx.fillStyle = '#fff'; ctx.fillText(v, LX + lw, ly - 5);
+    }
+    if (locked && Y1 + 20 < H) K.tag(ctx, G.lockHead ? '머리 조준! ×2' : '조준 완료!', mx, Y1 + 14, { size: Math.round(13 * u), col: '#fff', bg: '#ff1f45', edge: K.INK, align: 'center' });
   }
   ctx.restore();
 }
@@ -1233,70 +1280,58 @@ function drawPersons() {
 function drawOwnBarrier() {
   if (!G.bar || (!G.bar.active && G.barFlash <= 0)) return;
   G.barFlash = Math.max(0, (G.barFlash || 0) - 1 / 30);
-  const end = G.bar.active && G.bar.t < 0.6 ? (Math.sin(G.realT * 40) > 0 ? 1 : 0.3) : 1;
-  const a = (0.22 + G.barFlash * 0.5) * end;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = `rgba(255,150,30,${a})`; ctx.lineWidth = 1.2;
-  const hs = 34;
-  ctx.beginPath();
+  const end = G.bar.active && G.bar.t < 0.6 && Math.sin(G.realT * 40) < 0 ? 0.35 : 1, tick = K.twos(G.realT);
+  ctx.save(); ctx.globalAlpha = G.bar.active ? end : Math.min(1, G.barFlash);
+  const hs = 36; ctx.beginPath();
   for (let y = -hs; y < H + hs; y += hs * 1.5) for (let x = -hs; x < W + hs; x += hs * 1.732) {
-    const dx = (x - W / 2) / (W / 2), dy = (y - H / 2) / (H / 2);
-    if (dx * dx + dy * dy < 0.55) continue; // keep the centre clear
-    const ox = (Math.round(y / (hs * 1.5)) & 1) * hs * 0.866;
-    hexPath(x + ox, y, hs * 0.9, Math.PI / 6);
+    const dx = (x - W / 2) / (W / 2), dy = (y - H / 2) / (H / 2), d = dx * dx + dy * dy;
+    if (d < 0.62 + 0.08 * K.hash(x + y * 3 + tick)) continue;           // keep the centre clear
+    hexPath(x + (Math.round(y / (hs * 1.5)) & 1) * hs * 0.866, y, hs * 0.86, Math.PI / 6);
   }
-  ctx.stroke();
-  ctx.strokeStyle = `rgba(255,170,40,${a * 2})`; ctx.lineWidth = 4; ctx.strokeRect(2, 2, W - 4, H - 4);
+  ctx.fillStyle = `rgba(255,200,30,${0.2 + G.barFlash * 0.5})`; ctx.fill(); ink('#ffc21a', 2.4 + G.barFlash * 3, 1.8);
+  ctx.beginPath(); ctx.rect(3, 3, W - 6, H - 6); ink('#ffc21a', 6, 3);
   ctx.restore();
-  if (G.bar.active) {
-    ctx.font = `900 12px ${fontS}`; ctx.textAlign = 'center'; ctx.fillStyle = `rgba(255,178,26,${0.9 * end})`;
-    ctx.fillText(`PHASE BARRIER — ${G.bar.t.toFixed(1)}`, W / 2, H / 2 - Math.min(W, H) * 0.22);
-  }
+  if (G.bar.active) { ctx.save(); K.tag(ctx, `방벽 ${G.bar.t.toFixed(1)}초`, W / 2, H / 2 - Math.min(W, H) * 0.24, { size: Math.round(17 * UU()), col: K.INK, bg: '#ffc21a', edge: K.INK, align: 'center' }); ctx.restore(); }
 }
 
+// training ground: a printed sunset city. Flat colour bands with rows of dots between them
+const SKY = [['#24104a', -9], ['#4d1a74', 0.86], ['#a42a78', 0.56], ['#ff5a4a', 0.32], ['#ffa02e', 0.13]];
 function drawSimBg(ox = 0, oy = 0) {
   updateView();
-  const c = bctx;
+  const c = bctx, o = {}, hy = H / 2 + Math.tan(view.pitch) * view.f;
   c.setTransform(DPR, 0, 0, DPR, ox * DPR, oy * DPR);
-  // sky gradient shifts with pitch
-  const hy = H / 2 + Math.tan(view.pitch) * view.f;
-  const g = c.createLinearGradient(0, hy - H, 0, hy + H * 0.4);
-  g.addColorStop(0, '#050208'); g.addColorStop(0.7, '#1c0b25'); g.addColorStop(0.95, '#3d1235'); g.addColorStop(1, '#0b0610');
-  c.fillStyle = g; c.fillRect(-50, -50, W + 100, H + 100);
-  // horizon glow
-  const hg = c.createLinearGradient(0, hy - 60, 0, hy + 10);
-  hg.addColorStop(0, 'rgba(255,90,40,0)'); hg.addColorStop(1, 'rgba(255,90,40,.35)');
-  c.fillStyle = hg; c.fillRect(-50, hy - 60, W + 100, 70);
-  // city silhouettes around 360°
-  c.fillStyle = '#07040a';
-  const o = {};
-  for (let i = 0; i < 72; i++) {
-    const a = i / 72 * TAU;
-    const h = 6 + ((i * 7919) % 13) * 2.2 + ((i * 104729) % 5) * 3;
-    const w = 0.07;
-    const d = 90;
-    const p1 = project(Math.sin(a - w) * d, -3, Math.cos(a - w) * d, o) && { x: o.x, y: o.y };
-    const p2 = project(Math.sin(a + w) * d, -3 + h, Math.cos(a + w) * d, o) && { x: o.x, y: o.y };
+  c.fillStyle = SKY[0][0]; c.fillRect(-50, -50, W + 100, H + 100);
+  for (let i = 1; i < SKY.length; i++) {
+    const y = hy - H * SKY[i][1], st = 16; c.fillStyle = SKY[i][0]; c.fillRect(-50, y, W + 100, H * 2);
+    c.beginPath(); for (let r = 0; r < 4; r++) for (let x = -20 - ((view.yaw * 300) % st) + (r & 1) * st / 2; x < W + 30; x += st) { const q = 6.4 - r * 1.55, py = y - 3 - r * st * 0.55; c.moveTo(x + q, py); c.arc(x, py, q, 0, TAU); } c.fill();
+  }
+  const at = (a, y, d) => (project(Math.sin(a) * d, y, Math.cos(a) * d, o) ? { x: o.x, y: o.y, s: o.s } : null);
+  // the sun, cut by ink bars
+  const sun = at(0.35, 14, 90);
+  if (sun) { const r = 15 * sun.s; c.beginPath(); c.arc(sun.x, sun.y, r, 0, TAU); c.fillStyle = '#fff2a8'; c.strokeStyle = K.INK; c.lineWidth = 4; c.stroke(); c.fill(); c.save(); c.clip(); c.fillStyle = '#ffa02e'; for (let i = 0; i < 5; i++) c.fillRect(sun.x - r, sun.y + r * (0.05 + i * 0.2), r * 2, r * (0.03 + i * 0.022)); c.restore(); }
+  // clouds
+  for (let i = 0; i < 9; i++) { const q = at(i * 0.7 + 0.2, 26 + (i * 37) % 17, 90); if (!q || q.x < -200 || q.x > W + 200) continue; const l = []; for (let k = 0; k < 6; k++) l.push([q.x + (k - 2.5) * 3.6 * q.s, q.y - K.hash(i * 9 + k) * 2.4 * q.s, (1.8 + 1.7 * K.hash(i + k * 5)) * q.s]); K.puffs(c, l, '#ffe3d0', '#e88aa8', 2.4); }
+  // two rows of ink buildings, the far one lit from behind
+  for (const [n, d, base, fill, win] of [[60, 95, 16, '#5b1d66', null], [44, 80, 5, '#170a26', '#ffd91a']]) for (let i = 0; i < n; i++) {
+    const a = (i + (win ? 0.4 : 0)) / n * TAU, h = base + ((i * 7919) % 13) * 1.7 + ((i * 104729) % 5) * 2, w = TAU / n * 0.46;
+    const p1 = at(a - w, -3, d), p2 = at(a + w, -3 + h, d);
     if (!p1 || !p2) continue;
-    c.fillRect(Math.min(p1.x, p2.x), p2.y, Math.abs(p2.x - p1.x) + 1, p1.y - p2.y);
-    if (i % 3 === 0) { c.fillStyle = 'rgba(255,40,60,.8)'; c.fillRect((p1.x + p2.x) / 2 - 1, p2.y - 2, 2, 2); c.fillStyle = '#07040a'; }
+    const x = Math.min(p1.x, p2.x), bw = Math.abs(p2.x - p1.x) + 1, bh = p1.y - p2.y; if (x > W + 40 || x + bw < -40) continue;
+    c.fillStyle = K.INK; c.fillRect(x - 2, p2.y - 2, bw + 4, bh + 4); c.fillStyle = fill; c.fillRect(x, p2.y, bw, bh);
+    if (win) { c.fillStyle = win; for (let r = 0; r < 5; r++) for (let q = 0; q < 3; q++) if (K.hash(i * 31 + r * 7 + q) > 0.55) c.fillRect(x + bw * (0.16 + q * 0.27), p2.y + bh * (0.08 + r * 0.16), bw * 0.14, Math.max(2, bh * 0.07)); }
+    else if (i % 3 === 0) { c.fillStyle = K.INK; c.fillRect(x + bw / 2 - 1.5, p2.y - 14, 3, 14); c.fillStyle = '#ff1f45'; c.beginPath(); c.arc(x + bw / 2, p2.y - 15, 3.4, 0, TAU); c.fill(); }
   }
-  // ground grid
-  c.strokeStyle = 'rgba(255,122,0,.22)'; c.lineWidth = 1;
-  const y = -3, R = 60, step = 6;
-  const cx = Math.round(0), cz = Math.round(0);
+  // ground: ink with orange perspective lines
+  c.fillStyle = '#1a0c2a'; const g0 = at(view.yaw, -3, 79); if (g0) c.fillRect(-50, g0.y, W + 100, H * 2);
   c.beginPath();
-  for (let k = -R; k <= R; k += step) {
-    for (let j = -R; j < R; j += step) {
-      const a1 = project(cx + k, y, cz + j, o) ? [o.x, o.y] : null;
-      const b1 = project(cx + k, y, cz + j + step, o) ? [o.x, o.y] : null;
-      if (a1 && b1) { c.moveTo(a1[0], a1[1]); c.lineTo(b1[0], b1[1]); }
-      const a2 = project(cx + j, y, cz + k, o) ? [o.x, o.y] : null;
-      const b2 = project(cx + j + step, y, cz + k, o) ? [o.x, o.y] : null;
-      if (a2 && b2) { c.moveTo(a2[0], a2[1]); c.lineTo(b2[0], b2[1]); }
-    }
+  const y = -3, R = 60, step = 6;
+  for (let k = -R; k <= R; k += step) for (let j = -R; j < R; j += step) {
+    const a1 = project(k, y, j, o) ? [o.x, o.y] : null, b1 = a1 && project(k, y, j + step, o) ? [o.x, o.y] : null;
+    if (a1 && b1) { c.moveTo(a1[0], a1[1]); c.lineTo(b1[0], b1[1]); }
+    const a2 = project(j, y, k, o) ? [o.x, o.y] : null, b2 = a2 && project(j + step, y, k, o) ? [o.x, o.y] : null;
+    if (a2 && b2) { c.moveTo(a2[0], a2[1]); c.lineTo(b2[0], b2[1]); }
   }
-  c.stroke();
+  c.strokeStyle = '#ff7a00'; c.lineWidth = 1.6; c.stroke();
 }
 
 const VP = [];
@@ -1312,400 +1347,250 @@ function drawEnemies() {
   for (const e of list) drawEnemy(e);
 }
 
+// alien solids: flat facets, ink edges, screentone in the shade and one staring eye
 function drawEnemy(e) {
-  const T = e.T, M = MODELS[T.model];
+  const T = e.T, M = MODELS[T.model], tick = K.twos(G.realT);
   const spawnK = e.state === 'spawn' ? clamp(e.st / 0.9, 0, 1) : 1;
-  const sz = T.size * (e.state === 'spawn' ? easeOutBack(spawnK) : 1) * (1 + e.hitFlash * 0.06);
+  const sz = T.size * (e.state === 'spawn' ? easeOutBack(spawnK) : 1) * (1 + e.hitFlash * 0.1);
   const crx = Math.cos(e.rx), srx = Math.sin(e.rx), cry = Math.cos(e.ry), sry = Math.sin(e.ry);
   const charging = e.state === 'charge';
-  // transform verts
   VP.length = 0;
   const wv = [];
   for (const v of M.v) {
-    let x = v[0], y = v[1], z = v[2];
-    let x1 = x * cry + z * sry, z1 = -x * sry + z * cry;
-    let y1 = y * crx - z1 * srx, z2 = y * srx + z1 * crx;
+    const x = v[0], y = v[1], z = v[2];
+    const x1 = x * cry + z * sry, z1 = -x * sry + z * cry, y1 = y * crx - z1 * srx, z2 = y * srx + z1 * crx;
     wv.push([x1, y1, z2]);
     const ok = project(e.x + x1 * sz, e.y + y1 * sz, e.z + z2 * sz);
     VP.push({ x: PJ.x, y: PJ.y, z: PJ.z, ok });
   }
   if (VP.some(p => !p.ok)) return;
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const boss = e.type === 'boss', rgb = T.rgb.join(','), sr = e.sr;
 
-  ctx.save();
-  // aura
-  const auraR = e.sr * (e.type === 'boss' ? 2.6 : 2);
-  const ag = ctx.createRadialGradient(e.sx, e.sy, 0, e.sx, e.sy, auraR);
-  const ac = charging ? '255,30,50' : T.edge;
-  ag.addColorStop(0, `rgba(${ac},${charging ? 0.35 : 0.16})`); ag.addColorStop(1, `rgba(${ac},0)`);
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = ag; ctx.fillRect(e.sx - auraR, e.sy - auraR, auraR * 2, auraR * 2);
-  ctx.globalCompositeOperation = 'source-over';
+  // about to shoot: ragged red burst behind the body, growing with the charge
+  if (charging) {
+    const ct = boss && e.volley ? 1.4 : T.charge, k = clamp(e.st / ct, 0, 1);
+    K.burstPath(ctx, e.sx, e.sy, sr * (1.7 + k * 0.9), { n: 16, inner: 0.62, seed: tick, jag: 0.5 }); K.inkFill(ctx, tick % 2 ? '#ff1f45' : '#ff7a00', 2.4);
+    K.burstPath(ctx, e.sx, e.sy, sr * (1.4 + k * 0.5), { n: 14, inner: 0.7, seed: tick + 4, jag: 0.4 }); ctx.fillStyle = '#ffd91a'; ctx.fill();
+  }
+  const ringPath = (k, front) => {                       // boss rings: far half first, near half after the body
+    const R = T.size * (1.7 + k * 0.45), tilt = 1.1 + k * 0.5 + e.t * 0.2 * (k + 1) * (e.phase2 ? 2.2 : 1), N = 48; let on = false; ctx.beginPath();
+    for (let i = 0; i <= N; i++) {
+      const an = i / N * TAU, x = Math.cos(an) * R, z = Math.sin(an) * R, y1 = -z * Math.sin(tilt), z1 = z * Math.cos(tilt), t = x * e.x + y1 * e.y + z1 * e.z;
+      if ((t < 0) !== front || !project(e.x + x, e.y + y1, e.z + z1)) { on = false; continue; }
+      on ? ctx.lineTo(PJ.x, PJ.y) : ctx.moveTo(PJ.x, PJ.y); on = true;
+    }
+    ink(e.phase2 ? '#ff1f45' : k === 1 ? '#ffa31a' : '#c9b4ff', Math.max(2.5, sr * 0.07), Math.max(1.6, sr * 0.025));
+  };
+  if (boss) for (let k = 0; k < 3; k++) ringPath(k, false);
 
-  // boss rings (behind & in front are both drawn after body for glow simplicity)
-  // faces
   const faces = M.f.map(f => {
     const a = wv[f[0]], b = wv[f[1]], c = wv[f[2]];
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const cx = (a[0] + b[0] + c[0]) / 3, cy = (a[1] + b[1] + c[1]) / 3, cz = (a[2] + b[2] + c[2]) / 3;
     if (nx * cx + ny * cy + nz * cz < 0) { nx = -nx; ny = -ny; nz = -nz; }
-    const nl = Math.hypot(nx, ny, nz) || 1;
-    const lit = Math.max(0, (nx * -0.3 + ny * 0.8 + nz * -0.5) / nl);
-    const z = (VP[f[0]].z + VP[f[1]].z + VP[f[2]].z) / 3;
-    return { f, lit, z };
+    const lit = (nx * -0.45 + ny * 0.8 + nz * -0.35) / (Math.hypot(nx, ny, nz) || 1);
+    return { f, lit, z: (VP[f[0]].z + VP[f[1]].z + VP[f[2]].z) / 3 };
   }).sort((a, b) => b.z - a.z);
-  const [r, g, b] = T.rgb;
-  const hf = e.hitFlash;
+  const path = f => { ctx.moveTo(VP[f[0]].x, VP[f[0]].y); for (let i = 1; i < f.length; i++) ctx.lineTo(VP[f[i]].x, VP[f[i]].y); ctx.closePath(); };
+  ctx.beginPath(); for (const F of faces) path(F.f); ctx.strokeStyle = K.INK; ctx.lineWidth = Math.max(5, sr * 0.14); ctx.stroke();
+  const flash = e.hitFlash > 0.45, dark = [];
   for (const F of faces) {
-    const br = 0.25 + F.lit * 0.85;
-    const rr = lerp(r * br, 255, hf), gg = lerp(g * br, 255, hf), bb = lerp(b * br, 255, hf);
-    ctx.fillStyle = `rgba(${rr | 0},${gg | 0},${bb | 0},${e.type === 'crystal' ? 0.72 : 0.88})`;
-    ctx.beginPath();
-    ctx.moveTo(VP[F.f[0]].x, VP[F.f[0]].y);
-    for (let i = 1; i < F.f.length; i++) ctx.lineTo(VP[F.f[i]].x, VP[F.f[i]].y);
-    ctx.closePath(); ctx.fill();
+    ctx.beginPath(); path(F.f);
+    ctx.fillStyle = flash ? '#fff' : F.lit > 0.55 ? flatC(rgb, 0.5) : F.lit > 0.05 ? flatC(rgb) : flatC(rgb, -0.5);
+    ctx.fill(); if (!flash && F.lit > 0.05 && F.lit < 0.4) { ctx.fillStyle = K.screentone(ctx, flatC(rgb, -0.5), 7, 0.26); ctx.fill(); }
+    ctx.strokeStyle = K.INK; ctx.lineWidth = Math.max(1.6, sr * 0.035); ctx.stroke();
   }
-  // glowing edges
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.lineJoin = 'round';
-  const ec = charging ? '255,60,80' : T.edge;
-  ctx.beginPath();
-  for (const [a, b2] of M.e) { ctx.moveTo(VP[a].x, VP[a].y); ctx.lineTo(VP[b2].x, VP[b2].y); }
-  ctx.strokeStyle = `rgba(${ec},0.25)`; ctx.lineWidth = Math.max(3, e.sr * 0.1); ctx.stroke();
-  ctx.strokeStyle = `rgba(${ec},0.95)`; ctx.lineWidth = Math.max(1, e.sr * 0.025); ctx.stroke();
-
-  // core
-  const pulse = 0.7 + 0.3 * Math.sin(e.t * (charging ? 30 : 5));
-  let coreR = e.sr * (e.type === 'boss' ? 0.32 : 0.3) * pulse;
-  if (charging) coreR *= 1 + e.st * 0.8;
-  const exposed = e.type !== 'boss' || e.shield <= 0;
-  const cg = ctx.createRadialGradient(e.sx, e.sy, 0, e.sx, e.sy, coreR * 2.2);
-  const cc = exposed ? '255,40,60' : '255,180,80';
-  cg.addColorStop(0, 'rgba(255,255,255,1)'); cg.addColorStop(0.25, `rgba(${cc},0.95)`); cg.addColorStop(1, `rgba(${cc},0)`);
-  ctx.fillStyle = cg;
-  ctx.fillRect(e.sx - coreR * 2.2, e.sy - coreR * 2.2, coreR * 4.4, coreR * 4.4);
-
-  // boss rings
-  if (e.type === 'boss') {
-    for (let k = 0; k < 3; k++) {
-      const R = T.size * (1.7 + k * 0.45), tilt = 1.1 + k * 0.5 + e.t * 0.2 * (k + 1) * (e.phase2 ? 2.2 : 1), spin = e.t * (0.8 + k * 0.4) * (k % 2 ? -1 : 1);
-      ctx.beginPath();
-      const N = 48; let started = false;
-      for (let i = 0; i <= N; i++) {
-        const an = i / N * TAU + spin;
-        let x = Math.cos(an) * R, y = 0, z = Math.sin(an) * R;
-        const y1 = y * Math.cos(tilt) - z * Math.sin(tilt), z1 = y * Math.sin(tilt) + z * Math.cos(tilt);
-        if (!project(e.x + x, e.y + y1, e.z + z1)) { started = false; continue; }
-        started ? ctx.lineTo(PJ.x, PJ.y) : ctx.moveTo(PJ.x, PJ.y); started = true;
-      }
-      const rc = e.phase2 ? '255,40,60' : k === 1 ? '255,150,40' : '200,180,255';
-      ctx.strokeStyle = `rgba(${rc},0.25)`; ctx.lineWidth = e.sr * 0.08; ctx.stroke();
-      ctx.strokeStyle = `rgba(${rc},0.9)`; ctx.lineWidth = Math.max(1.2, e.sr * 0.015); ctx.stroke();
-      // ticks on rings
-      for (let i = 0; i < 12; i++) {
-        const an = i / 12 * TAU + spin;
-        const x = Math.cos(an) * R, z = Math.sin(an) * R;
-        const y1 = -z * Math.sin(tilt), z1 = z * Math.cos(tilt);
-        if (project(e.x + x, e.y + y1, e.z + z1)) { ctx.fillStyle = `rgba(${rc},1)`; ctx.fillRect(PJ.x - 2, PJ.y - 2, 4, 4); }
-      }
+  // the eye: looks straight at you, slit narrows while it charges
+  const er = sr * (boss ? 0.36 : 0.34) * (charging ? 1.25 + 0.1 * (tick % 2) : 1), exposed = !boss || e.shield <= 0;
+  if (er > 3) {
+    ctx.beginPath(); ctx.ellipse(e.sx, e.sy, er * 1.25, er * (flash ? 0.2 : 0.86), 0, 0, TAU); K.inkFill(ctx, exposed ? '#fff' : '#8a7f9c', Math.max(1.5, er * 0.12));
+    if (!flash) {
+      ctx.beginPath(); ctx.arc(e.sx, e.sy, er * 0.66, 0, TAU); K.inkFill(ctx, charging ? '#ffd91a' : exposed ? '#ff1f45' : '#ffb21a', Math.max(1, er * 0.05));
+      ctx.beginPath(); ctx.ellipse(e.sx, e.sy, er * (charging ? 0.1 : 0.2), er * 0.56, 0, 0, TAU); ctx.fillStyle = K.INK; ctx.fill();
+      ctx.beginPath(); ctx.arc(e.sx - er * 0.28, e.sy - er * 0.28, er * 0.17, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+      // angry lid
+      ctx.beginPath(); ctx.moveTo(e.sx - er * 1.35, e.sy - er * 0.75); ctx.lineTo(e.sx, e.sy - er * 0.4); ctx.lineTo(e.sx + er * 1.35, e.sy - er * 0.75); ctx.strokeStyle = K.INK; ctx.lineWidth = Math.max(2, er * 0.22); ctx.stroke();
     }
   }
+  if (boss) for (let k = 0; k < 3; k++) ringPath(k, true);
 
-  // phase barrier (hex shell)
+  // phase barrier: ink hexagon, honeycomb where it is hit
   if (e.shield > 0) {
-    const sr = e.sr * (e.type === 'boss' ? 1.55 : 1.5);
-    const a = 0.18 + e.shieldFlash * 0.6;
-    ctx.strokeStyle = `rgba(255,160,40,${a})`;
-    ctx.lineWidth = 1 + e.shieldFlash * 2;
-    hexagon(e.sx, e.sy, sr, e.t * 0.3);
-    ctx.stroke();
-    if (e.type === 'boss' || e.shieldFlash > 0.05) {
-      ctx.save();
-      ctx.beginPath(); ctx.arc(e.sx, e.sy, sr, 0, TAU); ctx.clip();
-      ctx.strokeStyle = `rgba(255,150,30,${(e.type === 'boss' ? 0.12 : 0) + e.shieldFlash * 0.45})`;
-      ctx.lineWidth = 1;
-      const hs = Math.max(8, sr * 0.16);
-      ctx.beginPath();
-      for (let yy = -sr; yy < sr + hs; yy += hs * 1.5) for (let xx = -sr; xx < sr + hs; xx += hs * 1.732) {
-        const ox = (Math.round(yy / (hs * 1.5)) % 2) * hs * 0.866;
-        hexPath(e.sx + xx + ox, e.sy + yy, hs * 0.92, Math.PI / 6);
-      }
-      ctx.stroke(); ctx.restore();
+    const r = sr * (boss ? 1.55 : 1.5), f = e.shieldFlash;
+    if (boss || f > 0.05) {
+      ctx.save(); hexagon(e.sx, e.sy, r, e.t * 0.3); ctx.clip();
+      ctx.fillStyle = `rgba(255,196,20,${(boss ? 0.12 : 0.05) + f * 0.4})`; ctx.fillRect(e.sx - r, e.sy - r, r * 2, r * 2);
+      if (f > 0.05 || boss) { const hs = Math.max(10, r * 0.2); ctx.beginPath(); for (let yy = -r; yy < r + hs; yy += hs * 1.5) for (let xx = -r; xx < r + hs; xx += hs * 1.732) hexPath(e.sx + xx + (Math.round(yy / (hs * 1.5)) % 2) * hs * 0.866, e.sy + yy, hs * 0.94, PI / 6); ctx.strokeStyle = `rgba(255,200,30,${0.35 + f * 0.65})`; ctx.lineWidth = 1.5 + f * 2; ctx.stroke(); }
+      ctx.restore();
     }
+    hexagon(e.sx, e.sy, r, e.t * 0.3); ink('#ffc21a', 2.4 + f * 4, 1.8);
   }
-
-  // charging telegraph: converging rings + lock warning
+  // charge telegraph: lines racing in
   if (charging) {
-    const ct = e.type === 'boss' && e.volley ? 1.4 : T.charge;
-    const k = clamp(e.st / ct, 0, 1);
-    for (let i = 0; i < 3; i++) {
-      const kk = (k * 3 + i / 3) % 1;
-      ctx.strokeStyle = `rgba(255,40,60,${kk})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(e.sx, e.sy, e.sr * (3.2 - kk * 2.6), 0, TAU); ctx.stroke();
-    }
-    // inward streaks
-    for (let i = 0; i < 10; i++) {
-      const an = i / 10 * TAU + e.t * 2, r0 = e.sr * (2.6 - k * 1.5), r1 = r0 + e.sr * 0.5;
-      ctx.strokeStyle = 'rgba(255,90,110,.7)'; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.moveTo(e.sx + Math.cos(an) * r0, e.sy + Math.sin(an) * r0); ctx.lineTo(e.sx + Math.cos(an) * r1, e.sy + Math.sin(an) * r1); ctx.stroke();
-    }
+    const k = clamp(e.st / (boss && e.volley ? 1.4 : T.charge), 0, 1); ctx.beginPath();
+    for (let i = 0; i < 12; i++) { const an = i / 12 * TAU + K.hash(tick + i) * 0.4, r0 = sr * (3.1 - k * 1.1 - 0.5 * K.hash(tick * 3 + i)), r1 = r0 + sr * 0.9; K.taperPath(ctx, e.sx + Math.cos(an) * r0, e.sy + Math.sin(an) * r0, e.sx + Math.cos(an) * r1, e.sy + Math.sin(an) * r1, 0.4, Math.max(3, sr * 0.08)); }
+    K.inkFill(ctx, '#ff1f45', 1.6);
   }
-  ctx.globalCompositeOperation = 'source-over';
-
-  // label & health
-  if (e.type !== 'boss' && e.state !== 'spawn') {
-    const bw = Math.max(36, e.sr * 1.6), bx = e.sx - bw / 2, by = e.sy - e.sr * 1.7 - 10;
-    ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(bx, by, bw, 4);
-    ctx.fillStyle = '#ff2050'; ctx.fillRect(bx, by, bw * Math.max(0, e.hp / e.maxHp), 4);
-    if (e.maxShield) { ctx.fillStyle = '#ffb21a'; ctx.fillRect(bx, by - 4, bw * Math.max(0, e.shield / e.maxShield), 2.5); }
-    ctx.font = `600 9px ${fontC}`; ctx.fillStyle = charging ? '#ff4060' : 'rgba(255,255,255,.75)';
-    ctx.textAlign = 'center';
-    ctx.fillText(charging ? '!! CHARGING !!' : T.name, e.sx, by - 7);
+  // name & health
+  if (!boss && e.state !== 'spawn') {
+    const bw = Math.max(44, sr * 1.7), bx = e.sx - bw / 2, by = e.sy - sr * 1.75 - 12;
+    K.gauge(ctx, bx, by, bw, 6, e.hp / e.maxHp, '#ff2a4a', 3);
+    if (e.maxShield && e.shield > 0) K.gauge(ctx, bx, by - 9, bw, 4, e.shield / e.maxShield, '#ffc21a', 2);
+    K.tag(ctx, charging ? '쏜다!!' : T.name, e.sx, by - (e.maxShield && e.shield > 0 ? 22 : 13), { size: charging ? 15 : 11, col: charging ? '#fff' : K.INK, bg: charging ? '#ff1f45' : K.PAPER, edge: K.INK, align: 'center', slant: 3 });
   }
   ctx.restore();
 }
 
-function easeOutBack(t) { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
-function hexPath(x, y, r, rot = 0) {
-  for (let i = 0; i <= 6; i++) {
-    const a = rot + i * Math.PI / 3;
-    i ? ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
-  }
-}
-function hexagon(x, y, r, rot = 0) { ctx.beginPath(); hexPath(x, y, r, rot); ctx.closePath(); }
-
+// a tear in the page: jagged slit with ink rims
 function drawPortals() {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.save(); ctx.lineJoin = 'round';
+  const tick = K.twos(G.realT);
   for (const p of G.portals) {
     if (!project(p.x, p.y, p.z)) continue;
-    const k = p.t / p.life, s = PJ.s * p.size;
-    // vertical tear
-    const h = s * 3 * Math.sin(k * Math.PI), w = s * 0.25 * (1 - k);
-    const g = ctx.createLinearGradient(PJ.x - w, 0, PJ.x + w, 0);
-    g.addColorStop(0, 'rgba(160,60,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${1 - k})`); g.addColorStop(1, 'rgba(160,60,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(PJ.x - w, PJ.y - h, w * 2, h * 2);
-    ctx.strokeStyle = `rgba(190,120,255,${1 - k})`; ctx.lineWidth = 2;
-    hexagon(PJ.x, PJ.y, s * (0.3 + k * 1.6), k * 2); ctx.stroke();
-    hexagon(PJ.x, PJ.y, s * (0.2 + k * 0.9), -k * 3); ctx.stroke();
+    const k = p.t / p.life, s = PJ.s * p.size, open = Math.sin(Math.min(1, k * 1.1) * PI);
+    hexagon(PJ.x, PJ.y, s * (0.3 + k * 1.5), k * 2); ink('#b06bff', 5 * (1 - k) + 0.5, 2); hexagon(PJ.x, PJ.y, s * (0.2 + k * 0.9), -k * 3); ink('#fff', 3 * (1 - k) + 0.5, 1.6);
+    for (const [q, col] of [[1, '#7b3fd1'], [0.66, '#c9a0ff'], [0.34, '#fff']]) {
+      const h = s * 2.2 * open * (0.7 + 0.3 * q), w = s * 0.42 * open * q, n = 9; ctx.beginPath();
+      for (let i = 0; i <= n; i++) ctx[i ? 'lineTo' : 'moveTo'](PJ.x + Math.sin(i / n * PI) * w * (0.6 + 0.8 * K.hash(tick + i)), PJ.y - h + 2 * h * i / n);
+      for (let i = n; i >= 0; i--) ctx.lineTo(PJ.x - Math.sin(i / n * PI) * w * (0.6 + 0.8 * K.hash(tick + i + 40)), PJ.y - h + 2 * h * i / n);
+      ctx.closePath(); q === 1 ? K.inkFill(ctx, col, 2.6) : (ctx.fillStyle = col, ctx.fill());
+    }
   }
   ctx.restore();
 }
 
+// enemy shots: fireballs with a comet tail
 function drawBolts() {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const tick = K.twos(G.realT);
   for (const b of G.bolts) {
-    // trail
-    ctx.beginPath(); let st = false;
-    for (let i = 0; i < b.trail.length; i += 3) {
-      if (!project(b.trail[i], b.trail[i + 1], b.trail[i + 2])) { st = false; continue; }
-      st ? ctx.lineTo(PJ.x, PJ.y) : ctx.moveTo(PJ.x, PJ.y); st = true;
-    }
+    const n = b.trail.length / 3, first = n ? project(b.trail[0], b.trail[1], b.trail[2]) && { x: PJ.x, y: PJ.y } : null;
     b.on = project(b.x, b.y, b.z);
     b.sx = PJ.x; b.sy = PJ.y; b.sz = PJ.z; b.sr = b.size * PJ.s;
-    if (st && b.on) ctx.lineTo(b.sx, b.sy);
-    ctx.strokeStyle = 'rgba(255,90,40,.55)'; ctx.lineWidth = Math.max(2, b.sr * 0.8); ctx.lineCap = 'round'; ctx.stroke();
     if (!b.on) continue;
-    const r = Math.max(5, b.sr * 2.4);
-    const g = ctx.createRadialGradient(b.sx, b.sy, 0, b.sx, b.sy, r);
-    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,120,40,.9)'); g.addColorStop(1, 'rgba(255,30,30,0)');
-    ctx.fillStyle = g; ctx.fillRect(b.sx - r, b.sy - r, r * 2, r * 2);
-    // threat ring when close
+    const r = Math.max(6, b.sr * 1.5);
+    if (first) beam(first.x, first.y, b.sx, b.sy, 0.5, r * 1.5, '255,100,20', 2);
+    K.burst(ctx, b.sx, b.sy, r * 1.5, '255,90,20', { seed: tick + b.dmg, n: 9, inner: 0.66, hot: '#ffd91a', lw: 2.2 });
     const dist = Math.hypot(b.x, b.y, b.z);
-    if (dist < 9) {
-      ctx.strokeStyle = `rgba(255,40,60,${1 - dist / 9})`; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(b.sx, b.sy, r * 1.2 + Math.sin(G.realT * 30) * 3, 0, TAU); ctx.stroke();
-    }
+    if (dist < 9) { ctx.beginPath(); ctx.arc(b.sx, b.sy, r * (1.9 + (tick % 2) * 0.25), 0, TAU); ink('#ff1f45', 5 * (1 - dist / 9) + 1, 1.8); }
   }
   ctx.restore();
 }
 
 function drawParticles() {
-  ctx.save();
-  const o2 = { x: 0, y: 0, z: 0, s: 0 };
+  if (!G.parts.length) return;
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  const o2 = { x: 0, y: 0, z: 0, s: 0 }, sm = [], sp = new Map(), hard = [];
   for (const p of G.parts) {
     if (!project(p.x, p.y, p.z)) continue;
-    const k = p.life / p.max, a = 1 - k;
-    if (p.kind === 'spark') {
-      if (!project(p.x - p.vx * 0.035, p.y - p.vy * 0.035, p.z - p.vz * 0.035, o2)) continue;
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = `rgba(${p.rgb},${a})`; ctx.lineWidth = Math.max(1, p.size * PJ.s);
-      ctx.beginPath(); ctx.moveTo(o2.x, o2.y); ctx.lineTo(PJ.x, PJ.y); ctx.stroke();
-    } else if (p.kind === 'shard' || p.kind === 'hex') {
-      ctx.globalCompositeOperation = 'lighter';
-      const s = p.size * PJ.s;
-      ctx.strokeStyle = `rgba(${p.rgb},${a})`; ctx.lineWidth = 1.5;
-      ctx.fillStyle = `rgba(${p.rgb},${a * 0.3})`;
-      if (p.kind === 'hex') { hexagon(PJ.x, PJ.y, s, p.rot); }
-      else { ctx.beginPath(); ctx.moveTo(PJ.x + Math.cos(p.rot) * s, PJ.y + Math.sin(p.rot) * s); ctx.lineTo(PJ.x + Math.cos(p.rot + 2.4) * s * 0.6, PJ.y + Math.sin(p.rot + 2.4) * s * 0.6); ctx.lineTo(PJ.x + Math.cos(p.rot + 3.9) * s * 0.8, PJ.y + Math.sin(p.rot + 3.9) * s * 0.8); ctx.closePath(); }
-      ctx.fill(); ctx.stroke();
-    } else if (p.kind === 'smoke') {
-      ctx.globalCompositeOperation = 'source-over';
-      const s = p.size * PJ.s * (1 + k * 1.5);
-      const g = ctx.createRadialGradient(PJ.x, PJ.y, 0, PJ.x, PJ.y, s);
-      g.addColorStop(0, `rgba(${p.rgb},${0.45 * a})`); g.addColorStop(1, `rgba(${p.rgb},0)`);
-      ctx.fillStyle = g; ctx.fillRect(PJ.x - s, PJ.y - s, s * 2, s * 2);
-    } else if (p.kind === 'ember') {
-      ctx.globalCompositeOperation = 'lighter';
-      const s = p.size * PJ.s * (1 - k * 0.5);
-      const g = ctx.createRadialGradient(PJ.x, PJ.y, 0, PJ.x, PJ.y, s);
-      g.addColorStop(0, `rgba(255,240,200,${a})`); g.addColorStop(0.4, `rgba(${p.rgb},${a * 0.7})`); g.addColorStop(1, `rgba(${p.rgb},0)`);
-      ctx.fillStyle = g; ctx.fillRect(PJ.x - s, PJ.y - s, s * 2, s * 2);
-    }
+    const k = p.life / p.max;
+    if (p.kind === 'smoke') sm.push([PJ.x, PJ.y, Math.min(W * 0.3, p.size * PJ.s * 0.6 * (0.7 + k * 0.9)) * Math.min(1, (1 - k) * 1.9)]);
+    else if (p.kind === 'spark') { const x = PJ.x, y = PJ.y, w = Math.max(1.6, p.size * PJ.s * 1.5) * (1 - k); if (!project(p.x - p.vx * 0.04, p.y - p.vy * 0.04, p.z - p.vz * 0.04, o2)) continue; if (!sp.has(p.rgb)) sp.set(p.rgb, []); sp.get(p.rgb).push([o2.x, o2.y, x, y, w]); }
+    else hard.push([p, PJ.x, PJ.y, p.size * PJ.s * (p.kind === 'ember' ? 0.55 : 1) * Math.min(1, (1 - k) * 2)]);
+  }
+  K.puffs(ctx, sm, '#fff4e2', '#b9a9c4', 2.2);
+  // sparks share one ink pass, then each colour gets its own fill
+  const all = l => { for (const s of l) K.taperPath(ctx, s[0], s[1], s[2], s[3], 0.3, s[4]); };
+  if (sp.size) { ctx.beginPath(); for (const l of sp.values()) all(l); ctx.strokeStyle = K.INK; ctx.lineWidth = 2.6; ctx.stroke(); for (const [c, l] of sp) { ctx.beginPath(); all(l); ctx.fillStyle = flatC(c, 0.15); ctx.fill(); } }
+  for (const [p, x, y, s] of hard) {
+    if (s < 0.8) continue;
+    if (p.kind === 'hex') hexagon(x, y, s, p.rot);
+    else if (p.kind === 'ember') { ctx.beginPath(); ctx.arc(x, y, s, 0, TAU); }
+    else { ctx.beginPath(); ctx.moveTo(x + Math.cos(p.rot) * s, y + Math.sin(p.rot) * s); ctx.lineTo(x + Math.cos(p.rot + 2.4) * s * 0.7, y + Math.sin(p.rot + 2.4) * s * 0.7); ctx.lineTo(x + Math.cos(p.rot + 3.9) * s * 0.85, y + Math.sin(p.rot + 3.9) * s * 0.85); ctx.closePath(); }
+    K.inkFill(ctx, flatC(p.rgb), 1.8);
   }
   ctx.restore();
 }
 
 function drawRings() {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.save();
   for (const r of G.rings) {
     if (!project(r.x, r.y, r.z)) continue;
-    const k = r.t / r.life, e = 1 - Math.pow(1 - k, 3);
-    const rad = (r.r0 + (r.r1 - r.r0) * e) * PJ.s;
-    ctx.strokeStyle = `rgba(${r.rgb},${1 - k})`; ctx.lineWidth = r.w * (1 - k) + 0.5;
-    if (r.hex) {
-      hexagon(PJ.x, PJ.y, rad, r.rot); ctx.stroke();
-      hexagon(PJ.x, PJ.y, rad * 0.62, r.rot); ctx.stroke();
-      hexagon(PJ.x, PJ.y, rad * 0.3, r.rot); ctx.stroke();
-    } else {
-      ctx.beginPath(); ctx.ellipse(PJ.x, PJ.y, rad, rad * 0.85, 0, 0, TAU); ctx.stroke();
-    }
+    const k = r.t / r.life, e = 1 - Math.pow(1 - k, 3), rad = (r.r0 + (r.r1 - r.r0) * e) * PJ.s, w = r.w * 1.5 * (1 - k);
+    if (w < 0.6 || rad < 1) continue;
+    if (r.hex) { hexagon(PJ.x, PJ.y, rad, r.rot); ink(flatC(r.rgb), w, 2); hexagon(PJ.x, PJ.y, rad * 0.62, r.rot); ink('#fff', w * 0.5, 1.6); }
+    else { ctx.beginPath(); ctx.ellipse(PJ.x, PJ.y, rad, rad * 0.85, 0, 0, TAU); ink(flatC(r.rgb), w, 2.4); }
   }
   ctx.restore();
 }
 
+// kills: a fat starburst with a column of fire
 function drawPillars() {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.save(); ctx.lineJoin = 'round';
+  const tick = K.twos(G.realT);
   for (const p of G.pillars) {
     if (!project(p.x, p.y, p.z)) continue;
-    const k = p.t / p.life;
-    const grow = Math.min(1, k * 6), fade = 1 - Math.pow(k, 1.6);
-    const w = p.w * PJ.s * (0.4 + grow * 0.6) * (1 - k * 0.5);
-    const top = Math.max(-H, PJ.y - H * 2 * grow), bot = PJ.y + p.w * PJ.s * 0.6;
-    let g = ctx.createLinearGradient(PJ.x - w, 0, PJ.x + w, 0);
-    g.addColorStop(0, 'rgba(255,80,40,0)'); g.addColorStop(0.35, `rgba(255,160,80,${0.6 * fade})`);
-    g.addColorStop(0.5, `rgba(255,255,240,${fade})`); g.addColorStop(0.65, `rgba(255,160,80,${0.6 * fade})`); g.addColorStop(1, 'rgba(255,80,40,0)');
-    ctx.fillStyle = g; ctx.fillRect(PJ.x - w, top, w * 2, bot - top);
-    // horizontal anamorphic flare
-    const fw = (p.big ? W * 1.6 : W * 0.7) * fade, fh = Math.max(2, w * 0.18);
-    g = ctx.createLinearGradient(PJ.x - fw, 0, PJ.x + fw, 0);
-    g.addColorStop(0, 'rgba(120,200,255,0)'); g.addColorStop(0.5, `rgba(220,240,255,${0.9 * fade})`); g.addColorStop(1, 'rgba(120,200,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(PJ.x - fw, PJ.y - fh / 2, fw * 2, fh);
-    // core bloom
-    const br = w * 2.6;
-    const rg = ctx.createRadialGradient(PJ.x, PJ.y, 0, PJ.x, PJ.y, br);
-    rg.addColorStop(0, `rgba(255,255,255,${fade})`); rg.addColorStop(0.3, `rgba(255,170,80,${0.6 * fade})`); rg.addColorStop(1, 'rgba(255,60,20,0)');
-    ctx.fillStyle = rg; ctx.fillRect(PJ.x - br, PJ.y - br, br * 2, br * 2);
+    const k = p.t / p.life, grow = Math.min(1, k * 7), w = Math.min(W * 0.5, p.w * PJ.s) * (0.4 + grow * 0.6) * (1 - k) ** 0.7, top = Math.max(-H * 0.2, PJ.y - H * 1.6 * grow), bot = PJ.y + w * 0.5;
+    if (w < 1) continue;
+    for (const [q, col] of [[1, '#ff3a1a'], [0.68, '#ffa31a'], [0.36, '#fff6c8']]) {
+      const n = 10; ctx.beginPath();
+      for (let i = 0; i <= n; i++) ctx[i ? 'lineTo' : 'moveTo'](PJ.x + w * q * (0.62 + 0.5 * K.hash(tick * 7 + i)), lerp(top, bot, i / n));
+      for (let i = n; i >= 0; i--) ctx.lineTo(PJ.x - w * q * (0.62 + 0.5 * K.hash(tick * 7 + i + 60)), lerp(top, bot, i / n));
+      ctx.closePath(); q === 1 ? K.inkFill(ctx, col, 3) : (ctx.fillStyle = col, ctx.fill());
+    }
+    if (k < 0.75) K.burst(ctx, PJ.x, PJ.y, w * 3 * easeOutQ(Math.min(1, k * 5)) * (1 - k * 0.6), '255,90,20', { n: 15, inner: 0.6, seed: tick + 3, hot: '#ffd91a', lw: 4 });
   }
   ctx.restore();
 }
 
 function drawEnemyBeams() {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.save(); ctx.lineJoin = 'round';
+  const tick = K.twos(G.realT);
   for (const b of G.ebeams) {
-    const e = b.e; const k = b.t / b.life;
-    let sx, sy;
+    const e = b.e, k = b.t / b.life; let sx, sy;
     if (project(e.x, e.y, e.z)) { sx = PJ.x; sy = PJ.y; }
     else { const a = Math.atan2(-PJ.y, PJ.x); sx = W / 2 + Math.cos(a) * W; sy = H / 2 + Math.sin(a) * H; }
-    const tx = W / 2, ty = H * 1.05;
-    const w0 = 6 + 50 * (1 - k), w1 = W * 0.9 * (1 - k * 0.6);
-    const ang = Math.atan2(ty - sy, tx - sx), nx = -Math.sin(ang), ny = Math.cos(ang);
-    for (const [mul, col] of [[1, `rgba(255,30,60,${0.5 * (1 - k)})`], [0.35, `rgba(255,200,210,${1 - k})`]]) {
-      ctx.fillStyle = col; ctx.beginPath();
-      ctx.moveTo(sx + nx * w0 * mul, sy + ny * w0 * mul); ctx.lineTo(tx + nx * w1 * mul, ty + ny * w1 * mul);
-      ctx.lineTo(tx - nx * w1 * mul, ty - ny * w1 * mul); ctx.lineTo(sx - nx * w0 * mul, sy - ny * w0 * mul); ctx.fill();
+    const tx = W / 2, ty = H * 1.05, w0 = 6 + 40 * (1 - k), w1 = W * 0.8 * (1 - k) ** 1.3, an = Math.atan2(ty - sy, tx - sx), nx = -Math.sin(an), ny = Math.cos(an);
+    for (const [mul, col] of [[1, '#ff1f45'], [0.66, '#ff9ab0'], [0.36, '#fff']]) {
+      const side = s => Array.from({ length: 7 }, (_, i) => { const q = i / 6, w = lerp(w0, w1, q) * mul * (1 + 0.16 * (K.hash(tick * 5 + i + s * 20) - 0.5)); return [lerp(sx, tx, q) + nx * w * s, lerp(sy, ty, q) + ny * w * s]; });
+      ctx.beginPath(); [...side(1), ...side(-1).reverse()].forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x, y)); ctx.closePath();
+      mul === 1 ? K.inkFill(ctx, col, 4) : (ctx.fillStyle = col, ctx.fill());
     }
   }
   ctx.restore();
 }
 
 function drawTracers() {
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const tick = K.twos(G.realT), u = UU();
   for (const t of G.tracers) {
-    const k = t.t / t.life;
-    const head = Math.min(1, t.t / (t.life * 0.35));
-    const x1 = lerp(t.x0, t.x1, head), y1 = lerp(t.y0, t.y1, head);
-    const x0 = lerp(t.x0, t.x1, Math.max(0, head - 0.75)), y0 = lerp(t.y0, t.y1, Math.max(0, head - 0.75));
+    const k = t.t / t.life, a = 1 - k, head = Math.min(1, t.t / (t.life * 0.35));
+    const x1 = lerp(t.x0, t.x1, head), y1 = lerp(t.y0, t.y1, head), q0 = Math.max(0, head - 0.75), x0 = lerp(t.x0, t.x1, q0), y0 = lerp(t.y0, t.y1, q0);
+    const dx = t.x1 - t.x0, dy = t.y1 - t.y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
     if (t.fx === 'rail') {
-      // rail slug: instant, thick and blinding, with hex shock rings strung along it, fading slowly
-      const a = 1 - k, q = 0.5 + 0.5 * t.k, dx = t.x1 - t.x0, dy = t.y1 - t.y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
-      const cc = t.od ? '255,70,90' : '80,190,255', ch = t.od ? '255,200,210' : '200,240,255';
-      for (const [w, c] of [[(46 * a + 6) * q, `rgba(${cc},${0.2 * a})`], [(16 * a + 3) * q, `rgba(${cc},${0.65 * a})`], [(4 * a + 1.5) * q, `rgba(255,255,255,${a})`]]) {
-        ctx.strokeStyle = c; ctx.lineWidth = w;
-        ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.y1); ctx.stroke();
-      }
-      ctx.strokeStyle = `rgba(${ch},${0.7 * a})`; ctx.lineWidth = 1.5;
-      const n = Math.round(4 + t.k * 6);
-      for (let i = 1; i <= n; i++) {
-        const u = i / (n + 1), r = (6 + 26 * u) * q * (1 + k * 1.5);
-        ctx.save(); ctx.translate(t.x0 + dx * u, t.y0 + dy * u); ctx.rotate(Math.atan2(dy, dx));
-        ctx.scale(0.35, 1); hexagon(0, 0, r, 0); ctx.restore(); ctx.stroke();
-      }
-      // ionised crackle around the beam
-      ctx.strokeStyle = `rgba(${ch},${0.8 * a})`; ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      for (let i = 0; i <= 24; i++) {
-        const u = i / 24, j = rand(-1, 1) * (4 + 14 * t.k) * a;
-        const x = t.x0 + dx * u + nx * j, y = t.y0 + dy * u + ny * j;
-        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-      }
-      ctx.stroke();
+      // rail slug: thick beam with hex shock rings strung along it and a crackle wound around
+      const q = (0.5 + 0.5 * t.k) * a, c = t.od ? '255,60,90' : '40,150,255';
+      beam(t.x0, t.y0, t.x1, t.y1, 40 * q * u, 15 * q * u, c, 3);
+      const n = Math.round(2 + t.k * 3);
+      for (let i = 1; i <= n; i++) { const w = i / (n + 1), r = (30 - 20 * w) * (0.5 + 0.5 * t.k) * (1 + k * 1.6) * u; ctx.save(); ctx.translate(t.x0 + dx * w, t.y0 + dy * w); ctx.rotate(Math.atan2(dy, dx)); ctx.scale(0.35, 1); hexagon(0, 0, r, 0); ctx.restore(); if (a > 0.15) ink(flatC(c, 0.55), 6 * a, 1.8); }
+      const pts = []; for (let i = 0; i <= 12; i++) { const w = i / 12, j = (K.hash(tick * 3 + i) - 0.5) * (30 + 30 * t.k) * a * (1 - w * 0.6) * u; pts.push([t.x0 + dx * w + nx * j, t.y0 + dy * w + ny * j]); }
+      if (a > 0.2) K.bolt(ctx, pts, c, 1.4 * a * u);
     } else if (t.fx === 'magnum') {
-      // one heavy slug: a white-hot streak that leaves a rope of smoke behind it
-      const a = 1 - k;
-      for (const [w, c] of [[34 * a, `rgba(255,110,30,${0.3 * a})`], [13 * a, `rgba(255,190,80,${0.75 * a})`], [5 * a, `rgba(255,255,240,${a})`]]) { ctx.strokeStyle = c; ctx.lineWidth = w + 0.3; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
-      ctx.strokeStyle = `rgba(235,220,200,${0.28 * a})`; ctx.lineWidth = 5 + 12 * k; ctx.beginPath(); ctx.moveTo(t.x0, t.y0);
-      for (let i = 1; i <= 14; i++) ctx.lineTo(lerp(t.x0, x1, i / 14) + Math.sin(i * 1.7) * 7 * k, lerp(t.y0, y1, i / 14) - 16 * k * (1 - i / 14));
-      ctx.stroke();
+      // one heavy slug and a rope of smoke puffs
+      const l = []; for (let i = 1; i <= 12; i++) { const w = i / 13 * head; l.push([lerp(t.x0, t.x1, w) + (K.hash(i) - 0.5) * 16 * u, lerp(t.y0, t.y1, w) - 22 * k * u + (K.hash(i + 5) - 0.5) * 10 * u, (15 - 9 * w) * u * Math.min(1, k * 5) * Math.min(1, a * 1.7)]); }
+      K.puffs(ctx, l, '#fff', '#d2c4d8', 2); beam(x0, y0, x1, y1, 26 * a * u, 9 * a * u, '255,130,20', 3);
     } else if (t.fx === 'pellet') {
-      const c = t.od ? '255,80,100' : '255,190,80';
-      ctx.strokeStyle = `rgba(${c},${0.4 * (1 - k)})`; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      ctx.strokeStyle = `rgba(255,245,220,${1 - k})`; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-      if (head >= 1) { ctx.fillStyle = `rgba(${c},${1 - k})`; hexagon(t.x1, t.y1, 4 + 6 * k, k * 3); ctx.fill(); }
+      beam(x0, y0, x1, y1, 1, 7 * a * u, t.od ? '255,60,90' : '255,160,20', 1.7);
+      if (head >= 1 && a > 0.1) { hexagon(t.x1, t.y1, (5 + 6 * k) * u, k * 3); K.inkFill(ctx, '#ffd91a', 1.6); }
     } else if (t.od) {
-      // jagged plasma lance
-      ctx.strokeStyle = `rgba(255,40,70,${0.45 * (1 - k)})`; ctx.lineWidth = 26 * (1 - k);
-      ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.y1); ctx.stroke();
-      ctx.strokeStyle = `rgba(255,220,230,${1 - k})`; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(t.x0, t.y0);
-      for (let i = 1; i <= 8; i++) ctx.lineTo(lerp(t.x0, t.x1, i / 8) + (i < 8 ? rand(-10, 10) : 0), lerp(t.y0, t.y1, i / 8) + (i < 8 ? rand(-10, 10) : 0));
-      ctx.stroke();
+      const pts = [[t.x0, t.y0]]; for (let i = 1; i < 8; i++) { const j = (K.hash(tick * 3 + i + t.x1) - 0.5) * 26 * u; pts.push([t.x0 + dx * i / 8 + nx * j, t.y0 + dy * i / 8 + ny * j]); } pts.push([t.x1, t.y1]);
+      K.bolt(ctx, pts, '255,31,69', 4.4 * a * u + 0.4);
     } else if (t.fx === 'lance') {
-      // positron lance: instant full-length beam with a spiralling sheath
-      const a = 1 - k, dx = t.x1 - t.x0, dy = t.y1 - t.y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
-      for (const [w, c] of [[30 * a + 4, `rgba(60,255,190,${0.22 * a})`], [10 * a + 2, `rgba(170,255,230,${0.7 * a})`], [3, `rgba(255,255,255,${a})`]]) {
-        ctx.strokeStyle = c; ctx.lineWidth = w;
-        ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(t.x1, t.y1); ctx.stroke();
-      }
-      ctx.strokeStyle = `rgba(140,255,210,${0.8 * a})`; ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      for (let i = 0; i <= 60; i++) {
-        const u = i / 60, amp = (1 - u * 0.7) * 10 * (0.6 + k), ph = u * 26 - t.t * 40;
-        const x = t.x0 + dx * u + nx * Math.sin(ph) * amp, y = t.y0 + dy * u + ny * Math.sin(ph) * amp;
-        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-      }
-      ctx.stroke();
+      // positron lance: full-length beam with a ribbon wound around it
+      beam(t.x0, t.y0, t.x1, t.y1, 30 * a * u, 10 * a * u, '20,220,160', 3);
+      ctx.beginPath(); for (let i = 0; i <= 40; i++) { const w = i / 40, amp = (1 - w * 0.65) * 19 * (0.5 + k) * u, j = Math.sin(w * 24 - t.t * 40) * amp; ctx[i ? 'lineTo' : 'moveTo'](t.x0 + dx * w + nx * j, t.y0 + dy * w + ny * j); }
+      if (a > 0.12) ink('#c8ffe9', 3.2 * a * u, 1.6);
     } else {
-      // EM pulse: a hot dart with a faint afterimage of the whole path and hexes strung behind it
-      const a = 1 - k;
-      ctx.strokeStyle = `rgba(120,255,160,${0.16 * a})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(t.x0, t.y0); ctx.lineTo(x1, y1); ctx.stroke();
-      for (const [w, c] of [[14, `rgba(90,255,150,${0.28 * a})`], [6, `rgba(150,255,185,${0.6 * a})`], [2.4, `rgba(255,255,255,${a})`]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
-      ctx.strokeStyle = `rgba(170,255,200,${0.8 * a})`; ctx.lineWidth = 1.5;
-      for (let i = 1; i < 4; i++) { const q = head * (1 - i * 0.2); hexagon(lerp(t.x0, t.x1, q), lerp(t.y0, t.y1, q), (13 - 9 * q) * (0.8 + k), t.t * 30); ctx.stroke(); }
-    }
-    if (t.hit && head >= 1) {
-      const r = (t.fx === 'rail' ? 30 + 40 * t.k : t.fx === 'pellet' ? 12 : t.od || t.fx === 'lance' ? 40 : 18) * (1 - k);
-      const g = ctx.createRadialGradient(t.x1, t.y1, 0, t.x1, t.y1, r);
-      g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, t.od ? 'rgba(255,60,80,.8)' : t.fx === 'rail' ? 'rgba(90,200,255,.8)' : t.fx === 'pellet' ? 'rgba(255,190,80,.8)' : 'rgba(160,255,190,.7)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g; ctx.fillRect(t.x1 - r, t.y1 - r, r * 2, r * 2);
+      // EM pulse: a dart with hexes strung behind it
+      beam(x0, y0, x1, y1, 1, 12 * (1 - k * 0.6) * u, '60,230,110', 2);
     }
   }
   ctx.restore();
 }
 
-// AC-7 lightning: midpoint-displaced bolts, re-rolled every frame
+// AC-7 lightning: midpoint-displaced bolts
 function boltPts(x0, y0, x1, y1, disp, n = 5) {
   let pts = [[x0, y0], [x1, y1]];
   for (let it = 0; it < n; it++) {
@@ -1719,12 +1604,7 @@ function boltPts(x0, y0, x1, y1, disp, n = 5) {
   }
   return pts;
 }
-function strokeBolt(pts, rgb, w, a) {
-  for (const [lw, al, c] of [[w * 5, 0.18, rgb], [w * 2, 0.6, rgb], [w * 0.8, 1, '255,255,255']]) {
-    ctx.strokeStyle = `rgba(${c},${al * a})`; ctx.lineWidth = lw;
-    ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke();
-  }
-}
+const strokeBolt = (pts, rgb, w) => K.bolt(ctx, pts, rgb, w);
 function arcEnd() {
   const tg = G.arc.tgt;
   if (!tg) return null;
@@ -1738,187 +1618,121 @@ function arcEnd() {
 }
 function drawArc() {
   if (!G.arc.on) return;
-  const m = gun.out.muzzle, u = Math.min(W, H) / 400;
-  const rgb = G.odActive ? '255,80,110' : '160,170,255';
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const m = gun.out.muzzle, u = UU(), tick = K.twos(G.realT * 1.5);
+  const rgb = G.odActive ? '255,50,90' : '110,120,255';
+  ctx.save();
   const end = arcEnd();
   if (end) {
     const [x1, y1] = end, L = Math.hypot(x1 - m.x, y1 - m.y);
-    for (let i = 0; i < 2; i++) strokeBolt(boltPts(m.x, m.y, x1 + rand(-6, 6) * u, y1 + rand(-6, 6) * u, L * 0.16), rgb, (i ? 1.2 : 2.2) * u, i ? 0.6 : 1);
-    // side branches
-    const main = boltPts(m.x, m.y, x1, y1, L * 0.14, 4);
-    for (let b = 0; b < 3; b++) {
-      const [bx, by] = main[Math.floor(rand(0.2, 0.9) * main.length)], a = rand(0, TAU), l = rand(20, 60) * u;
-      strokeBolt(boltPts(bx, by, bx + Math.cos(a) * l, by + Math.sin(a) * l, l * 0.3, 3), rgb, 0.8 * u, 0.7);
-    }
-    // impact corona
-    const r = (26 + rand(0, 14)) * u, g = ctx.createRadialGradient(x1, y1, 0, x1, y1, r);
-    g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.35, `rgba(${rgb},.6)`); g.addColorStop(1, `rgba(${rgb},0)`);
-    ctx.fillStyle = g; ctx.fillRect(x1 - r, y1 - r, r * 2, r * 2);
-    for (let i = 0; i < 4; i++) { const a = rand(0, TAU), l = rand(14, 40) * u; strokeBolt(boltPts(x1, y1, x1 + Math.cos(a) * l, y1 + Math.sin(a) * l, l * 0.4, 2), rgb, 0.7 * u, 0.8); }
-    // chained neighbours
-    let fx = x1, fy = y1;
-    for (const e of G.arc.chain) {
-      if (!e.alive) continue;
-      strokeBolt(boltPts(fx, fy, e.sx, e.sy, Math.hypot(e.sx - fx, e.sy - fy) * 0.18), rgb, 1.4 * u, 0.85);
-      fx = e.sx; fy = e.sy;
-    }
-  } else {
-    // nothing to bite: the arc writhes out a short way towards the crosshair
-    for (let i = 0; i < 3; i++) {
-      const k = rand(0.25, 0.55), a = rand(-0.5, 0.5);
-      const dx = W / 2 - m.x, dy = H / 2 - m.y;
-      const x1 = m.x + (dx * Math.cos(a) - dy * Math.sin(a)) * k, y1 = m.y + (dx * Math.sin(a) + dy * Math.cos(a)) * k;
-      strokeBolt(boltPts(m.x, m.y, x1, y1, Math.hypot(x1 - m.x, y1 - m.y) * 0.25, 4), rgb, 1.1 * u, 0.7);
-    }
+    strokeBolt(boltPts(m.x, m.y, x1 + rand(-10, 10) * u, y1 + rand(-10, 10) * u, L * 0.2, 4), rgb, 1.1 * u);
+    const main = boltPts(m.x, m.y, x1, y1, L * 0.13, 4);
+    for (let b = 0; b < 3; b++) { const [bx, by] = main[Math.floor(rand(0.2, 0.9) * main.length)], a = rand(0, TAU), l = rand(24, 66) * u; strokeBolt(boltPts(bx, by, bx + Math.cos(a) * l, by + Math.sin(a) * l, l * 0.3, 2), rgb, 0.7 * u); }
+    strokeBolt(main, rgb, 2.6 * u);
+    K.burst(ctx, x1, y1, (30 + 10 * K.hash(tick)) * u, rgb, { seed: tick, n: 10, inner: 0.45, lw: 2.4 });
+    let fx = x1, fy = y1;                                  // chained neighbours
+    for (const e of G.arc.chain) { if (!e.alive) continue; strokeBolt(boltPts(fx, fy, e.sx, e.sy, Math.hypot(e.sx - fx, e.sy - fy) * 0.18, 4), rgb, 1.5 * u); fx = e.sx; fy = e.sy; }
+  } else for (let i = 0; i < 3; i++) {                     // nothing to bite: the arc writhes out a short way
+    const k = rand(0.25, 0.55), a = rand(-0.5, 0.5), dx = W / 2 - m.x, dy = H / 2 - m.y;
+    const x1 = m.x + (dx * Math.cos(a) - dy * Math.sin(a)) * k, y1 = m.y + (dx * Math.sin(a) + dy * Math.cos(a)) * k;
+    strokeBolt(boltPts(m.x, m.y, x1, y1, Math.hypot(x1 - m.x, y1 - m.y) * 0.25, 3), rgb, 1.2 * u);
   }
-  // coil glow at the muzzle
-  const r = 40 * u * (0.8 + Math.random() * 0.4), g = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, r);
-  g.addColorStop(0, 'rgba(255,255,255,.8)'); g.addColorStop(0.3, `rgba(${rgb},.5)`); g.addColorStop(1, `rgba(${rgb},0)`);
-  ctx.fillStyle = g; ctx.fillRect(m.x - r, m.y - r, r * 2, r * 2);
+  K.burst(ctx, m.x, m.y, (24 + 10 * K.hash(tick + 3)) * u, rgb, { seed: tick + 1, n: 8, inner: 0.5, lw: 2.2 });
   ctx.restore();
 }
 
-// MX-6 missiles: smoke ribbon + hot exhaust + target diamond
+// MX-6 missiles: a little ink-drawn rocket on a string of smoke puffs
 function drawMissiles() {
   if (!G.missiles.length) return;
-  const u = Math.min(W, H) / 400;
+  const u = UU(), tick = K.twos(G.realT);
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const l = [];
+  for (const ms of G.missiles) { const n = ms.trail.length / 2; for (let i = 0; i < n - 2; i += 2) { const a = i / n; l.push([ms.trail[i * 2] + (K.hash(i) - 0.5) * 6 * u, ms.trail[i * 2 + 1], (10 - 5 * a) * Math.min(1, a * 3 + 0.2) * u]); } }
+  K.puffs(ctx, l, '#fff', '#cfc6da', 1.8);
   for (const ms of G.missiles) {
-    const tr = ms.trail, n = tr.length / 2;
-    if (n > 1) {
-      for (let i = 1; i < n; i++) {
-        const a = i / n;
-        ctx.strokeStyle = `rgba(200,200,210,${0.28 * a})`; ctx.lineWidth = (3 + (1 - a) * 10) * u;
-        ctx.beginPath(); ctx.moveTo(tr[i * 2 - 2], tr[i * 2 - 1]); ctx.lineTo(tr[i * 2], tr[i * 2 + 1]); ctx.stroke();
-      }
-      ctx.globalCompositeOperation = 'lighter';
-      const s0 = Math.max(0, n - 7);
-      ctx.strokeStyle = ms.od ? 'rgba(255,80,100,.9)' : 'rgba(255,170,60,.9)'; ctx.lineWidth = 3 * u;
-      ctx.beginPath(); ctx.moveTo(tr[s0 * 2], tr[s0 * 2 + 1]);
-      for (let i = s0 + 1; i < n; i++) ctx.lineTo(tr[i * 2], tr[i * 2 + 1]);
-      ctx.stroke();
-      ctx.globalCompositeOperation = 'source-over';
-    }
-    ctx.globalCompositeOperation = 'lighter';
-    const r = 14 * u * (0.8 + Math.random() * 0.4), g = ctx.createRadialGradient(ms.x, ms.y, 0, ms.x, ms.y, r);
-    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, ms.od ? 'rgba(255,60,90,.8)' : 'rgba(255,160,60,.8)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g; ctx.fillRect(ms.x - r, ms.y - r, r * 2, r * 2);
-    ctx.globalCompositeOperation = 'source-over';
-    if (ms.lock && !ms.lost) {
-      const k = Math.min(1, ms.t / ms.life), rr = (26 - 12 * k) * u;
-      ctx.strokeStyle = `rgba(255,${Math.round(120 + 100 * Math.sin(G.realT * 30))},60,.9)`; ctx.lineWidth = 1.6;
-      ctx.save(); ctx.translate(ms.tx, ms.ty); ctx.rotate(PI / 4 + k * 2);
-      ctx.strokeRect(-rr / 2, -rr / 2, rr, rr); ctx.restore();
-    }
+    const an = Math.atan2(ms.y - (ms.py ?? ms.y), ms.x - (ms.px ?? ms.x - 0.01)), s = (13 - 5 * Math.min(1, ms.t / ms.life)) * u, col = ms.od ? '255,31,69' : '255,122,0';
+    ctx.save(); ctx.translate(ms.x, ms.y); ctx.rotate(an);
+    K.burst(ctx, -s * 1.5, 0, s * 1.5, col, { seed: tick + ms.wob, n: 8, dir: PI, stretch: 1.7, hot: '#ffd91a', lw: 2 });
+    ctx.beginPath(); ctx.moveTo(-s, -s * 1.05); ctx.lineTo(-s * 0.2, 0); ctx.lineTo(-s, s * 1.05); ctx.lineTo(-s * 1.4, s * 0.4); ctx.lineTo(-s * 1.4, -s * 0.4); ctx.closePath(); K.inkFill(ctx, flatC(col), 1.8);
+    ctx.beginPath(); ctx.moveTo(-s * 1.3, -s * 0.42); ctx.lineTo(s * 0.7, -s * 0.42); ctx.quadraticCurveTo(s * 1.4, -s * 0.3, s * 1.8, 0); ctx.quadraticCurveTo(s * 1.4, s * 0.3, s * 0.7, s * 0.42); ctx.lineTo(-s * 1.3, s * 0.42); ctx.closePath(); K.inkFill(ctx, '#fff', 1.8);
+    ctx.fillStyle = flatC(col); ctx.fillRect(s * 0.25, -s * 0.42, s * 0.45, s * 0.84); ctx.restore();
+    if (ms.lock && !ms.lost) { const k = Math.min(1, ms.t / ms.life), r = (30 - 13 * k) * u; ctx.save(); ctx.translate(ms.tx, ms.ty); ctx.rotate(PI / 4 + k * 2); ctx.beginPath(); ctx.rect(-r / 2, -r / 2, r, r); ctx.restore(); ink(tick % 2 ? '#ff1f45' : '#ffd91a', 3.4, 1.8); }
   }
   ctx.restore();
 }
 
 // weapon-specific reticle parts: rail charge ring, arc / missile lock cone
 function drawWeaponReticle(cx, cy) {
-  const WP = weapon(), u = Math.min(W, H) / 400;
+  const WP = weapon(), u = UU(), tick = K.twos(G.realT), fs = q => Math.round(q * Math.max(1, u * 0.9));
   if (WP.mode === 'charge') {
-    const k = G.charge;
-    const c = G.odActive ? '255,70,90' : '90,200,255';
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = `rgba(${c},${0.25 + 0.5 * k})`;
+    const k = G.charge, c = G.odActive ? '#ff3b62' : '#2fc4ff';
     if (k > 0) {
-      const r = lerp(70, 16, easeOutQ(k)) * u, rot = G.realT * (2 + k * 8);
-      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx, cy, r, rot + i * TAU / 3, rot + i * TAU / 3 + TAU / 6); ctx.stroke(); }
-      ctx.lineWidth = 4; ctx.strokeStyle = `rgba(${c},.95)`;
-      ctx.beginPath(); ctx.arc(cx, cy, 34 * u, -PI / 2, -PI / 2 + TAU * k); ctx.stroke();
-      ctx.font = `700 ${Math.round(11 * Math.max(1, u * 0.9))}px ${fontC}`; ctx.textAlign = 'center';
-      ctx.fillStyle = k >= 1 ? (Math.sin(G.realT * 20) > 0 ? '#fff' : `rgb(${c})`) : `rgb(${c})`;
-      ctx.fillText(k >= 1 ? 'FULL CHARGE — RELEASE' : `CHARGE ${Math.round(k * 100)}%`, cx, cy - 46 * u);
-    } else if (G.rl < 0 && G.ammo > 0) {
-      ctx.font = `600 10px ${fontC}`; ctx.textAlign = 'center'; ctx.fillStyle = `rgba(${c},.75)`;
-      ctx.fillText('HOLD TO CHARGE', cx, cy - 40 * u);
-    }
+      const r = lerp(76, 18, easeOutQ(k)) * u, rot = G.realT * (2 + k * 8);
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx, cy, r, rot + i * TAU / 3, rot + i * TAU / 3 + TAU / 6); ink(c, 3, 1.6); }
+      ctx.beginPath(); ctx.arc(cx, cy, 36 * u, -PI / 2, -PI / 2 + TAU * k); ink(k >= 1 ? '#ffd91a' : c, 7, 2.2);
+      ctx.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + K.hash(tick + i), r0 = (58 + 26 * K.hash(tick * 3 + i)) * u; K.taperPath(ctx, cx + Math.cos(a) * r0, cy + Math.sin(a) * r0, cx + Math.cos(a) * (r0 + 24 * k * u), cy + Math.sin(a) * (r0 + 24 * k * u), 0.4, 5 * k * u); } K.inkFill(ctx, c, 1.4);
+      K.tag(ctx, k >= 1 ? '가득 찼다 — 놓아!' : `충전 ${Math.round(k * 100)}%`, cx, cy - 58 * u, { size: fs(k >= 1 ? 17 : 13), col: k >= 1 ? K.INK : '#fff', bg: k >= 1 ? (tick % 2 ? '#ffd91a' : '#fff') : K.INK, edge: k >= 1 ? K.INK : c, align: 'center' });
+    } else if (G.rl < 0 && G.ammo > 0) K.tag(ctx, '꾹 눌러 충전', cx, cy - 46 * u, { size: fs(12), col: '#fff', bg: K.INK, edge: c, align: 'center' });
   } else if (WP.mode === 'arc' || WP.fx === 'missile') {
-    const R = Math.min(W, H) * WP.lockR;
-    const c = G.odActive ? '255,70,90' : WP.fx === 'missile' ? '255,170,70' : '160,170,255';
-    ctx.setLineDash([4, 6]); ctx.lineWidth = 1; ctx.strokeStyle = `rgba(${c},.35)`;
-    ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    let pt = null;
-    if (WP.mode === 'arc') pt = arcEnd();
-    else if (G.lock.tgt) drawLock(c, u, cx, cy);
-    if (pt) {
-      const [x, y] = pt, r = 22 * u, sp = G.realT * 3;
-      ctx.strokeStyle = `rgba(${c},.95)`; ctx.lineWidth = 2;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(sp);
-      for (let i = 0; i < 4; i++) { ctx.rotate(PI / 2); ctx.beginPath(); ctx.moveTo(r, -r * 0.4); ctx.lineTo(r, -r); ctx.lineTo(r * 0.6, -r); ctx.stroke(); }
-      ctx.restore();
-      ctx.font = `700 10px ${fontC}`; ctx.textAlign = 'left'; ctx.fillStyle = `rgb(${c})`;
-      ctx.fillText('ARC LINK', x + r + 6, y - r * 0.5);
-    }
+    const R = Math.min(W, H) * WP.lockR, c = G.odActive ? '#ff3b62' : WP.fx === 'missile' ? '#ff9a2e' : '#8f9bff';
+    ctx.setLineDash([10, 9]); ctx.lineDashOffset = -G.realT * 14; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU);
+    ctx.strokeStyle = K.INK; ctx.lineWidth = 4; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]);
+    if (WP.mode === 'arc') {
+      const pt = arcEnd(); if (!pt) return;
+      const [x, y] = pt, r = 30 * u; ctx.save(); ctx.translate(x, y); ctx.rotate(G.realT * 3); ctx.beginPath();
+      for (let i = 0; i < 4; i++) { ctx.rotate(PI / 2); ctx.moveTo(r, -r * 0.35); ctx.lineTo(r, -r); ctx.lineTo(r * 0.35, -r); } ctx.restore(); ink(c, 3.6, 1.8);
+      K.tag(ctx, '감전 중!', x + r + 10, y - r * 0.7, { size: fs(13), col: K.INK, bg: c, edge: K.INK });
+    } else if (G.lock.tgt) drawLock(c, u, cx, cy);
   }
 }
 // seeker bracket: starts wide and loose on the target, closes in while the lock builds, snaps shut when it is ready
 function drawLock(c, u, cx, cy) {
-  const L = G.lock, T0 = L.tgt, k = L.t, on = L.on;
-  const x = T0.p ? T0.p.cx : T0.e.sx, y = T0.p ? T0.p.cy : T0.e.sy;
-  const r = lerp(74, 24, easeOutQ(k)) * u, col = on ? '255,60,70' : c;
-  ctx.save();
-  ctx.strokeStyle = `rgba(${col},${on ? 1 : 0.45 + 0.5 * k})`; ctx.lineWidth = on ? 3 : 1.6;
-  if (!on) { ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.globalAlpha = 0.5; ctx.stroke(); ctx.globalAlpha = 1; ctx.setLineDash([]); }
+  const L = G.lock, T0 = L.tgt, k = L.t, on = L.on, tick = K.twos(G.realT);
+  const x = T0.p ? T0.p.cx : T0.e.sx, y = T0.p ? T0.p.cy : T0.e.sy, r = lerp(78, 28, easeOutQ(k)) * u, col = on ? '#ff1f45' : c;
+  ctx.save(); ctx.lineCap = 'butt';
+  if (!on) { ctx.setLineDash([8, 7]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.strokeStyle = K.INK; ctx.lineWidth = 3.4; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = 1.6; ctx.stroke(); ctx.setLineDash([]); }
   ctx.translate(x, y);
-  ctx.save(); ctx.rotate(on ? 0 : (1 - k) * PI * 0.75);
-  for (let i = 0; i < 4; i++) { ctx.rotate(PI / 2); ctx.beginPath(); ctx.moveTo(r, -r * 0.45); ctx.lineTo(r, -r); ctx.lineTo(r * 0.45, -r); ctx.stroke(); }
-  ctx.restore();
-  if (on) {
-    ctx.lineWidth = 1.6; hexagon(0, 0, r * (0.62 + 0.08 * Math.sin(G.realT * 16)), G.realT * 1.5); ctx.stroke();
-  } else { ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r * 0.62, -PI / 2, -PI / 2 + TAU * k); ctx.stroke(); }
-  ctx.font = `700 ${Math.round(11 * Math.max(1, u * 0.9))}px ${fontC}`; ctx.textAlign = 'center';
-  ctx.fillStyle = on && Math.sin(G.realT * 22) > 0 ? '#fff' : `rgb(${col})`;
-  ctx.fillText(on ? 'LOCKED' : `LOCKING ${Math.round(k * 100)}%`, 0, r + 16 * u);
+  ctx.save(); ctx.rotate(on ? 0 : (1 - k) * PI * 0.75); ctx.beginPath();
+  for (let i = 0; i < 4; i++) { ctx.rotate(PI / 2); ctx.moveTo(r, -r * 0.4); ctx.lineTo(r, -r); ctx.lineTo(r * 0.4, -r); } ctx.restore(); ink(col, on ? 5 : 3, 2);
+  if (on) { ctx.beginPath(); for (let i = 0; i < 4; i++) spikeAt(i * PI / 2 + PI / 4, -r * (0.9 + 0.2 * (tick % 2)), 5 * u); K.inkFill(ctx, '#ffd91a', 1.6); }
+  else { ctx.beginPath(); ctx.arc(0, 0, r * 0.62, -PI / 2, -PI / 2 + TAU * k); ink(col, 5, 1.8); }
+  K.tag(ctx, on ? '락온!! 쏴라!' : `조준 중 ${Math.round(k * 100)}%`, 0, r + 20 * u, { size: Math.round((on ? 17 : 12) * Math.max(1, u * 0.9)), col: on ? '#fff' : K.INK, bg: on ? (tick % 2 ? '#ff1f45' : K.INK) : c, edge: K.INK, align: 'center' });
   ctx.restore();
 }
-const easeOutQ = t => 1 - (1 - t) * (1 - t);
 
 function drawTexts() {
-  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   for (const t of G.texts) {
     if (!project(t.x, t.y + t.t * t.vy, t.z)) continue;
-    const k = t.t / t.life;
-    const pop = k < 0.12 ? 1 + (1 - k / 0.12) * 0.6 : 1;
-    const size = t.size * pop;
-    ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-    ctx.font = `italic 700 ${size}px ${fontC}`;
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.7)';
-    ctx.strokeText(t.txt, PJ.x, PJ.y);
-    ctx.fillStyle = t.color; ctx.fillText(t.txt, PJ.x, PJ.y);
+    const k = t.t / t.life, size = t.size * 1.18 * K.popK(k);
+    ctx.save(); ctx.translate(PJ.x, PJ.y); ctx.rotate(-0.06); ctx.font = `400 ${size}px ${/^[\d+ ]+$/.test(t.txt) ? K.F_EN : K.F_KR}`;
+    ctx.strokeStyle = K.INK; ctx.lineWidth = Math.max(4, size * 0.26); ctx.strokeText(t.txt, 1.5, 2); ctx.strokeText(t.txt, 0, 0);
+    ctx.fillStyle = t.color; ctx.fillText(t.txt, 0, 0); ctx.restore();
   }
   ctx.restore();
 }
 
+// enemies outside the picture: fat ink arrows on the rim
 function drawIndicators() {
   ctx.save();
-  const mx = 34, my = 90;
+  const mx = 34, my = 90, tick = K.twos(G.realT);
   for (const e of G.enemies) {
     if (e.on) continue;
     const front = project(e.x, e.y, e.z);
     let dx = PJ.x - W / 2, dy = PJ.y - H / 2;
     if (!front) { dx = PJ.x; dy = -PJ.y; if (Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) dx = 1; }
-    const ang = Math.atan2(dy, dx);
-    const hw = W / 2 - mx, hh = H / 2 - my;
+    const ang = Math.atan2(dy, dx), hw = W / 2 - mx, hh = H / 2 - my;
     const sc = Math.min(hw / Math.abs(Math.cos(ang) || 1e-6), hh / Math.abs(Math.sin(ang) || 1e-6));
-    const x = W / 2 + Math.cos(ang) * sc, y = H / 2 + Math.sin(ang) * sc;
-    const charging = e.state === 'charge';
-    const pulse = 0.6 + 0.4 * Math.sin(G.realT * (charging ? 25 : 6));
-    ctx.translate(x, y); ctx.rotate(ang);
-    ctx.fillStyle = charging ? `rgba(255,30,60,${pulse})` : e.type === 'boss' ? `rgba(255,60,90,${pulse})` : `rgba(255,170,40,${pulse})`;
-    const s = e.type === 'boss' ? 1.6 : charging ? 1.3 : 1;
-    ctx.beginPath(); ctx.moveTo(14 * s, 0); ctx.lineTo(-8 * s, -10 * s); ctx.lineTo(-3 * s, 0); ctx.lineTo(-8 * s, 10 * s); ctx.closePath(); ctx.fill();
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    if (charging) { ctx.font = `700 10px ${fontC}`; ctx.textAlign = 'center'; ctx.fillStyle = '#ff3050'; ctx.fillText('DANGER', x - Math.cos(ang) * 26, y - Math.sin(ang) * 26 + 3); }
+    const x = W / 2 + Math.cos(ang) * sc, y = H / 2 + Math.sin(ang) * sc, charging = e.state === 'charge', s = (e.type === 'boss' ? 1.7 : charging ? 1.5 : 1.1) * (tick % 2 ? 1.08 : 1);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(16 * s, 0); ctx.lineTo(-9 * s, -13 * s); ctx.lineTo(-3 * s, 0); ctx.lineTo(-9 * s, 13 * s); ctx.closePath();
+    K.inkFill(ctx, charging ? '#ff1f45' : e.type === 'boss' ? '#c9b4ff' : '#ffb21a', 3); ctx.restore();
+    if (charging) K.tag(ctx, '위험!', x - Math.cos(ang) * 38, y - Math.sin(ang) * 32, { size: 14, col: '#fff', bg: '#ff1f45', edge: K.INK, align: 'center' });
   }
   ctx.restore();
 }
 
 function drawCrosshair() {
   if (duelQuiet()) return;
-  const cx = W / 2, cy = H / 2;
+  const cx = W / 2, cy = H / 2, tick = K.twos(G.realT);
   ctx.save();
   ctx.globalAlpha = 1 - scopeAmount();
   // find target under crosshair for lock-on
@@ -1931,395 +1745,240 @@ function drawCrosshair() {
   if (lock !== G.lockE) { G.lockE = lock; G.lockT = 0; if (lock) Sfx.ui(2400); }
   G.lockT += 1 / 60;
 
-  const aim = G.aimBlend;
-  const red = !!lock || !!G.personLock;
-  const col = G.odActive ? '255,60,80' : red ? '255,50,70' : '140,255,90';
-  const WPc = weapon();
-  const spread = WPc.fx === 'pellet' ? lerp(WPc.spread, WPc.adsSpread, aim) * Math.min(W, H) / 400 + G.recoil * 6 : lerp(16, 6, aim) + G.recoil * 10;
-  ctx.strokeStyle = `rgba(${col},.95)`; ctx.fillStyle = `rgba(${col},.95)`; ctx.lineWidth = 2;
-  // cross ticks
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2;
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(a) * spread, cy + Math.sin(a) * spread);
-    ctx.lineTo(cx + Math.cos(a) * (spread + 10), cy + Math.sin(a) * (spread + 10));
-    ctx.stroke();
-  }
-  ctx.beginPath(); ctx.arc(cx, cy, 1.8, 0, TAU); ctx.fill();
-  // rotating outer ring with gaps
-  const R = lerp(44, 64, aim), rot = G.realT * 0.6;
-  ctx.lineWidth = 1.2; ctx.strokeStyle = `rgba(${col},.45)`;
-  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx, cy, R, rot + i * TAU / 3, rot + i * TAU / 3 + TAU / 3 - 0.5); ctx.stroke(); }
-  for (let i = 0; i < 24; i++) {
-    const a = i / 24 * TAU - rot * 0.5, l = i % 6 === 0 ? 7 : 3;
-    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * (R + 4), cy + Math.sin(a) * (R + 4)); ctx.lineTo(cx + Math.cos(a) * (R + 4 + l), cy + Math.sin(a) * (R + 4 + l)); ctx.stroke();
-  }
-  // ADS scope frame
+  const aim = G.aimBlend, red = !!lock || !!G.personLock, col = G.odActive ? '#ff3b62' : red ? '#ff1f45' : '#7dff2e', WPc = weapon();
+  const spread = WPc.fx === 'pellet' ? lerp(WPc.spread, WPc.adsSpread, aim) * Math.min(W, H) / 400 + G.recoil * 6 : lerp(13, 6, aim) + G.recoil * 11;
+  // four fat wedges and a dot
+  ctx.beginPath();
+  for (let i = 0; i < 4; i++) { const a = i * PI / 2, c = Math.cos(a), n = Math.sin(a), l = red ? 15 : 13; K.taperPath(ctx, cx + c * spread, cy + n * spread, cx + c * (spread + l), cy + n * (spread + l), 2, red ? 8 : 6); }
+  K.inkFill(ctx, col, 2);
+  ctx.beginPath(); ctx.arc(cx, cy, 2.4, 0, TAU); K.inkFill(ctx, '#fff', 1.8);
+  // outer ring in three brush strokes
+  const R = lerp(46, 66, aim), rot = G.realT * 0.6;
+  for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx, cy, R, rot + i * TAU / 3, rot + i * TAU / 3 + TAU / 3 - 0.75); ink(red ? col : '#fff', 1.8, 1.4); }
+  // aiming down the sight: a tighter comic panel
   if (aim > 0.05) {
-    ctx.globalAlpha = aim;
-    ctx.strokeStyle = 'rgba(60,232,255,.55)'; ctx.lineWidth = 1;
-    const sw = Math.min(W, H) * 0.42;
-    ctx.beginPath();
-    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      ctx.moveTo(cx + sx * sw, cy + sy * sw * 0.7 - sy * 20); ctx.lineTo(cx + sx * sw, cy + sy * sw * 0.7); ctx.lineTo(cx + sx * sw - sx * 20, cy + sy * sw * 0.7);
-    }
-    ctx.moveTo(cx - sw, cy); ctx.lineTo(cx - R - 14, cy); ctx.moveTo(cx + R + 14, cy); ctx.lineTo(cx + sw, cy);
-    ctx.stroke();
-    ctx.font = `600 10px ${fontC}`; ctx.fillStyle = 'rgba(60,232,255,.8)'; ctx.textAlign = 'left';
-    ctx.fillText(`ZOOM x${view.zoom.toFixed(2)}`, cx + sw - 70, cy + sw * 0.7 + 14);
-    ctx.fillText(`PITCH ${(view.pitch * 57.3).toFixed(1)}°  YAW ${(((view.yaw * 57.3) % 360 + 360) % 360).toFixed(1)}°`, cx - sw, cy + sw * 0.7 + 14);
-    ctx.globalAlpha = 1;
+    ctx.save(); ctx.globalAlpha *= aim; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+    const sw = Math.min(W, H) * 0.42, sh = sw * 0.7; ctx.beginPath();
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(cx + sx * sw, cy + sy * (sh - 26)); ctx.lineTo(cx + sx * sw, cy + sy * sh); ctx.lineTo(cx + sx * (sw - 26), cy + sy * sh); }
+    ctx.strokeStyle = K.INK; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3.4; ctx.stroke();
+    K.tag(ctx, `×${view.zoom.toFixed(1)}`, cx + sw, cy + sh + 16, { size: 13, col: K.INK, bg: '#fff', edge: K.INK, align: 'right', font: K.F_EN }); ctx.restore();
   }
-  // hit marker
+  // hit marker: a burst for a head shot, a cross for the rest
   if (G.hitMarker > 0) {
-    const k = G.hitMarker / 0.14, s = (G.hitCrit ? 16 : 11) + (1 - k) * 4;
-    ctx.strokeStyle = G.hitCrit ? `rgba(255,200,40,${k})` : `rgba(255,255,255,${k})`; ctx.lineWidth = G.hitCrit ? 3 : 2;
-    ctx.beginPath();
-    for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { ctx.moveTo(cx + dx * s * 0.45, cy + dy * s * 0.45); ctx.lineTo(cx + dx * s, cy + dy * s); }
-    ctx.stroke();
+    const k = G.hitMarker / 0.14, s = (G.hitCrit ? 26 : 17) + (1 - k) * 8; ctx.beginPath();
+    for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2; K.taperPath(ctx, cx + Math.cos(a) * s * 0.42, cy + Math.sin(a) * s * 0.42, cx + Math.cos(a) * s, cy + Math.sin(a) * s, (G.hitCrit ? 9 : 6) * k, 0.6); }
+    K.inkFill(ctx, G.hitCrit ? '#ffd91a' : '#fff', 2);
   }
   // lock-on brackets
   if (lock) {
-    const k = clamp(G.lockT * 5, 0, 1);
-    const r = Math.max(22, lock.sr * 1.35) * (1 + (1 - k) * 1.2);
-    ctx.strokeStyle = 'rgba(255,40,60,.95)'; ctx.lineWidth = 2;
-    ctx.save(); ctx.translate(lock.sx, lock.sy); ctx.rotate((1 - k) * 1.5 + Math.PI / 4);
-    for (let i = 0; i < 4; i++) {
-      ctx.rotate(Math.PI / 2);
-      ctx.beginPath(); ctx.moveTo(r, -r * 0.35); ctx.lineTo(r, -r); ctx.lineTo(r * 0.65, -r); ctx.stroke();
-    }
-    ctx.restore();
-    ctx.font = `600 10px ${fontC}`; ctx.textAlign = 'left'; ctx.fillStyle = '#ff3a55';
-    const lx = lock.sx + r * 1.05 + 6, ly = lock.sy - r * 0.6;
-    ctx.fillText('TARGET LOCK', lx, ly);
-    ctx.fillStyle = 'rgba(255,255,255,.85)';
-    ctx.fillText(`RNG ${lock.sz.toFixed(1)}m`, lx, ly + 12);
-    ctx.fillText(lock.shield > 0 ? 'BARRIER ' + Math.ceil(lock.shield / lock.maxShield * 100) + '%' : 'HP ' + Math.ceil(lock.hp / lock.maxHp * 100) + '%', lx, ly + 24);
+    const k = clamp(G.lockT * 5, 0, 1), r = Math.max(24, lock.sr * 1.35) * (1 + (1 - k) * 1.2) * (1 + 0.03 * (tick % 2));
+    ctx.save(); ctx.translate(lock.sx, lock.sy); ctx.rotate((1 - k) * 1.5 + PI / 4); ctx.beginPath(); ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+    for (let i = 0; i < 4; i++) { ctx.rotate(PI / 2); ctx.moveTo(r, -r * 0.35); ctx.lineTo(r, -r); ctx.lineTo(r * 0.65, -r); }
+    ctx.restore(); ctx.strokeStyle = K.INK; ctx.lineWidth = 8; ctx.stroke(); ctx.strokeStyle = '#ff1f45'; ctx.lineWidth = 4; ctx.stroke();
+    const lx = Math.min(lock.sx + r * 1.05 + 10, W - 92), ly = lock.sy - r * 0.6;
+    K.tag(ctx, '조준!', lx, ly, { size: 14, col: '#fff', bg: '#ff1f45', edge: K.INK });
+    K.tag(ctx, `${lock.sz.toFixed(0)}m · ${lock.shield > 0 ? '방벽 ' + Math.ceil(lock.shield / lock.maxShield * 100) : '체력 ' + Math.ceil(lock.hp / lock.maxHp * 100)}%`, lx - 4, ly + 21, { size: 11, col: K.INK, bg: K.PAPER, edge: K.INK });
   }
   drawWeaponReticle(cx, cy);
   drawReloadReticle(cx, cy);
   ctx.restore();
 }
 
-// reload progress around the crosshair + "RELOADED" pop + low ammo nag
+// reload progress around the crosshair, "loaded" pop, low ammo nag
 function drawReloadReticle(cx, cy) {
-  const WP = weapon();
-  ctx.textAlign = 'center';
+  const WP = weapon(), tick = K.twos(G.realT), u = Math.max(1, UU() * 0.9);
   if (G.rl >= 0 && G.rl < RL.ready) {
-    const p = Math.min(1, G.rl / RL.seat), R = 30;
-    const empty = G.rl < RL.seat;
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.18)';
-    ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke();
-    ctx.strokeStyle = empty ? 'rgba(255,178,26,.95)' : 'rgba(140,255,90,.95)';
-    ctx.beginPath(); ctx.arc(cx, cy, R, -Math.PI / 2, -Math.PI / 2 + TAU * p); ctx.stroke();
-    // segmented cells filling up
+    const p = Math.min(1, G.rl / RL.seat), R = 34, empty = G.rl < RL.seat;
+    ctx.lineCap = 'butt';
     for (let i = 0; i < 12; i++) {
-      const a = -Math.PI / 2 + i / 12 * TAU + 0.08, on = i / 12 < p;
-      ctx.strokeStyle = on ? (empty ? 'rgba(255,178,26,.9)' : 'rgba(140,255,90,.9)') : 'rgba(255,255,255,.12)';
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(cx, cy, R + 8, a, a + TAU / 12 - 0.16); ctx.stroke();
+      const a = -PI / 2 + i / 12 * TAU + 0.07, on = i / 12 < p;
+      ctx.beginPath(); ctx.arc(cx, cy, R, a, a + TAU / 12 - 0.14); ctx.strokeStyle = K.INK; ctx.lineWidth = 12; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R, a + 0.03, a + TAU / 12 - 0.17); ctx.strokeStyle = on ? (empty ? '#ffb21a' : '#7dff2e') : '#4a4258'; ctx.lineWidth = 7; ctx.stroke();
     }
-    ctx.font = `700 12px ${fontC}`; ctx.fillStyle = empty ? '#ffb21a' : '#8cff5a';
-    if (empty && Math.sin(G.realT * 18) > -0.3) ctx.fillText('RELOADING', cx, cy + R + 26);
+    if (empty) K.tag(ctx, '장전 중' + '.'.repeat(1 + tick % 3), cx, cy + R + 24, { size: Math.round(14 * u), col: K.INK, bg: '#ffb21a', edge: K.INK, align: 'center' });
   } else if (G.rlFlash > 0) {
-    const k = G.rlFlash, s = 1 + (1 - k) * 0.25;
-    ctx.save(); ctx.globalAlpha *= Math.min(1, k * 2.5);
-    ctx.translate(cx, cy + 50); ctx.scale(s, s);
-    ctx.font = `italic 800 20px ${fontC}`; ctx.fillStyle = G.odActive ? '#ff4060' : '#8cff5a';
-    ctx.shadowColor = 'rgba(140,255,90,.8)'; ctx.shadowBlur = 12;
-    ctx.fillText('RELOADED', 0, 0);
-    ctx.shadowBlur = 0; ctx.font = `600 10px ${fontC}`; ctx.fillStyle = 'rgba(255,255,255,.85)';
-    ctx.fillText(`${WP.name} · ${G.ammo}/${WP.mag}`, 0, 14);
-    ctx.restore();
+    const k = G.rlFlash; K.letter(ctx, '장전 완료!', cx, cy + 62, 26 * u * (k > 0.85 ? 1.3 : Math.min(1, k * 3)), { col: G.odActive ? '#ff3b62' : '#7dff2e', hot: '#fff', rot: -0.05 });
   } else if (!G.odActive && G.ammo <= Math.ceil(WP.mag * 0.25)) {
-    ctx.font = `700 11px ${fontC}`;
-    ctx.fillStyle = G.ammo === 0 ? '#ff3050' : '#ffb21a';
-    if (G.ammo > 0 || Math.sin(G.realT * 14) > 0) ctx.fillText(G.ammo === 0 ? 'EMPTY — RELOAD' : `LOW AMMO · ${G.ammo}`, cx, cy + 62);
+    const e = G.ammo === 0; if (!e || tick % 4) K.tag(ctx, e ? '총알 없음! 장전!' : `남은 탄 ${G.ammo}`, cx, cy + 62, { size: Math.round((e ? 16 : 13) * u), col: e ? '#fff' : K.INK, bg: e ? '#ff1f45' : '#ffb21a', edge: K.INK, align: 'center' });
   }
 }
 
 const scopeAmount = () => weapon().scope ? clamp((G.aimBlend - 0.35) / 0.5, 0, 1) : 0;
+// sniper scope: a round comic panel; ink and focus lines outside it
 function drawScope() {
   const a = scopeAmount(); if (a <= 0) return;
-  const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.46;
-  const lock = !!(G.personLock || G.lockE), col = G.odActive || lock ? '255,50,70' : '140,255,90';
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.46, u = UU(), tick = K.twos(G.realT);
+  const lock = !!(G.personLock || G.lockE), col = G.odActive || lock ? '#ff1f45' : '#7dff2e';
   const ready = clamp(1 - G.fireCd / (G.odActive ? weapon().cdOd : weapon().cd), 0, 1);
   ctx.save(); ctx.globalAlpha = a;
-  // body of the scope: black outside the lens
-  ctx.fillStyle = 'rgba(3,4,7,.96)';
-  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(cx, cy, R, 0, TAU, true); ctx.fill('evenodd');
-  const v = ctx.createRadialGradient(cx, cy, R * 0.62, cx, cy, R);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(0.85, 'rgba(0,10,8,.35)'); v.addColorStop(1, 'rgba(0,0,0,.85)');
-  ctx.fillStyle = v; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.fill();
-  ctx.fillStyle = 'rgba(60,255,170,.05)'; ctx.fill();
-  // lens rim
-  ctx.strokeStyle = 'rgba(255,122,0,.85)'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(cx, cy, R - 1.5, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,122,0,.35)'; ctx.lineWidth = 1;
-  for (let i = 0; i < 72; i++) {
-    const an = i / 72 * TAU, l = i % 6 === 0 ? 12 : 5;
-    ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * (R - 4), cy + Math.sin(an) * (R - 4)); ctx.lineTo(cx + Math.cos(an) * (R - 4 - l), cy + Math.sin(an) * (R - 4 - l)); ctx.stroke();
-  }
-  // reticle: thin cross with gap, heavy outer posts, mil dots
-  ctx.strokeStyle = `rgba(${col},.95)`; ctx.fillStyle = `rgba(${col},.95)`; ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(cx - R * 0.6, cy); ctx.lineTo(cx - 10, cy); ctx.moveTo(cx + 10, cy); ctx.lineTo(cx + R * 0.6, cy);
-  ctx.moveTo(cx, cy - R * 0.6); ctx.lineTo(cx, cy - 10); ctx.moveTo(cx, cy + 10); ctx.lineTo(cx, cy + R * 0.6);
-  ctx.stroke();
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(cx - R, cy); ctx.lineTo(cx - R * 0.6, cy); ctx.moveTo(cx + R * 0.6, cy); ctx.lineTo(cx + R, cy);
-  ctx.moveTo(cx, cy + R * 0.6); ctx.lineTo(cx, cy + R);
-  ctx.stroke();
-  for (let i = 1; i <= 5; i++) {
-    const d = R * 0.1 * i;
-    for (const [x, y] of [[cx - d, cy], [cx + d, cy], [cx, cy + d], [cx, cy - d]]) { ctx.beginPath(); ctx.arc(x, y, i === 5 ? 2.4 : 1.6, 0, TAU); ctx.fill(); }
-  }
-  ctx.beginPath(); ctx.arc(cx, cy, 1.8, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(cx, cy, R, 0, TAU, true); ctx.fillStyle = K.INK; ctx.fill('evenodd');
+  ctx.save(); ctx.clip('evenodd'); ctx.fillStyle = '#2d2440'; ctx.beginPath();
+  for (let i = 0; i < 60; i++) { const an = (i + K.hash(i)) / 60 * TAU, q = 0.006 + 0.012 * K.hash(i + 7), r1 = Math.hypot(W, H); ctx.moveTo(cx + Math.cos(an) * R * (1.08 + 0.25 * K.hash(i + 3)), cy + Math.sin(an) * R * (1.08 + 0.25 * K.hash(i + 3))); ctx.lineTo(cx + Math.cos(an - q) * r1, cy + Math.sin(an - q) * r1); ctx.lineTo(cx + Math.cos(an + q) * r1, cy + Math.sin(an + q) * r1); }
+  ctx.fill(); ctx.restore();
+  // lens rim: ink, orange, ink, and a printed shadow inside
+  ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.arc(cx + R * 0.05, cy + R * 0.06, R * 0.95, 0, TAU, true); ctx.fillStyle = K.screentone(ctx, 'rgba(11,9,18,.75)', 7, 0.3); ctx.fill('evenodd'); ctx.restore();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ink('#ff7a00', 6, 3.4);
+  ctx.beginPath(); for (let i = 0; i < 36; i++) { const an = i / 36 * TAU, l = i % 3 === 0 ? 15 : 7; K.taperPath(ctx, cx + Math.cos(an) * (R - 7), cy + Math.sin(an) * (R - 7), cx + Math.cos(an) * (R - 7 - l), cy + Math.sin(an) * (R - 7 - l), i % 3 ? 2 : 4, 1); } ctx.fillStyle = K.INK; ctx.fill();
+  // reticle: heavy outer posts, thin inner cross with a gap
+  ctx.lineCap = 'butt'; ctx.beginPath();
+  for (const [x, y] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) { ctx.moveTo(cx + x * R * 0.58, cy + y * R * 0.58); ctx.lineTo(cx + x * 11, cy + y * 11); }
+  ctx.strokeStyle = K.INK; ctx.lineWidth = 4.4; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); for (const [x, y] of [[-1, 0], [1, 0], [0, 1]]) K.taperPath(ctx, cx + x * R * 0.98, cy + y * R * 0.98, cx + x * R * 0.56, cy + y * R * 0.56, 13, 4); K.inkFill(ctx, col, 2);
+  ctx.beginPath(); for (let i = 1; i <= 4; i++) for (const [x, y] of [[-1, 0], [1, 0], [0, 1]]) { const d = R * 0.11 * i, X = cx + x * d, Y = cy + y * d, s = i % 2 ? 4 : 7; ctx.moveTo(X - y * s, Y - x * s); ctx.lineTo(X + y * s, Y + x * s); } ctx.strokeStyle = K.INK; ctx.lineWidth = 4.4; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 2.4, 0, TAU); K.inkFill(ctx, '#fff', 1.6);
   // charge hexes converge on the centre when the capacitor is full
-  const hr = lerp(R * 0.42, 20, ready), rot = G.realT * (ready >= 1 ? 2 : 0.5);
-  ctx.lineWidth = ready >= 1 ? 2.2 : 1.2;
-  ctx.strokeStyle = ready >= 1 ? `rgba(${col},${0.7 + 0.3 * Math.sin(G.realT * 14)})` : 'rgba(255,178,26,.7)';
-  hexagon(cx, cy, hr, rot); ctx.stroke();
-  hexagon(cx, cy, hr * 0.8, -rot + 0.5); ctx.stroke();
-  // charge gauge arc
-  ctx.strokeStyle = 'rgba(255,178,26,.9)'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(cx, cy, R * 0.86, Math.PI * 0.62, Math.PI * (0.62 + 0.4 * ready)); ctx.stroke();
-  // read-outs
-  ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 4;
-  ctx.font = `600 11px ${fontC}`; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(140,255,90,.9)';
-  const tx = cx - R * 0.62, ty = cy + R * 0.36;
-  ctx.fillText(`LX-09 · ZOOM x${view.zoom.toFixed(1)}`, tx, ty);
-  ctx.fillStyle = ready >= 1 ? `rgba(${col},1)` : 'rgba(255,178,26,1)';
-  ctx.fillText(ready >= 1 ? 'POSITRON READY' : `CHARGING ${Math.round(ready * 100)}%`, tx, ty + 14);
-  if (lock) {
-    ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,60,80,1)';
-    ctx.fillText(G.lockHead ? 'TARGET LOCK — HEAD' : 'TARGET LOCK', cx + R * 0.62, ty);
-  }
+  const hr = lerp(R * 0.42, 24, ready); hexagon(cx, cy, hr, G.realT * (ready >= 1 ? 2 : 0.5)); ink(ready >= 1 ? (tick % 2 ? col : '#fff') : '#ffb21a', ready >= 1 ? 3 : 2, 1.6);
+  ctx.beginPath(); ctx.arc(cx, cy, R * 0.86, PI * 0.62, PI * (0.62 + 0.4 * ready) + 0.001); ink('#ffb21a', 7, 2.4);
+  K.tag(ctx, ready >= 1 ? '발사 준비!' : `충전 ${Math.round(ready * 100)}%`, cx - R * 0.6, cy + R * 0.4, { size: Math.round(14 * u), col: K.INK, bg: ready >= 1 ? '#7dff2e' : '#ffb21a', edge: K.INK });
+  K.tag(ctx, `×${view.zoom.toFixed(1)}`, cx - R * 0.6 - 3, cy + R * 0.4 + 24 * u, { size: Math.round(13 * u), col: '#fff', bg: K.INK, font: K.F_EN });
+  if (lock) K.tag(ctx, G.lockHead ? '머리 조준!' : '조준!', cx + R * 0.62, cy + R * 0.4, { size: Math.round(16 * u), col: '#fff', bg: '#ff1f45', edge: K.INK, align: 'right' });
   ctx.restore();
 }
 
-// soft round glow sprite, cached per colour (a gradient per flash is slow on phones)
-const glowCache = new Map();
-function glowSprite(rgb) {
-  let c = glowCache.get(rgb);
-  if (c) return c;
-  c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.16, 'rgba(255,255,255,.85)'); g.addColorStop(0.36, `rgba(${rgb},.6)`); g.addColorStop(0.7, `rgba(${rgb},.14)`); g.addColorStop(1, `rgba(${rgb},0)`);
-  x.fillStyle = g; x.fillRect(0, 0, 128, 128); glowCache.set(rgb, c);
-  return c;
-}
-function glowAt(x, y, r, rgb, a) { if (a <= 0 || r <= 0) return; ctx.globalAlpha = Math.min(1, a); ctx.drawImage(glowSprite(rgb), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; }
-// tapered spike from the origin along angle a
-function spikeAt(a, l, w) { const c = Math.cos(a), n = Math.sin(a); ctx.beginPath(); ctx.moveTo(-n * w, c * w); ctx.lineTo(c * l, n * l); ctx.lineTo(n * w, -c * w); ctx.lineTo(-c * w * 2, -n * w * 2); ctx.closePath(); ctx.fill(); }
+const glowAt = (x, y, r, rgb, a) => K.glow(ctx, x, y, r, rgb, a);
 
 // muzzle flash: every weapon has its own shape, all of them pointing down the line of fire
 function drawMuzzle() {
   const z = G.mz;
   if (!z) return;
-  const m = gun.out.muzzle, od = z.od, u = Math.min(W, H) / 400;
-  const p = z.t / z.life, k = 1 - p, c = z.rgb.join(','), hot = z.rgb.map(v => Math.round(lerp(v, 255, 0.65))).join(',');
-  const dir = Math.atan2(H / 2 - m.y, W / 2 - m.x), D = Math.hypot(H / 2 - m.y, W / 2 - m.x);
-  const pop = 0.6 + 0.4 * easeOutQ(Math.min(1, p * 4)), B = od ? 1.35 : 1;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  // lens streak across the screen for the heavy hitters
-  const streak = (len, w) => {
-    const g = ctx.createLinearGradient(m.x - len, 0, m.x + len, 0);
-    g.addColorStop(0, `rgba(${c},0)`); g.addColorStop(0.5, `rgba(${hot},${k})`); g.addColorStop(1, `rgba(${c},0)`);
-    ctx.fillStyle = g; ctx.fillRect(m.x - len, m.y - w * k, len * 2, w * 2 * k); ctx.fillRect(m.x - len * 0.5, m.y - w * 2.4 * k, len, w * 4.8 * k * k);
-  };
+  const m = gun.out.muzzle, od = z.od, u = UU(), p = z.t / z.life, k = 1 - p, tick = z.n * 7 + Math.floor(z.t * 24);
+  const c = { pulse: '60,230,110', lance: '20,220,160', rail: '40,150,255', pellet: '255,140,10', magnum: '255,110,10', missile: '255,120,20' }[z.fx], rgb = od ? '255,31,69' : c || z.rgb.join(',');
+  const dir = Math.atan2(H / 2 - m.y, W / 2 - m.x), D = Math.hypot(H / 2 - m.y, W / 2 - m.x), pop = (0.7 + 0.5 * easeOutQ(Math.min(1, p * 4))) * Math.min(1, k * 1.9), B = (od ? 1.3 : 1) * u;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // rings travelling from the muzzle to the target, shrinking with distance
   const rings = (n, r, speed, w) => {
     for (let i = 0; i < n; i++) {
-      const q = Math.min(1, p * speed - i * 0.16); if (q <= 0) continue;
-      const x = m.x + Math.cos(dir) * D * q * 0.75, y = m.y + Math.sin(dir) * D * q * 0.75;
-      ctx.save(); ctx.translate(x, y); ctx.rotate(dir); ctx.scale(0.5, 1);
-      ctx.strokeStyle = `rgba(${hot},${k * (1 - q * 0.6)})`; ctx.lineWidth = w * (1 - q * 0.6) * u; hexagon(0, 0, r * u * (1 - q * 0.72) * (0.7 + p), z.rot); ctx.stroke(); ctx.restore();
+      const q = Math.min(1, p * speed - i * 0.16); if (q <= 0 || k < 0.08) continue;
+      ctx.save(); ctx.translate(m.x + Math.cos(dir) * D * q * 0.75, m.y + Math.sin(dir) * D * q * 0.75); ctx.rotate(dir); ctx.scale(0.5, 1); hexagon(0, 0, r * u * (1 - q * 0.72) * (0.7 + p), z.rot); ctx.restore(); ink(flatC(rgb, 0.5), w * k * (1 - q * 0.5) * u, 1.8);
     }
   };
-  if (z.fx === 'pulse') {
-    const r = 84 * u * B * pop;
-    glowAt(m.x, m.y, r * (0.8 + 0.3 * k), c, k);
-    ctx.save(); ctx.translate(m.x, m.y); ctx.fillStyle = `rgba(${hot},${k})`;
-    const a0 = dir + (z.n % 2) * PI / 4;                          // the cross brake flips between + and x every round
-    for (let i = 0; i < 4; i++) spikeAt(a0 + i * PI / 2, r * (i % 2 ? 0.75 : 1.15), r * 0.075);
-    ctx.fillStyle = `rgba(${c},${k * 0.8})`; spikeAt(dir, r * 2, r * 0.14);
-    ctx.restore(); rings(2, 24, 2.2, 2.6);
-  } else if (z.fx === 'lance') {
-    const r = 125 * u * B * pop;
-    streak(W * 0.75, 3 * u);
-    glowAt(m.x, m.y, r * 1.3 * k + 20 * u, c, k * 1.2);
-    ctx.save(); ctx.translate(m.x, m.y); ctx.fillStyle = `rgba(${hot},${k})`;
-    spikeAt(dir, r * 2.4, r * 0.11);
-    for (const d of [1, -1]) { spikeAt(dir + d * PI / 2, r * 1.5, r * 0.07); spikeAt(dir + d * 2.2, r * 0.9, r * 0.05); }
-    ctx.restore(); rings(4, 62, 1.7, 4);
-  } else if (z.fx === 'rail') {
-    const q = 0.35 + 0.65 * z.k, r = 122 * u * B * q * pop;
-    streak(W * 0.9 * q, 4 * u * q);
-    glowAt(m.x, m.y, r * (0.35 + 0.9 * k), c, k * k * 1.2);
-    ctx.save(); ctx.translate(m.x, m.y); ctx.fillStyle = `rgba(${hot},${k})`;
-    for (const d of [1, -1]) spikeAt(dir + d * (PI / 2 + 0.2), r * 1.7 * k, r * 0.08);
-    spikeAt(dir, r * 2.2, r * 0.13); ctx.restore();
-    // branches of lightning thrown off the prongs, new ones every frame
-    for (let i = 0; i < 2 + 5 * q; i++) { const a = dir + rand(-2.2, 2.2), l = r * rand(0.6, 1.7) * (0.4 + k); strokeBolt(boltPts(m.x, m.y, m.x + Math.cos(a) * l, m.y + Math.sin(a) * l, l * 0.28, 4), c, 1.3 * u * q, k); }
-    rings(Math.round(2 + 3 * q), 74 * q, 1.5, 5);
+  // slivers of ink and light thrown out sideways
+  const slivers = (n, r0, r1, w, col) => { ctx.beginPath(); for (let i = 0; i < n; i++) { const a = (i + K.hash(tick + i)) / n * TAU, s = 0.6 + 0.6 * K.hash(tick + i * 3); K.taperPath(ctx, m.x + Math.cos(a) * r0 * B * (0.6 + p), m.y + Math.sin(a) * r0 * B * (0.6 + p), m.x + Math.cos(a) * r1 * B * s * (0.6 + p), m.y + Math.sin(a) * r1 * B * s * (0.6 + p), w * k * u, 0.4); } K.inkFill(ctx, col, 1.8); };
+  const q = z.fx === 'rail' ? 0.4 + 0.6 * z.k : 1, st = (r, o) => K.burst(ctx, m.x, m.y, r * B * pop * q, rgb, { seed: tick, dir, stretch: 1.7, ...o });
+  // the light it throws: printed dots
+  const R0 = { pulse: 70, lance: 150, rail: 170 * q, pellet: 160, magnum: 200, missile: 110 }[z.fx] || 70; glowAt(m.x, m.y, R0 * u * 1.35 * (0.8 + p * 0.5), rgb, k * 0.9);
+  if (z.fx === 'pulse') { st(58, { n: 8, inner: 0.36, stretch: 1.9, rot: (z.n % 2) * PI / 8 }); rings(1, 30, 2.2, 6); }
+  else if (z.fx === 'lance') { slivers(10, 60, 150, 11, '#fff'); st(92, { n: 10, inner: 0.34, stretch: 2.5 }); rings(2, 68, 1.7, 9); }
+  else if (z.fx === 'rail') {
+    slivers(12, 60, 170 * q, 12, '#fff'); st(98, { n: 11, inner: 0.4, stretch: 2.3 });
+    for (let i = 0; i < 2 + 4 * q; i++) { const a = dir + (K.hash(tick + i) - 0.5) * 4.4, l = 125 * u * q * (0.6 + K.hash(tick * 2 + i)) * (0.4 + k); strokeBolt(boltPts(m.x, m.y, m.x + Math.cos(a) * l, m.y + Math.sin(a) * l, l * 0.28, 3), rgb, 1.7 * u * q * k + 0.3); }
+    rings(2, 84 * q, 1.5, 10);
   } else if (z.fx === 'pellet') {
-    const r = 146 * u * B * pop;
-    glowAt(m.x, m.y, r * 0.95, c, k * 1.1); glowAt(m.x + Math.cos(dir) * r * 0.5, m.y + Math.sin(dir) * r * 0.5, r * 0.8, '255,120,40', k);
-    ctx.save(); ctx.translate(m.x, m.y);
-    for (let i = 0; i < 9; i++) {                                  // ragged fan of fire
-      const a = dir + (i / 8 - 0.5) * 1.5 + Math.sin(z.rot * 7 + i * 5) * 0.07, l = r * (1 + 0.55 * Math.sin(z.rot * 3 + i * 2.4)) * (0.55 + 0.75 * easeOutQ(p)) * (0.6 + k * 0.6);
-      ctx.fillStyle = `rgba(${i % 2 ? '255,130,40' : hot},${k * 0.85})`; spikeAt(a, l * 1.15, r * 0.085 * k + 1);
-    }
-    ctx.restore();
-    for (let i = 0; i < 7; i++) {                                  // glowing hex flakes blown out of the honeycomb
-      const a = dir + Math.sin(z.rot * 11 + i * 3.1) * 0.75, l = D * (0.25 + 0.5 * ((i * 0.37 + z.rot) % 1)) * easeOutQ(p);
-      ctx.strokeStyle = `rgba(${hot},${k})`; ctx.lineWidth = 2 * u; hexagon(m.x + Math.cos(a) * l, m.y + Math.sin(a) * l, 9 * u * k + 1, z.rot + p * 9 + i); ctx.stroke();
-    }
-    rings(1, 70, 1.6, 5);
+    slivers(14, 50, 150, 12, '#ffd91a'); st(112, { n: 14, inner: 0.5, stretch: 1.9, hot: '#ffd91a' });
+    for (let i = 0; i < 7; i++) { const a = dir + Math.sin(z.rot * 11 + i * 3.1) * 0.75, l = D * (0.25 + 0.5 * ((i * 0.37 + z.rot) % 1)) * easeOutQ(p); hexagon(m.x + Math.cos(a) * l, m.y + Math.sin(a) * l, 11 * u * k + 1, z.rot + p * 9 + i); K.inkFill(ctx, i % 2 ? '#ffd91a' : '#fff', 1.8); }
+    rings(1, 74, 1.6, 8);
   } else if (z.fx === 'magnum') {
-    // a big ragged star, a tongue of fire towards the target and a second flash of smoke-lit orange
-    const r = 170 * u * pop;
-    streak(W * 0.85, 4 * u);
-    glowAt(m.x, m.y, r * (0.5 + 0.8 * k), c, k * 1.25); glowAt(m.x + Math.cos(dir) * r * 0.6, m.y + Math.sin(dir) * r * 0.6, r * 0.7, '255,96,30', k);
-    ctx.save(); ctx.translate(m.x, m.y);
-    for (let i = 0; i < 8; i++) { ctx.fillStyle = `rgba(${i % 2 ? '255,120,40' : hot},${k})`; spikeAt(dir + i * PI / 4 + Math.sin(z.rot * 5 + i * 3) * 0.12, r * (i % 2 ? 0.75 : 1.25) * (0.5 + 0.5 * k), r * 0.09 * k + 1); }
-    ctx.fillStyle = `rgba(255,140,50,${k * 0.8})`; spikeAt(dir, r * 2.6, r * 0.2 * k); ctx.fillStyle = `rgba(255,255,235,${k})`; spikeAt(dir, r * 2.1, r * 0.08 * k + 1);
-    ctx.restore(); rings(3, 66, 1.7, 5);
+    // a big ragged star, a tongue of fire towards the target, a wreath of smoke
+    K.puffs(ctx, K.cloud(ctx, m.x, m.y, 100 * u * (0.7 + p * 0.7), z.n, p * 0.7, 9), '#fff', '#cbbfd6', 2.4);
+    slivers(16, 70, 190, 15, '#ffd91a'); st(128, { n: 13, inner: 0.44, stretch: 2.4, hot: '#ffd91a' }); rings(2, 74, 1.7, 11);
   } else if (z.fx === 'missile') {
-    const r = 80 * u * B * pop;
-    glowAt(m.x, m.y, r * 1.2, c, k * 1.1);
-    ctx.save(); ctx.translate(m.x, m.y); ctx.fillStyle = `rgba(${hot},${k})`;
-    for (let i = 0; i < 6; i++) spikeAt(z.rot + i * TAU / 6, r * (i % 2 ? 0.7 : 1.1), r * 0.07);
-    ctx.restore(); rings(2, 46, 1.8, 4);
+    K.puffs(ctx, K.cloud(ctx, m.x, m.y, 74 * u * (0.7 + p * 0.8), z.n, p * 0.6, 8), '#fff', '#cbbfd6', 2.2); st(66, { n: 10, hot: '#ffd91a' }); rings(2, 48, 1.8, 6);
   }
   ctx.restore();
-  // coloured light spilling over the bottom of the screen
-  const lk = { pulse: 0.12, lance: 0.3, rail: 0.34 * z.k, pellet: 0.32, missile: 0.22, magnum: 0.4 }[z.fx] * k;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, lk * (od ? 1.4 : 1)); ctx.drawImage(glowSprite(c), m.x - H * 0.6, H - H * 0.45, H * 1.2, H * 0.9); ctx.restore();
 }
 
 // what a hit looks like on the target, per weapon (screen space; `delay` lets the tracer arrive first)
 function impactFx(x, y, fx, od, k = 1, delay = 0) {
   if (G.ifx.length > 26) G.ifx.shift();
   const life = { pulse: 0.24, lance: 0.5, rail: 0.65, pellet: 0.3, missile: 0.75, arc: 0.18, magnum: 0.6 }[fx] || 0.25;
-  const n = { pulse: 8, lance: 20, rail: 28, pellet: 5, missile: 26, arc: 4, magnum: 30 }[fx] || 8;
+  const n = { pulse: 7, lance: 14, rail: 18, pellet: 5, missile: 18, arc: 4, magnum: 20 }[fx] || 8;
   const sp = { pulse: 170, lance: 420, rail: 560, pellet: 190, missile: 460, arc: 160, magnum: 540 }[fx] || 170;
-  G.ifx.push({ x, y, fx, k, t: -delay, life, rgb: (od ? [255, 70, 95] : { lance: [120, 255, 205], rail: [90, 200, 255], pellet: [255, 180, 70], missile: [255, 150, 60], arc: [160, 170, 255], magnum: [255, 180, 70] }[fx] || [150, 255, 180]).join(','),
+  G.ifx.push({ x, y, fx, k, t: -delay, life, rgb: od ? '255,31,69' : { lance: '20,220,160', rail: '40,150,255', pellet: '255,150,10', missile: '255,100,10', arc: '110,120,255', magnum: '255,120,10' }[fx] || '60,230,110',
     rot: rand(0, TAU), bits: Array.from({ length: n }, () => [rand(0, TAU), sp * rand(0.3, 1), rand(0.6, 1)]) });
 }
 function drawImpacts() {
   if (!G.ifx.length) return;
-  const u = Math.min(W, H) / 400;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const u = UU();
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const f of G.ifx) {
     if (f.t < 0) continue;
-    const p = f.t / f.life, k = 1 - p, e = easeOutQ(p), { x, y, rgb: c, fx } = f, q = fx === 'rail' ? 0.4 + 0.6 * f.k : 1;
-    const R = { pulse: 26, lance: 74, rail: 105, pellet: 17, missile: 92, arc: 20, magnum: 100 }[fx] * u * q;
+    const p = f.t / f.life, k = 1 - p, e = easeOutQ(p), { x, y, rgb: c, fx } = f, q = fx === 'rail' ? 0.4 + 0.6 * f.k : 1, big = fx === 'rail' || fx === 'missile' || fx === 'lance' || fx === 'magnum';
+    const R = { pulse: 26, lance: 74, rail: 105, pellet: 17, missile: 92, arc: 20, magnum: 100 }[fx] * u * q, tick = Math.floor(f.rot * 50) + Math.floor(f.t * 14);
     if (fx === 'missile') {
-      // fireball: a few lobes that swell, redden and turn to smoke
-      ctx.globalCompositeOperation = 'source-over';
-      for (let i = 0; i < 5; i++) { const a = f.rot + i * 1.26, d = R * 0.45 * e; ctx.globalAlpha = 0.4 * k * Math.min(1, p * 5); ctx.drawImage(glowSprite.smoke ||= smokeSprite(), x + Math.cos(a) * d - R * (0.4 + 0.5 * e), y + Math.sin(a) * d - R * (0.4 + 0.5 * e) - 26 * u * p, R * (0.8 + e), R * (0.8 + e)); }
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter';
-      const h = Math.max(0, 1 - p * 1.9);
-      for (let i = 0; i < 5; i++) { const a = f.rot * 2 + i * 1.26, d = R * 0.35 * e; glowAt(x + Math.cos(a) * d, y + Math.sin(a) * d, R * (0.45 + 0.4 * e), i % 2 ? '255,90,30' : c, h * 0.9); }
+      // comic explosion: rolling smoke, fire inside it, then only smoke
+      K.puffs(ctx, K.cloud(ctx, x, y - 24 * u * p, R * (0.75 + 0.5 * e), f.rot, Math.max(0, p - 0.35) * 1.5, 9), '#fff4e2', '#a896b4', 2.6);
+      const h = 1 - p * 1.8; if (h > 0) { K.puffs(ctx, K.cloud(ctx, x, y, R * 0.8 * (0.5 + 0.5 * e) * Math.min(1, h * 1.8), f.rot + 3, 0, 7), '#ffa31a', '#ff3a1a', 2.2); K.burst(ctx, x, y, R * 0.7 * h, '255,190,20', { seed: tick, n: 10, lw: 0.01, col: '#ffd91a' }); }
     }
-    glowAt(x, y, R * (fx === 'rail' ? 0.3 + k * 0.7 : 0.5 + k * 0.9), c, k * k * (fx === 'rail' ? 1 : 1.2));
-    ctx.lineWidth = (fx === 'rail' || fx === 'missile' || fx === 'lance' ? 5 : 2.5) * k * u + 0.4; ctx.strokeStyle = `rgba(${c},${k})`;
-    if (fx !== 'arc') { hexagon(x, y, R * (0.25 + 1.05 * e), f.rot); ctx.stroke(); }
-    if (fx === 'lance' || fx === 'rail' || fx === 'missile' || fx === 'magnum') {
-      ctx.strokeStyle = `rgba(255,255,255,${k * 0.8})`; ctx.lineWidth = 2 * k * u + 0.3; hexagon(x, y, R * (0.1 + 0.65 * e), f.rot + PI / 6); ctx.stroke();
-      ctx.save(); ctx.translate(x, y); ctx.fillStyle = `rgba(255,255,255,${k * 0.9})`;
-      for (let i = 0; i < 4; i++) spikeAt(f.rot * 0.2 + i * PI / 2, R * (i % 2 ? 1.1 : 1.8) * (0.5 + 0.5 * k), R * 0.05 * k);
-      ctx.restore();
-    }
-    if ((fx === 'rail' || fx === 'arc') && p < 0.7) for (let i = 0; i < (fx === 'rail' ? 4 : 2); i++) { const a = rand(0, TAU), l = R * rand(0.6, 1.4); strokeBolt(boltPts(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, l * 0.3, 3), c, 1.1 * u, k); }
-    // sparks: fly out, drag, fall
-    ctx.lineWidth = 1.7 * u; ctx.strokeStyle = `rgba(${c},${k})`; ctx.beginPath();
+    glowAt(x, y, R * (0.9 + 0.7 * e), c, k * 0.85);
+    if (big && k > 0.1) { hexagon(x, y, R * (0.3 + 1.1 * e), f.rot); ink(flatC(c, 0.35), (big ? 8 : 3.6) * k * u, big ? 2.4 : 1.6); }
+    if (fx !== 'missile' && p < 0.6) K.burst(ctx, x, y, R * (big ? 0.95 : 0.9) * (0.55 + 0.6 * e) * Math.min(1, (0.6 - p) * 4), c, { seed: tick, n: big ? 13 : 8, inner: big ? 0.42 : 0.5, lw: big ? 3.4 : 2 });
+    if (fx === 'rail' && p < 0.7) for (let i = 0; i < 4; i++) { const a = rand(0, TAU), l = R * rand(0.6, 1.4); strokeBolt(boltPts(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, l * 0.3, 2), c, 1.4 * u * k + 0.2); }
+    // slivers: fly out, drag, fall
+    ctx.beginPath();
     for (const [a, v, w] of f.bits) {
-      const d0 = v * u * q * (1 - Math.exp(-5 * f.t)) / 5, d1 = v * u * q * (1 - Math.exp(-5 * Math.max(0, f.t - 0.035 * w))) / 5, g = 260 * u * f.t * f.t;
-      ctx.moveTo(x + Math.cos(a) * d1, y + Math.sin(a) * d1 + g * 0.8); ctx.lineTo(x + Math.cos(a) * d0, y + Math.sin(a) * d0 + g);
+      const d0 = v * u * q * (1 - Math.exp(-5 * f.t)) / 5, d1 = v * u * q * (1 - Math.exp(-5 * Math.max(0, f.t - 0.045 * w))) / 5, g = 260 * u * f.t * f.t;
+      K.taperPath(ctx, x + Math.cos(a) * d1, y + Math.sin(a) * d1 + g * 0.8, x + Math.cos(a) * d0, y + Math.sin(a) * d0 + g, 0.4, (big ? 6 : 4) * w * k * u);
     }
-    ctx.stroke(); ctx.strokeStyle = `rgba(255,255,255,${k * k})`; ctx.lineWidth = 0.8 * u; ctx.stroke();
+    K.inkFill(ctx, flatC(c, 0.45), 1.6);
   }
   ctx.restore();
 }
-function smokeSprite() {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(60,54,56,.9)'); g.addColorStop(0.6, 'rgba(60,54,56,.4)'); g.addColorStop(1, 'rgba(60,54,56,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64); return c;
-}
-// radial streaks rushing in from the screen edge after a heavy shot; the middle stays clear
+
+// manga focus lines after a heavy shot; the middle stays clear
 function drawSpeedLines() {
   if (G.speed <= 0.02) return;
-  const k = Math.min(1, G.speed), c = (G.odActive ? [255, 90, 110] : weapon().rgb).map(v => Math.round(lerp(v, 255, 0.5))).join(','), R = Math.hypot(W, H) / 2;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(W / 2, H / 2);
-  ctx.fillStyle = `rgba(${c},${0.34 * k})`; ctx.beginPath();
-  for (let i = 0; i < 30; i++) {
-    const a = rand(0, TAU), r0 = R * rand(0.56, 0.8) + R * 0.2 * (1 - k), w = rand(0.004, 0.016) * k, C = Math.cos(a), N = Math.sin(a);
-    ctx.moveTo(C * r0, N * r0); ctx.lineTo(Math.cos(a - w) * R * 1.05, Math.sin(a - w) * R * 1.05); ctx.lineTo(Math.cos(a + w) * R * 1.05, Math.sin(a + w) * R * 1.05); ctx.closePath();
-  }
-  ctx.fill(); ctx.restore();
+  K.focusLines(ctx, W, H, { k: Math.min(1, G.speed), seed: K.twos(G.realT), r0: 0.6 });
 }
 
 function drawSteam() {
   if (!G.steam || !G.steam.length) return;
-  ctx.save();
-  for (const s of G.steam) {
-    const k = s.t / s.life;
-    const x = s.x + s.vx * s.t, y = s.y + s.vy * s.t, r = s.r * (1 + k * 2.5);
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(230,230,240,${0.35 * (1 - k)})`); g.addColorStop(1, 'rgba(230,230,240,0)');
-    ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  ctx.restore();
+  ctx.save(); K.puffs(ctx, G.steam.map(s => { const k = s.t / s.life; return [s.x + s.vx * s.t, s.y + s.vy * s.t, s.r * 0.6 * (1 + k * 1.6) * Math.min(1, (1 - k) * 1.8)]; }), '#fff', '#cbc4dc', 2); ctx.restore();
 }
 
 function drawScreenFx() {
-  // full-screen flash
+  const tick = K.twos(G.realT);
+  // full-screen flash: one flat sheet of colour for an instant, then dots
   if (G.flash > 0) {
-    ctx.fillStyle = `rgba(${G.flashRGB.join(',')},${Math.min(0.8, G.flash * 0.6)})`;
-    ctx.globalCompositeOperation = 'lighter'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
+    const c = G.flashRGB.join(','); ctx.fillStyle = `rgba(${c},${Math.min(0.42, G.flash * 0.45)})`; ctx.fillRect(0, 0, W, H);
+    if (G.flash > 0.12) edgeDots(flatC(c), G.flash);
   }
-  // damage vignette + chromatic split bars
+  // hurt: red dots and ink wedges closing in from the edge
   if (G.hurtFlash > 0) {
-    const k = G.hurtFlash;
-    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75);
-    g.addColorStop(0, 'rgba(255,0,30,0)'); g.addColorStop(1, `rgba(255,0,30,${0.7 * k})`);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 6 * k; i++) {
-      const y = rand(0, H), h = rand(2, 14);
-      ctx.fillStyle = `rgba(${Math.random() < 0.5 ? '255,0,60' : '0,200,255'},${0.35 * k})`;
-      ctx.fillRect(rand(-40, 20), y, W, h);
-    }
-    ctx.globalCompositeOperation = 'source-over';
+    edgeDots('#ff1f45', G.hurtFlash * 1.2);
+    K.focusLines(ctx, W, H, { k: Math.min(1, G.hurtFlash * 1.2), seed: tick, n: 30, r0: 0.66, w: 2.4, cols: [K.INK, '#ff1f45'] });
   }
-  // visor cracks
+  // visor cracks: ink lines with a white edge
   for (const c of G.cracks) {
     const a = c.t < c.life - 0.8 ? 1 : (c.life - c.t) / 0.8;
-    ctx.strokeStyle = `rgba(255,255,255,${0.75 * a})`; ctx.lineWidth = 1.2;
-    ctx.beginPath();
+    ctx.save(); ctx.globalAlpha = a; ctx.lineJoin = 'miter'; ctx.lineCap = 'round'; ctx.beginPath();
     for (const s of c.segs) { ctx.moveTo(s[0][0], s[0][1]); for (let i = 1; i < s.length; i++) ctx.lineTo(s[i][0], s[i][1]); }
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(160,220,255,${0.25 * a})`; ctx.lineWidth = 4; ctx.stroke();
-    ctx.fillStyle = `rgba(255,255,255,${0.5 * a})`; ctx.beginPath(); ctx.arc(c.x, c.y, 5, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = K.INK; ctx.lineWidth = 2.4; ctx.stroke();
+    K.burst(ctx, c.x, c.y, 17, '255,255,255', { seed: c.x, n: 8, inner: 0.4, col: '#fff', hot: K.INK, lw: 2 }); ctx.restore();
   }
-  // limit release: speed lines
+  // limit release: red and black focus lines, countdown lettering
   if (G.odActive) {
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = 'rgba(255,60,80,.35)'; ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = 0; i < 26; i++) {
-      const a = rand(0, TAU), r0 = Math.max(W, H) * rand(0.32, 0.5), r1 = r0 + rand(60, 200);
-      ctx.moveTo(W / 2 + Math.cos(a) * r0, H / 2 + Math.sin(a) * r0); ctx.lineTo(W / 2 + Math.cos(a) * r1, H / 2 + Math.sin(a) * r1);
-    }
-    ctx.stroke(); ctx.restore();
-    ctx.font = `900 13px ${fontS}`; ctx.textAlign = 'center'; ctx.fillStyle = `rgba(255,50,70,${0.6 + 0.4 * Math.sin(G.realT * 20)})`;
-    ctx.fillText(`LIMIT RELEASE — ${Math.max(0, G.odT).toFixed(1)}`, W / 2, H / 2 + Math.min(W, H) * 0.24);
+    edgeDots('#ff1f45', 0.5); K.focusLines(ctx, W, H, { k: 0.8, seed: tick, n: 40, r0: 0.74, cols: [K.INK, '#ff1f45'], w: 1.6 });
+    K.letter(ctx, `한계 돌파 ${Math.max(0, G.odT).toFixed(1)}`, W / 2, H / 2 + Math.min(W, H) * 0.27, 26 * Math.max(1, UU() * 0.9), { col: tick % 2 ? '#ff1f45' : '#ff7a00', hot: '#ffd91a', rot: -0.04 });
   }
+}
+
+// ---------------- finishing blow: a slanted comic panel cuts across the page with a close-up of the target
+function startCut(x, y, r, txt) { G.cut = { t: 0, life: G.duel ? 1.15 : 1.4, x, y, r: Math.max(26, r || Math.min(W, H) * 0.12), txt, snap: null }; }
+// copy the picture around the target before the overlays are drawn on it
+function snapCut(camZ) {
+  const c = G.cut; if (!c || c.snap) return;
+  const s = document.createElement('canvas'), w = s.width = 480, h = s.height = 200, z = Math.max(h / (c.r * 2.6), w / W, h / H), q = s.getContext('2d');
+  const X = clamp(c.x, w / z / 2, W - w / z / 2), Y = clamp(c.y, h / z / 2, H - h / z / 2);
+  toon.redraw(); c.snap = s; q.fillStyle = '#ffb21a'; q.fillRect(0, 0, w, h); q.setTransform(z, 0, 0, z, w / 2 - X * z, h / 2 - Y * z);
+  try {
+    if (G.sim) q.drawImage(bg, 0, 0, W, H);
+    else { const v = toon.on ? toon.cv : cam, vw = toon.on ? W : v.videoWidth, vh = toon.on ? H : v.videoHeight, k = (toon.on ? 1 : Math.max(W / vw, H / vh)) * camZ; if (vw) q.drawImage(v, W / 2 - vw * k / 2, H / 2 - vh * k / 2, vw * k, vh * k); }
+    q.drawImage(cv, 0, 0, W, H);
+  } catch (e) { /* no picture: the panel keeps its flat colour */ }
+}
+function drawCut() {
+  const c = G.cut; if (!c) return;
+  const k = c.t / c.life; if (k >= 1) { G.cut = null; return; }
+  const inn = easeOutQ(clamp(c.t / 0.13, 0, 1)), out = clamp((k - 0.86) / 0.14, 0, 1) ** 2, land = W > H, h = H * (land ? 0.34 : 0.2), y = land ? H * 0.12 : H * 0.17, sl = h * 0.28, dx = (1 - inn) * -W * 1.2 + out * W * 1.2, u = UU(), tick = K.twos(G.realT);
+  const quad = o => { ctx.beginPath(); ctx.moveTo(-30 + dx, y + sl - o); ctx.lineTo(W + 30 + dx, y - o); ctx.lineTo(W + 30 + dx, y + h - sl + o); ctx.lineTo(-30 + dx, y + h + o); ctx.closePath(); };
+  ctx.save(); quad(11); ctx.fillStyle = K.INK; ctx.fill(); quad(6); ctx.fillStyle = '#fff'; ctx.fill(); quad(0); ctx.fillStyle = '#ff1f45'; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.translate(dx, 0);
+  if (c.snap) { const z = Math.max(W / 480, h / 200) * (1.04 + 0.12 * k); ctx.drawImage(c.snap, W / 2 - 240 * z, y + h / 2 - 100 * z, 480 * z, 200 * z); }
+  ctx.fillStyle = K.screentone(ctx, 'rgba(255,31,69,.75)', 8, 0.2); ctx.fillRect(0, y - 20, W, h + 40);
+  ctx.save(); ctx.translate(0, y + h / 2 - H / 2); K.focusLines(ctx, W, H, { k: 1, seed: tick, n: 60, r0: 0.24, w: 1.3 }); ctx.restore();
+  ctx.restore(); quad(0); ctx.strokeStyle = K.INK; ctx.lineWidth = 5; ctx.stroke();
+  const p = c.t < 0.1 ? 0 : 1 + 0.6 * Math.max(0, 1 - (c.t - 0.1) / 0.12); if (p) K.letter(ctx, c.txt, W * 0.6 + dx + (K.hash(tick) - 0.5) * 5, y + h * 0.86, Math.min(W * 0.2, h * 0.62) * p, { col: '#ff1f45', hot: '#ffd91a', rot: -0.09 });
+  ctx.restore();
 }
 
 
@@ -2514,13 +2173,14 @@ function personDamage(h, dmg, tx, ty, o = {}) {
     sparks(wp, h.head ? '255,230,120' : '200,240,255', h.head ? 18 : 10, 3.2);
     G.rings.push({ x: wp.x, y: wp.y, z: wp.z, r0: 0.05, r1: h.head ? 0.7 : 0.45, t: 0, life: 0.3, rgb: h.head ? '255,200,60' : '160,255,200', w: 2.5, hex: true, rot: rand(0, TAU) });
     if (o.big) G.rings.push({ x: wp.x, y: wp.y, z: wp.z, r0: 0.1, r1: 1.6, t: 0, life: 0.5, rgb: '120,210,255', w: 5, hex: true, rot: rand(0, TAU) });
-    addText(wp.x + rand(-0.1, 0.1), wp.y + 0.25, wp.z, (h.head ? 'HEAD ' : '') + dmg + (o.tag ? ' ' + o.tag : ''), h.head ? '#ffcf3a' : '#ffffff', h.head || o.big ? 28 : 22, 0.7, 0.45);
+    addText(wp.x + rand(-0.1, 0.1), wp.y + 0.25, wp.z, (h.head ? '헤드샷 ' : '') + dmg + (o.tag ? ' ' + o.tag : ''), h.head ? '#ffcf3a' : '#ffffff', h.head || o.big ? 28 : 22, 0.7, 0.45);
+    if (h.head || o.big || dmg >= 60) boom(tx - W * 0.24, ty - H * 0.09, h.head ? '퍼억!!' : '퍽!', h.head ? 50 : 40, { col: h.head ? '#ffd91a' : '#fff', hot: h.head ? '#fff' : null, life: 0.45 });
     Sfx.hit(h.head); vib(h.head ? 20 : 8);
   }
   G.dmgTotal += dmg; G.score += Math.round(dmg * (1 + G.combo * 0.03));
   if (G.kind === 'solo') {
     G.foe.hp = Math.max(0, G.foe.hp - dmg);
-    if (G.foe.hp <= 0) { G.kos++; G.rebootT = 1.8; personKO(tx, ty); alertText('TARGET DOWN', '#ff2050'); if (G.arc.on) G.arc.tgt = null; }
+    if (G.foe.hp <= 0) { G.kos++; G.rebootT = 1.8; personKO(tx, ty); alertText('표적 다운!', '#ff2050'); if (G.arc.on) G.arc.tgt = null; }
   } else {
     G.foe.hp = Math.max(0, G.foe.hp - dmg); // optimistic; the victim's phone is authoritative
     net.send({ t: 'hit', dmg, head: h.head });
@@ -2532,7 +2192,7 @@ function blockedFx() {
   const wp = unproject(p.x, p.y, 5);
   G.rings.push({ x: wp.x, y: wp.y, z: wp.z, r0: 0.05, r1: 1.1, t: 0, life: 0.5, rgb: '255,160,40', w: 3, hex: true, rot: rand(0, TAU) });
   sparks(wp, '255,170,60', 10, 3);
-  if (!G.blockTxtT || G.realT - G.blockTxtT > 0.4) { addText(wp.x, wp.y + 0.3, wp.z, 'BLOCKED', '#ffb21a', 22, 0.7, 0.4); G.blockTxtT = G.realT; }
+  if (!G.blockTxtT || G.realT - G.blockTxtT > 0.4) { addText(wp.x, wp.y + 0.3, wp.z, '막혔다!', '#ffb21a', 22, 0.7, 0.4); G.blockTxtT = G.realT; }
   Sfx.shield();
 }
 
@@ -2542,7 +2202,7 @@ function personKO(x, y) {
   for (const p of G.persons) { const d = Math.hypot(p.cx - x, p.cy - y); if (d < bd) { bd = d; best = p; } }
   const c = unproject(best ? best.cx : x, best ? best.cy : y, 5);
   explosion({ x: c.x, y: c.y, z: c.z, T: { size: 0.45 }, type: 'boss' }, true);
-  addText(c.x, c.y + 0.6, c.z, 'K.O.', '#ff2050', 64, 1.8, 0.15);
+  startCut(best ? best.head.x : x, best ? best.head.y : y, best ? best.head.r * 1.7 : 0, 'K.O.!!');
   Sfx.bigExplode(); vib([60, 30, 140]);
   G.slowmo = 1.1; G.hitstop = 0.12;
 }
@@ -2552,9 +2212,10 @@ function versusHurt(dmg, head) {
   G.shake = Math.max(G.shake, head ? 22 : 12);
   G.combo = 0; G.comboT = 0; D.combo.classList.remove('on');
   G.flash = 0.22; G.flashRGB = [255, 40, 60];
+  boom((Math.random() < 0.5 ? 0.24 : 0.74) * W, H * 0.68, head ? '퍼어억!!' : dmg >= 30 ? '퍼억!' : '퍽!', head ? 74 : 48, { col: '#ff1f45', hot: '#fff' });
   Sfx.hurt(head); vib(head ? [50, 30, 80] : 40);
   body.classList.remove('glitch'); void body.offsetWidth; body.classList.add('glitch');
-  if (head || dmg >= 50) { addCrack(rand(W * 0.2, W * 0.8), rand(H * 0.2, H * 0.6)); alertText(head ? 'HEADSHOT — 被弾' : '被弾', '#ff2050'); }
+  if (head || dmg >= 50) { addCrack(rand(W * 0.2, W * 0.8), rand(H * 0.2, H * 0.6)); alertText(head ? '머리를 맞았다!!' : '맞았다!', '#ff2050'); }
 }
 
 function canShoot() {
@@ -2565,8 +2226,8 @@ function canShoot() {
 function activateBarrier() {
   if (G.kind !== 'versus' || G.duel || G.rstate !== 'fight' || G.bar.cd > 0 || G.bar.active) return;
   G.bar = { active: true, t: PV.barrierDur, cd: PV.barrierCd };
-  Sfx.shieldBreak(); vib(30);
-  alertText('PHASE BARRIER', '#ffb21a');
+  Sfx.shieldBreak(); vib(30); boom(W * 0.5, H * 0.3, '지이잉!', 62, { col: '#ffc21a', hot: '#fff' });
+  alertText('방벽 전개!', '#ffb21a');
   net.send({ t: 'st', hp: G.hp, od: G.odActive, bar: true });
 }
 
@@ -2584,19 +2245,19 @@ function personUpdate(dt) {
     if (G.rT <= 0) {
       G.rstate = 'fight';
       G.left = G.kind === 'solo' ? PV.soloTime : PV.roundTime;
-      alertText('出撃 — FIGHT!', '#ff7a00'); Sfx.ui(1760); Sfx.explode(0.3);
+      alertText('싸워라!!', '#ff7a00'); Sfx.ui(1760); Sfx.explode(0.3);
     }
   } else if (G.rstate === 'fight') {
     G.left -= dt;
     if (G.kind === 'solo') {
-      if (G.rebootT > 0) { G.rebootT -= dt; if (G.rebootT <= 0) { G.foe.hp = G.foe.max; alertText('TARGET REBOOT', '#3ce8ff'); Sfx.spawn(); } }
-      if (G.left <= 0) { G.left = 0; G.rstate = 'over'; G.rT = 2.2; input.fire = false; alertText('TIME UP', '#ff7a00'); Sfx.alarm(1); }
+      if (G.rebootT > 0) { G.rebootT -= dt; if (G.rebootT <= 0) { G.foe.hp = G.foe.max; alertText('표적 부활!', '#3ce8ff'); Sfx.spawn(); } }
+      if (G.left <= 0) { G.left = 0; G.rstate = 'over'; G.rT = 2.2; input.fire = false; alertText('시간 끝!', '#ff7a00'); Sfx.alarm(1); }
     } else if (G.left <= 0 && net.isHost) {
       G.left = 0;
       hostRoundEnd(G.hp > G.foe.hp ? me() : G.hp < G.foe.hp ? other() : 'draw', 'time');
     }
     const seen = G.persons.length > 0;
-    setMission(seen ? (G.kind === 'versus' ? 'PLAYER IN VIEW — ENGAGE' : 'TARGET IN VIEW — ENGAGE') : (G.kind === 'versus' ? 'KEEP THE PLAYER IN VIEW' : 'KEEP THE TARGET IN VIEW'), !seen);
+    setMission(seen ? (G.kind === 'versus' ? '상대 발견 — 쏴라!' : '표적 발견 — 쏴라!') : (G.kind === 'versus' ? '상대를 화면에 담으세요' : '사람을 화면에 담으세요'), !seen);
   } else if (G.rstate === 'over') {
     G.rT -= dt;
     if (G.rT <= 0 && !G.overDone) {
@@ -2609,6 +2270,7 @@ function personUpdate(dt) {
 }
 
 function resetCombat() {
+  G.sfx = []; G.cut = null;
   Object.assign(G, {
     ammo: weapon().mag, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0, combo: 0, comboT: 0, missiles: [], lastShot: -9, lock: newLock(), shotN: 0, shotK: 1, mz: null, ifx: [], punch: 0, speed: 0,
     enemies: [], bolts: [], parts: [], rings: [], pillars: [], texts: [], tracers: [], ebeams: [], cracks: [], portals: [], steam: [],
@@ -2648,12 +2310,12 @@ function beginSolo() {
   resetCombat();
   Object.assign(G, { shots: 0, hits: 0, heads: 0, dmgTotal: 0, kos: 0, score: 0, maxCombo: 0, od: 0, t: 0 });
   G.hp = G.maxHp = PV.hp;
-  G.foe = { name: 'TARGET', hp: PV.hp, max: PV.hp, od: false, barrier: false };
+  G.foe = { name: '표적', hp: PV.hp, max: PV.hp, od: false, barrier: false };
   G.rstate = 'countdown'; G.rT = 3.4; G.left = PV.soloTime; G.roundNo = 1;
-  D.vbMeTag.textContent = 'SHOOTER'; D.vbFoeTag.textContent = 'TARGET'; D.vbRound.textContent = '표적 사격 · 60초';
+  D.vbMeTag.textContent = '사수'; D.vbFoeTag.textContent = '표적'; D.vbRound.textContent = '표적 사격 · 60초';
   showPlayHud();
-  showCard({ small: 'ONE-PHONE MODE', big: '표적 사격', sub: `${PV.soloTime}초 안에 최대 데미지를` });
-  setMission('KEEP THE TARGET IN VIEW');
+  showCard({ small: '원폰 모드', big: '표적 사격', sub: `${PV.soloTime}초 안에 최대 데미지를` });
+  setMission('표적을 화면에 담으세요');
   Sfx.stopMusic(); Sfx.startMusic(); Sfx.setIntensity(1);
 }
 
@@ -2674,12 +2336,12 @@ function beginRound(n) {
   G.foe.hp = G.foe.max = PV.hp; G.foe.barrier = false; G.foe.od = false;
   G.left = PV.roundTime;
   const final = n >= 3;
-  D.vbRound.textContent = final ? 'FINAL ROUND' : 'ROUND ' + n;
-  D.vbMeTag.textContent = 'P' + (net && net.isHost ? 1 : 2) + ' · ' + weapon().name; D.vbFoeTag.textContent = wpnOf(G.foe.weapon).name + ' · ENEMY'; G.foe.rlUntil = 0; hudCache.frl = false;
+  D.vbRound.textContent = final ? '최종 라운드' : '라운드 ' + n;
+  D.vbMeTag.textContent = 'P' + (net && net.isHost ? 1 : 2) + ' · ' + weapon().name; D.vbFoeTag.textContent = wpnOf(G.foe.weapon).name + ' · 상대'; G.foe.rlUntil = 0; hudCache.frl = false;
   updateWins();
   showPlayHud();
-  showCard({ small: final ? 'FINAL ROUND' : 'ROUND ' + n, big: `제${n}전`, sub: `VS  ${G.foe.name}` });
-  setMission('KEEP THE PLAYER IN VIEW');
+  showCard({ small: final ? '최종 라운드' : '대결 시작!', big: `제${n}전`, sub: `VS  ${G.foe.name}` });
+  setMission('상대를 화면에 담으세요');
   Sfx.setIntensity(final ? 2 : 1);
 }
 function updateWins() {
@@ -2701,14 +2363,14 @@ function applyRoundEnd(winner, why) {
   if (iWon) {
     if (why === 'ko') { const p = G.lastHit || { x: W / 2, y: H / 2 }; G.foe.hp = 0; personKO(p.x, p.y); }
     else Sfx.ui(1500);
-    setTimeout(() => showCard({ small: 'ROUND ' + G.roundNo, big: '승리', sub }), 700);
+    setTimeout(() => showCard({ small: '라운드 ' + G.roundNo, big: '승리', sub }), 700);
   } else if (draw) {
-    showCard({ small: 'ROUND ' + G.roundNo, big: '무승부', sub });
+    showCard({ small: '라운드 ' + G.roundNo, big: '무승부', sub });
   } else {
     G.hurtFlash = 1; G.shake = 30; G.hp = why === 'ko' ? 0 : G.hp;
     body.classList.remove('glitch'); void body.offsetWidth; body.classList.add('glitch');
-    alertText('SIGNAL LOST', '#ff2050'); Sfx.hurt(true); vib([100, 50, 200]);
-    setTimeout(() => showCard({ small: 'ROUND ' + G.roundNo, big: '패배', sub }), 700);
+    alertText('쓰러졌다…', '#ff2050'); Sfx.hurt(true); vib([100, 50, 200]);
+    setTimeout(() => showCard({ small: '라운드 ' + G.roundNo, big: '패배', sub }), 700);
   }
 }
 
@@ -2776,8 +2438,8 @@ function duelRound(n) {
   gun.setKind('revolver');
   showPlayHud(); updateWins();
   D.vbRound.textContent = last ? '최후의 결투' : `제${no}결투`;
-  D.vbMeTag.textContent = 'P' + (net.isHost ? 1 : 2) + ' · RV-6'; D.vbFoeTag.textContent = 'RV-6 · ENEMY';
-  if (G.hunt) { D.vbRound.textContent = `${n} / ${OUTLAWS.length}`; D.vbMeTag.textContent = 'RV-6'; D.vbFoeTag.textContent = 'WANTED'; D.wins.classList.add('hidden'); }
+  D.vbMeTag.textContent = 'P' + (net.isHost ? 1 : 2) + ' · RV-6'; D.vbFoeTag.textContent = 'RV-6 · 상대';
+  if (G.hunt) { D.vbRound.textContent = `${n} / ${OUTLAWS.length}`; D.vbMeTag.textContent = 'RV-6'; D.vbFoeTag.textContent = '수배'; D.wins.classList.add('hidden'); }
   $('#dMeN').textContent = myName(); $('#dFoeN').textContent = G.foe.name;
   const now = performance.now();
   DU.snd = Sfx.western(G.hunt ? last || !huntHeard : n === 1 || last);
@@ -2785,15 +2447,15 @@ function duelRound(n) {
   DU.introEnd = now + DU.snd.dur * 1000 + (G.hunt ? 500 : 0);
   DU.twirlT = now + 500; input.tap = 0;
   duelPhase('intro');
-  setMission(last ? 'LAST DUEL' : 'SHOWDOWN');
-  if (!G.hunt) showCard({ small: last ? 'LAST DUEL' : 'DUEL ' + no, big: last ? '최후의 결투' : `제${no}결투`, sub: `VS  ${G.foe.name}` });
+  setMission(last ? '최후의 결투' : '결투');
+  if (!G.hunt) showCard({ small: last ? '마지막 승부' : '한 방 승부', big: last ? '최후의 결투' : `제${no}결투`, sub: `VS  ${G.foe.name}` });
   if (net.isHost) for (let i = 0; i < 4; i++) setTimeout(() => net.send({ t: 'd', k: 'ping', at: performance.now() }), 200 + i * 350);
 }
 function duelArm(delay) {
   const now = performance.now();
   DU.armAt = now; DU.goAt = now + delay; DU.beatAt = now + 350; DU.upAt = 0;
   duelPhase('hold');
-  setMission('HOLD…');
+  setMission('기다려…');
 }
 function duelFoul() {
   if (DU.fouls.me) return;
@@ -2852,7 +2514,7 @@ function duelUpdate(dt) {
   if (G.hunt && DU.ph === 'intro' && !HU.placed && now > DU.introEnd - 1200) DU.introEnd = now + 1200;      // look up first, so they have a place to stand
   if (DU.ph === 'intro' && now >= DU.introEnd) {
     duelPhase('lower'); DU.lowerAt = now; DU.wind = Sfx.wind();
-    setMission('LOWER YOUR PHONE', true); vib([60, 60, 60]);
+    setMission('폰을 내리세요', true); vib([60, 60, 60]);
     Sfx.ui(700); setTimeout(() => Sfx.ui(520), 130);
   }
   if (DU.ph === 'lower') {
@@ -2878,7 +2540,7 @@ function duelUpdate(dt) {
       Sfx.drawSignal();
       if (DU.wind) DU.wind.stop();
       G.flash = 0.7; G.flashRGB = [255, 90, 40];
-      setMission('DRAW!', true);
+      setMission('발사!', true);
     }
   } else if (DU.ph === 'draw') {
     if (DU.pend) {
@@ -2934,7 +2596,7 @@ function duelOver(winner, why, mine, theirs) {
   duelPhase('over'); G.rstate = 'over'; G.rl = -1; G.autoRl = 0;
   const draw = winner === 'draw';
   if (DU.won) G.wins.me++; else if (!draw) G.wins.foe++;
-  updateWins(); setMission(draw ? 'DRAWN' : DU.won ? 'WINNER' : 'SIGNAL LOST', !DU.won);
+  updateWins(); setMission(draw ? '무승부' : DU.won ? '승리!' : '쓰러졌다', !DU.won);
   D.dTimes.classList.toggle('hidden', why !== 'hit');
   D.dMeT.textContent = mine == null ? '—' : secs(mine); D.dFoeT.textContent = theirs == null ? '—' : secs(theirs);
   D.dMeT.parentNode.classList.toggle('win', DU.won); D.dFoeT.parentNode.classList.toggle('win', !DU.won && !draw);
@@ -2958,7 +2620,7 @@ function duelOver(winner, why, mine, theirs) {
     setTimeout(() => Sfx.duelLose(), 500);
   }
   const small = D.vbRound.textContent, n = G.roundNo;
-  setTimeout(() => { if (G.duel && DU.ph === 'over' && G.roundNo === n) showCard({ small, big, sub }); }, why === 'hit' && !draw ? 900 : 250);
+  setTimeout(() => { if (G.duel && DU.ph === 'over' && G.roundNo === n) showCard({ small, big, sub }); }, why === 'hit' && !draw ? 1200 : 250);
 }
 function onDuelMsg(m) {
   if (!G.duel) return;
@@ -2978,10 +2640,10 @@ function endDuel() {
   duelStop(); keepAwake(false);
   G.rematchMe = false; G.rematchFoe = false;
   showResult({
-    head: win ? 'LAST ONE STANDING' : 'GUNNED DOWN', sub: win ? `「${G.foe.name}」보다 빨랐다. 거실 최고의 총잡이.` : `「${G.foe.name}」의 손이 더 빨랐다.`, fail: !win,
-    rank: win ? 'WIN' : 'LOSE',
-    stats: [['RESULT · 전적', `${G.wins.me} - ${G.wins.foe}`], ['FASTEST · 최고 기록', t.length ? secs(Math.min(...t)) : '—'], ['AVERAGE · 평균', t.length ? secs(t.reduce((a, b) => a + b, 0) / t.length) : '—'],
-      ['ACCURACY · 명중률', (acc * 100).toFixed(0) + '%'], ['FOULS · 반칙', duelStats.fouls]],
+    head: win ? '최후의 승자!' : '쓰러졌다…', sub: win ? `「${G.foe.name}」보다 빨랐다. 거실 최고의 총잡이.` : `「${G.foe.name}」의 손이 더 빨랐다.`, fail: !win,
+    rank: win ? '승리' : '패배',
+    stats: [['전적', `${G.wins.me} - ${G.wins.foe}`], ['최고 기록', t.length ? secs(Math.min(...t)) : '—'], ['평균', t.length ? secs(t.reduce((a, b) => a + b, 0) / t.length) : '—'],
+      ['명중률', (acc * 100).toFixed(0) + '%'], ['반칙', duelStats.fouls]],
     retry: '재대결',
   });
 }
@@ -3045,14 +2707,10 @@ function drawHunt(ox, oy, zoom) {
   ctx.save();
   ctx.translate(W / 2 + ox, H / 2 + oy); ctx.rotate(roll); ctx.translate(cx - W / 2, cy - H / 2);
   const Y = y => h / 2 - (y - STAGE.Y0) * s;
-  // contact shadow on the floor
+  // ink shadow on the floor
   const fall = HU.hitAt ? clamp(since(HU.hitAt) * 1.1, 0, 1) : 0;
-  for (const [r, a, x] of [[0.62 + fall * 0.5, 0.38, 0.06], [0.24, 0.5 * (1 - fall), -0.13], [0.24, 0.5 * (1 - fall), 0.15]]) {
-    if (a <= 0) continue;
-    ctx.save(); ctx.translate(x * s, Y(0.0)); ctx.scale(1, 0.34);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * s); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.5, `rgba(0,0,0,${a * 0.5})`); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g; ctx.fillRect(-r * s, -r * s, r * s * 2, r * s * 2); ctx.restore();
-  }
+  ctx.save(); ctx.translate(0.05 * s, Y(0)); ctx.scale(1, 0.3); ctx.beginPath(); ctx.arc(0, 0, (0.46 + fall * 0.5) * s, 0, TAU);
+  ctx.fillStyle = K.screentone(ctx, 'rgba(11,9,18,.8)', 8, 0.32); ctx.fill(); ctx.beginPath(); ctx.arc(0, 0, (0.3 + fall * 0.5) * s, 0, TAU); ctx.fillStyle = 'rgba(11,9,18,.55)'; ctx.fill(); ctx.restore();
   ctx.drawImage(outlaw.cv, -w / 2, -h / 2, w, h);
   ctx.restore();
   // joints -> screen: the same landmarks the camera modes get from a real person
@@ -3061,32 +2719,25 @@ function drawHunt(ox, oy, zoom) {
   for (const k in J) if (k !== 'muzzle') pts[k] = { ...at(J[k]), v: 1 };
   HU.muzzle = at(J.muzzle);
   if (DU.ph !== 'over') { const q = buildPerson(pts, 0); q.id = 1; q.alpha = 1; G.persons = [q]; const hit = hitPerson(W / 2, H / 2); G.personLock = hit ? q : null; G.lockHead = !!(hit && hit.head); G.lockId = hit ? 1 : 0; }
-  // the barrel catches the light as it comes to bear on you
+  // the barrel glints as it comes to bear on you
   if (DU.ph === 'draw' && drawn > 0.55 && !HU.shotAt) {
     const k = (drawn - 0.55) / 0.45, m = HU.muzzle;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; glowAt(m.x, m.y, s * 0.16 * k, '255,70,40', 0.9 * k);
-    ctx.globalAlpha = k; ctx.fillStyle = '#ffd9b0'; ctx.translate(m.x, m.y);
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); spikeAt(i * TAU / 4 + 0.4, s * 0.13 * k, s * 0.012); ctx.fill(); }
-    ctx.restore();
+    ctx.save(); ctx.translate(m.x, m.y); ctx.beginPath(); for (let i = 0; i < 4; i++) spikeAt(i * TAU / 4 + 0.4 + k, s * (i % 2 ? 0.12 : 0.22) * k, s * 0.018); K.inkFill(ctx, '#fff', 1.8); ctx.restore();
   }
   // their muzzle flash, straight at you
   const f = since(HU.shotAt);
-  if (f >= 0 && f < 0.16) {
-    const k = 1 - f / 0.16, m = HU.muzzle;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    glowAt(m.x, m.y, s * (0.9 + f * 5), '255,150,50', k); glowAt(m.x, m.y, s * 0.38, '255,245,210', k);
-    ctx.globalAlpha = k; ctx.fillStyle = '#fff3c8'; ctx.translate(m.x, m.y);
-    for (let i = 0; i < 8; i++) { ctx.beginPath(); spikeAt(i * TAU / 8 + 0.2, s * (i % 2 ? 0.34 : 0.62) * (0.7 + f * 4), s * 0.035); ctx.fill(); }
-    ctx.restore();
+  if (f >= 0 && f < 0.2) {
+    const k = 1 - f / 0.2, m = HU.muzzle; glowAt(m.x, m.y, s * (1 + f * 4), '255,120,20', k);
+    K.burst(ctx, m.x, m.y, s * 0.75 * (0.6 + f * 4) * Math.min(1, k * 2), '255,90,10', { n: 13, inner: 0.45, seed: Math.floor(f * 30), hot: '#ffd91a', lw: 4 });
   }
 }
 // which way to turn when they are out of the picture
 function drawHuntArrow() {
   if (!HU || !HU.placed || HU.onScreen || (DU.ph !== 'draw' && DU.ph !== 'intro') || DU.low) return;
   const side = HU.x > 0 ? 1 : -1, x = side > 0 ? W - 34 : 34, y = H * 0.5, k = 6 * Math.sin(G.realT * 12);
+  K.tag(ctx, side > 0 ? '오른쪽!' : '왼쪽!', x - side * 50, y, { size: 18, col: K.INK, bg: '#ffd91a', edge: K.INK, align: 'center' });
   ctx.save(); ctx.translate(x + side * k, y); ctx.scale(side, 1);
-  ctx.shadowColor = '#ff5a1a'; ctx.shadowBlur = 18; ctx.fillStyle = '#ffb21a';
-  ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-14, -26); ctx.lineTo(-5, 0); ctx.lineTo(-14, 26); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-15, -30); ctx.lineTo(-5, 0); ctx.lineTo(-15, 30); ctx.closePath(); K.inkFill(ctx, '#ffd91a', 4);
   ctx.restore();
 }
 // they go down in a shower of sparks and springs; the fall itself has to stay visible
@@ -3095,7 +2746,7 @@ function huntKO(p) {
   burst(c.x, c.y, c.z, 90, { kind: 'spark', speed: [1, 7], life: [0.3, 1.2], size: [0.02, 0.05], rgb: '255,210,130', drag: 1.4, grav: -7 });
   burst(c.x, c.y, c.z, 26, { kind: 'shard', speed: [1, 4.5], life: [0.6, 1.5], size: [0.03, 0.09], rgb: '150,150,155', drag: 0.8, grav: -8 });
   burst(c.x, c.y, c.z, 12, { kind: 'smoke', speed: [0.2, 0.9], life: [0.8, 2], size: [0.2, 0.5], rgb: '60,50,45', drag: 1.5, up: 0.6 });
-  addText(c.x, c.y + 0.7, c.z, 'K.O.', '#ff2050', 58, 1.6, 0.15);
+  const q = G.persons[0]; startCut(q ? q.head.x : p.x, q ? q.head.y : p.y, q ? q.head.r * 1.9 : 0, '격파!!');
   Sfx.explode(0.6); G.flash = 0.35; G.flashRGB = [255, 220, 160]; G.shake = 16;
 }
 function endHunt() {
@@ -3107,18 +2758,18 @@ function endHunt() {
   const by = G.foe.name;
   duelStop(); keepAwake(false); syncHuntBest();
   showResult({
-    head: clear ? 'LEGEND OF SUNDOWN' : 'GUNNED DOWN', fail: !clear,
+    head: clear ? '전설의 총잡이!' : '쓰러졌다…', fail: !clear,
     sub: clear ? '현상범 10명 전원 격파. 이제 당신이 전설이다.' : `「${by}」에게 쓰러졌다. ${rec ? '그래도 최고 기록!' : '다시 도전하라.'}`,
     rank: clear ? 'S' : n >= 8 ? 'A' : n >= 5 ? 'B' : n >= 2 ? 'C' : 'D',
-    stats: [['OUTLAWS · 격파', `${n} / ${OUTLAWS.length}`], ['BOUNTY · 현상금', crowns(prize)], ['FASTEST · 가장 빠른 발사', fast ? secs(fast) : '—'],
-      ['BEST RUN · 최고 기록', `${best.best}명${rec ? '  NEW!' : ''}`], ['BEST TIME · 최고 속도', best.fast ? secs(best.fast) : '—']],
+    stats: [['격파', `${n} / ${OUTLAWS.length}`], ['현상금', crowns(prize)], ['가장 빠른 발사', fast ? secs(fast) : '—'],
+      ['최고 기록', `${best.best}명${rec ? '  NEW!' : ''}`], ['최고 속도', best.fast ? secs(best.fast) : '—']],
     retry: '다시 도전',
   });
 }
 function syncHuntBest() { const b = huntBest().best; $('#huntSub').textContent = b ? `혼자 · 최고 ${b}/10명` : '혼자 · 현상범 10명'; }
 
 // ---------------- networking / lobby
-const myName = () => (D.lName.value.trim() || 'PILOT').slice(0, 10);
+const myName = () => (D.lName.value.trim() || '파일럿').slice(0, 10);
 function lobbyStatus(txt, cls = '') { D.lStatus.textContent = txt; D.lStatus.className = 'l-status ' + cls; }
 function lobbyErr(txt) { D.lErr.textContent = txt || ''; D.lErr.classList.toggle('hidden', !txt); }
 function fillSlot(el, name, ready) {
@@ -3126,7 +2777,7 @@ function fillSlot(el, name, ready) {
   el.querySelector('b').textContent = name;
   const i = el.querySelector('i');
   i.className = ready ? '' : 'wait';
-  i.innerHTML = ready ? 'READY' : '<em></em><em></em><em></em>';
+  i.innerHTML = ready ? '준비!' : '<em></em><em></em><em></em>';
 }
 function updateSlots() {
   const foe = net.connected && G.foe && G.foeKnown ? G.foe.name : null;
@@ -3137,7 +2788,7 @@ function showLobby(msg) {
   G.mode = 'lobby'; G.kind = 'versus'; setModeClasses('versus');
   duelStop();
   net.room = G.duel ? 'd' : '';                       // duel rooms have their own codes
-  $('#lKicker').textContent = G.duel ? 'QUICK DRAW' : 'VERSUS LINK'; $('#lHead').textContent = G.duel ? '결투' : '1:1 대전';
+  $('#lKicker').textContent = G.duel ? 'QUICK DRAW!' : 'VERSUS!'; $('#lHead').textContent = G.duel ? '결투' : '1:1 대전';
   $('#lStartB').textContent = G.duel ? '결투 시작' : '대전 시작'; $('#lStartS').textContent = G.duel ? '5판 3선승 · 한 방 승부' : '3판 2선승 · 체력 500';
   D.hud.classList.add('hidden'); D.result.classList.add('hidden'); D.pauseScr.classList.add('hidden');
   D.lobby.classList.remove('hidden');
@@ -3158,7 +2809,7 @@ function onNetData(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
     case 'hello':
-      G.foe = { name: String(m.name || 'PILOT').slice(0, 10), hp: PV.hp, max: PV.hp, od: false, barrier: false, weapon: WPN_IDS.includes(m.w) ? m.w : 'rifle' };
+      G.foe = { name: String(m.name || '파일럿').slice(0, 10), hp: PV.hp, max: PV.hp, od: false, barrier: false, weapon: WPN_IDS.includes(m.w) ? m.w : 'rifle' };
       G.foeKnown = true; updateSlots();
       if (net.isHost) { lobbyStatus(`「${G.foe.name}」 접속! 준비되면 시작하세요.`, 'ok'); D.lStart.classList.remove('hidden'); }
       else lobbyStatus(`「${G.foe.name}」의 방에 접속했어요. 호스트가 시작하길 기다리는 중…`, 'ok');
@@ -3175,10 +2826,10 @@ function onNetData(m) {
     case 'blocked': blockedFx(); break;
     case 'st':
       if (typeof m.hp === 'number') G.foe.hp = m.hp;
-      if (m.bar && !G.foe.barrier && G.mode === 'play') alertText('ENEMY BARRIER', '#ffb21a');
+      if (m.bar && !G.foe.barrier && G.mode === 'play') alertText('상대가 방벽을 켰다!', '#ffb21a');
       G.foe.barrier = !!m.bar; G.foe.od = !!m.od;
       break;
-    case 'od': if (G.mode === 'play') { alertText('WARNING — 敵 LIMIT RELEASE', '#ff2050'); Sfx.alarm(2); } break;
+    case 'od': if (G.mode === 'play') { alertText('조심해! 상대 한계 돌파!', '#ff2050'); Sfx.alarm(2); } break;
     case 'rl': G.foe.rlUntil = performance.now() + 1500; break;
     case 'ko': if (net.isHost) hostRoundEnd(me(), 'ko'); break;
     case 'roundEnd': if (!net.isHost) applyRoundEnd(m.winner, m.why); break;
@@ -3211,8 +2862,8 @@ function endSolo() {
   const d = G.dmgTotal;
   const rank = d >= 3000 ? 'S' : d >= 2000 ? 'A' : d >= 1200 ? 'B' : d >= 500 ? 'C' : 'D';
   showResult({
-    head: 'TIME UP', sub: d >= 500 ? '표적 제압 완료. 거실의 평화는 지켜졌다.' : '표적 제압 실패. …다시 출격하라.', fail: d < 500, rank,
-    stats: [['TOTAL DAMAGE · 총 데미지', d.toLocaleString()], ['K.O. · 격파', G.kos], ['HEADSHOT · 헤드샷', G.heads], ['ACCURACY · 명중률', (acc * 100).toFixed(1) + '%'], ['MAX COMBO · 최대 콤보', G.maxCombo]],
+    head: '시간 끝!', sub: d >= 500 ? '표적 제압 완료. 거실의 평화는 지켜졌다.' : '표적 제압 실패. …다시 출격하라.', fail: d < 500, rank,
+    stats: [['총 데미지', d.toLocaleString()], ['K.O. · 격파', G.kos], ['헤드샷', G.heads], ['명중률', (acc * 100).toFixed(1) + '%'], ['최대 콤보', G.maxCombo]],
     retry: '재출격',
   });
 }
@@ -3223,9 +2874,9 @@ function endVersus() {
   const acc = G.shots ? G.hits / G.shots : 0;
   G.rematchMe = false; G.rematchFoe = false;
   showResult({
-    head: win ? 'VICTORY' : 'DEFEAT', sub: win ? `「${G.foe.name}」 격파. 거실의 제공권을 확보했다.` : `「${G.foe.name}」에게 패배. …거실은 함락되었다.`, fail: !win,
-    rank: win ? 'WIN' : 'LOSE',
-    stats: [['RESULT · 전적', `${G.wins.me} - ${G.wins.foe}`], ['DAMAGE · 데미지', G.dmgTotal.toLocaleString()], ['HEADSHOT · 헤드샷', G.heads], ['ACCURACY · 명중률', (acc * 100).toFixed(1) + '%'], ['MAX COMBO · 최대 콤보', G.maxCombo]],
+    head: win ? '대승리!!' : '패배…', sub: win ? `「${G.foe.name}」 격파. 거실의 제공권을 확보했다.` : `「${G.foe.name}」에게 패배. …거실은 함락되었다.`, fail: !win,
+    rank: win ? '승리' : '패배',
+    stats: [['전적', `${G.wins.me} - ${G.wins.foe}`], ['데미지', G.dmgTotal.toLocaleString()], ['헤드샷', G.heads], ['명중률', (acc * 100).toFixed(1) + '%'], ['최대 콤보', G.maxCombo]],
     retry: '재대전',
   });
 }
@@ -3334,7 +2985,7 @@ function setGyro(on) {
   G.gyroOn = on;
   ori.yaw0 = null; ori.pOff = 0;
   D.gyro.classList.toggle('on', !!on);
-  D.gyro.textContent = on ? 'GYRO ON' : 'GYRO OFF';
+  D.gyro.textContent = on ? '자이로 ON' : '자이로 OFF';
 }
 
 async function begin(mode) {
@@ -3379,7 +3030,7 @@ async function begin(mode) {
 }
 
 function titleMsg(t) { const el = $('#titleMsg'); el.textContent = t; el.classList.toggle('hidden', !t); }
-function stopCamera() { if (cam.srcObject) { cam.srcObject.getTracks().forEach(t => t.stop()); cam.srcObject = null; } }
+function stopCamera() { if (cam.srcObject) { cam.srcObject.getTracks().forEach(t => t.stop()); cam.srcObject = null; } toon.set(toon.on); }
 
 async function boot(kind) {
   G.mode = 'boot';
@@ -3387,33 +3038,32 @@ async function boot(kind) {
   const person = kind !== 'pve';
   const poseP = person && !G.hunt ? loadPose() : null;      // the solo duel needs no body tracking
   const lines = [
-    ['TACTICAL OS ver.3.11 ................. ', 'OK'],
-    [G.sim ? 'OPTICAL LINK ......... SIMULATION FIELD ' : 'OPTICAL LINK (REAR CAMERA) ........... ', G.sim ? 'LOADED' : 'CONNECTED'],
-    G.hunt ? ['WANTED LIST .......................... ', 'TEN OUTLAWS'] : person ? ['TARGET MODE .......................... ', kind === 'versus' ? 'HUMAN vs HUMAN' : 'HUMAN TARGET'] : ['GYRO STABILIZER ...................... ', G.gyroOn ? 'ONLINE' : 'MANUAL'],
-    ['NEURAL SYNC .......................... ', (95 + Math.random() * 4).toFixed(1) + '%'],
-    G.duel ? ['RV-6 SUNDOWN REVOLVER ................ ', 'SIX ROUNDS'] : [(weapon().name + ' ').padEnd(39, '.') + ' ', 'ARMED'],
+    ['장비 켜는 중', '완료!'],
+    [G.sim ? '훈련장 여는 중' : '카메라 연결', G.sim ? '열렸다!' : '찰칵!'],
+    G.hunt ? ['현상수배 명단', '10명!'] : person ? ['오늘의 상대', kind === 'versus' ? '사람 대 사람!' : '진짜 사람!'] : ['자이로 조준', G.gyroOn ? '좋아!' : '손으로!'],
+    ['심장 박동', '두근두근'],
+    G.duel ? ['RV-6 리볼버', '여섯 발 장전!'] : [weapon().name, '장전!'],
   ];
   D.bootLog.innerHTML = '';
   for (const [a, b] of lines) {
-    D.bootLog.innerHTML += '&gt; ' + a;
+    D.bootLog.insertAdjacentHTML('beforeend', `<span class="ln">${a}<span class="ok"></span></span>`);
     Sfx.type();
     await wait(150);
-    D.bootLog.innerHTML += `<span class="ok">${b}</span>\n`;
+    D.bootLog.lastChild.lastChild.textContent = b;
     Sfx.ui(1600);
   }
   if (poseP) {
-    D.bootLog.innerHTML += '&gt; HUMAN PATTERN ANALYZER ............. <span id="poseDots">LOADING</span>';
-    const dots = setInterval(() => { const el = $('#poseDots'); if (el) el.textContent = el.textContent.length > 12 ? 'LOADING' : el.textContent + '.'; }, 220);
+    D.bootLog.insertAdjacentHTML('beforeend', '<span class="ln">사람 알아보는 눈<span id="poseDots">뜨는 중</span></span>');
+    const dots = setInterval(() => { const el = $('#poseDots'); if (el) el.textContent = el.textContent.length > 6 ? '뜨는 중' : el.textContent + '.'; }, 220);
     try {
       await poseP;
       clearInterval(dots);
-      $('#poseDots').outerHTML = '<span class="ok">ONLINE</span>';
-      D.bootLog.innerHTML += '\n';
+      $('#poseDots').outerHTML = '<span class="ok">번쩍!</span>';
       Sfx.ui(1600);
     } catch (e) {
       clearInterval(dots);
-      $('#poseDots').outerHTML = '<span style="color:#ff2050">FAILED</span>';
-      D.bootLog.innerHTML += '\n\n<span style="color:#ff2050">사람 인식 모듈을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.</span>\n';
+      $('#poseDots').outerHTML = '<span class="bad">실패</span>';
+      D.bootLog.innerHTML += '<span class="bad">사람 인식 모듈을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.</span>';
       Sfx.hurt(false);
       await wait(2600);
       D.boot.classList.add('hidden');
@@ -3422,7 +3072,7 @@ async function boot(kind) {
   }
   if (G.hunt && !(outlaw ||= createOutlaw())) { D.boot.classList.add('hidden'); titleMsg('이 기기에서는 3D 그래픽(WebGL)을 켤 수 없어 혼자 결투를 할 수 없어요.'); return false; }
   await wait(220);
-  D.bootLog.innerHTML += '\n<span class="big">出撃。</span>\n';
+  D.bootLog.innerHTML += '<span class="big">출동!!</span>';
   Sfx.ui(700);
   await wait(600);
   D.boot.classList.add('hidden');
@@ -3438,7 +3088,7 @@ function newGame() {
     od: 0, odT: 0, betweenT: 0, waveActive: false, rstate: null,
   });
   view.yaw = 0; view.pitch = 0.05;
-  D.bossName.textContent = '第七異形體'; D.bossTag.textContent = 'ORBIS'; D.bossState.textContent = 'PHASE BARRIER ACTIVE';
+  D.bossName.textContent = '제7 이형체'; D.bossTag.textContent = '오르비스'; D.bossState.textContent = '방벽 작동 중';
   showPlayHud();
   D.bossBar.classList.add('hidden');
   Sfx.stopMusic(); Sfx.startMusic(); Sfx.setIntensity(0);
@@ -3456,9 +3106,9 @@ function endGame(win) {
   const pts = (win ? 50 : 0) + acc * 30 + Math.min(20, G.maxCombo / 3) + (win ? G.hp / 5 : 0) + (win ? clamp((200 - G.t) / 5, 0, 20) : 0);
   const rank = !win ? (pts > 40 ? 'C' : 'D') : pts >= 105 ? 'S' : pts >= 90 ? 'A' : pts >= 75 ? 'B' : 'C';
   showResult({
-    head: win ? 'MISSION COMPLETE' : 'SIGNAL LOST', fail: !win, rank,
+    head: win ? '작전 성공!!' : '쓰러졌다…', fail: !win, rank,
     sub: win ? '이형체 섬멸 확인. 거실의 평화는 지켜졌다.' : '싱크로 단절. …거실은 함락되었다.',
-    stats: [['SCORE · 점수', total.toLocaleString() + (win ? `  (+${(timeBonus + hpBonus).toLocaleString()} BONUS)` : '')], ['TIME · 시간', fmtTime(G.t)], ['KILLS · 격파', G.kills], ['ACCURACY · 명중률', (acc * 100).toFixed(1) + '%'], ['MAX COMBO · 최대 콤보', G.maxCombo]],
+    stats: [['점수', total.toLocaleString() + (win ? `  (+${(timeBonus + hpBonus).toLocaleString()} 보너스)` : '')], ['시간', fmtTime(G.t)], ['격파', G.kills], ['명중률', (acc * 100).toFixed(1) + '%'], ['최대 콤보', G.maxCombo]],
     retry: '재출격',
   });
   if (win) Sfx.ui(1200);
@@ -3487,7 +3137,7 @@ function activateOd() {
   G.odMax = G.kind === 'pve' ? 7 : PV.odDur;
   G.odActive = true; G.odT = G.odMax;
   body.classList.add('od'); D.od.classList.add('active');
-  alertText('LIMIT RELEASE', '#ff2050');
+  alertText('한계 돌파!!', '#ff2050');
   Sfx.odStart(); vib([40, 30, 120]);
   G.flash = 0.8; G.flashRGB = [255, 30, 60]; G.shake = 25; G.hitstop = 0.25;
   if (G.kind === 'versus') net.send({ t: 'od' });
@@ -3500,7 +3150,7 @@ function goTitle() {
   for (const el of [D.result, D.pauseScr, D.lobby, D.hud, D.warning]) el.classList.add('hidden');
   body.classList.remove('od', 'danger', 'person', 'versus', 'solo', 'duel', 'hunt');
   D.title.classList.remove('hidden'); G.mode = 'title'; G.menuOpen = false;
-  stopCamera();
+  stopCamera(); drawHero();
 }
 
 // ================================================================ input wiring
@@ -3619,7 +3269,17 @@ function syncSoundLabels() {
   D.sound.classList.toggle('off', !on);
   $('#pSound span').textContent = '사운드: ' + (on ? 'ON' : 'OFF');
 }
-$('#btnGuide').addEventListener('click', () => { Sfx.init(); Sfx.ui(1200); D.guide.classList.remove('hidden'); D.guide.querySelector('.s-body').scrollTop = 0; });
+// camera comic filter: remembered per phone, switches itself off when the phone cannot keep up
+function syncToon() {
+  const b = $('#btnToon'), p = $('#pToon'), t = toon.ok ? (toon.on ? 'ON' : 'OFF') : '불가';
+  b.querySelector('span').textContent = '만화 화면 ' + t; b.classList.toggle('off', !toon.on); p.textContent = '만화 화면: ' + t;
+}
+function flipToon() { toon.set(!toon.on, true); localStorage.setItem('yg-toon', toon.on ? '1' : '0'); Sfx.init(); Sfx.ui(1200); syncToon(); }
+toon.slow = () => { syncToon(); alertText('느려져서 만화 화면을 껐어요', '#ffd91a'); };
+toon.set(localStorage.getItem('yg-toon') !== '0'); syncToon();
+$('#btnToon').addEventListener('click', flipToon);
+$('#pToon').addEventListener('click', flipToon);
+$('#btnGuide').addEventListener('click', () => { drawArmPics();  Sfx.init(); Sfx.ui(1200); D.guide.classList.remove('hidden'); D.guide.querySelector('.s-body').scrollTop = 0; });
 $('#gClose').addEventListener('click', () => { Sfx.ui(800); D.guide.classList.add('hidden'); });
 D.sound.addEventListener('click', () => { Sfx.init(); Sfx.setMuted(!Sfx.muted); syncSoundLabels(); Sfx.ui(1200); });
 function setWeapon(w) {
@@ -3632,7 +3292,31 @@ function setWeapon(w) {
   const info = $('#armInfo');
   if (info && sel) info.innerHTML = `<b>${WPN[G.weapon].name}</b>${sel.dataset.info || ''}`;
   if (sel) showArm(sel);
+  if (armPics) drawHero();
 }
+// cover art: the selected weapon big, small inked pictures of all of them on the cards and in the guide
+const heroPics = {};
+function drawHero() {
+  const c = $('#heroGun'); if (!c || G.mode !== 'title') return;
+  if (!gun.portrait) {                                      // no WebGL: the ink silhouette instead
+    const h = c.parentNode, v = h.querySelector('.hero-sil') || h.appendChild(document.createElement('div')); v.className = 'hero-sil';
+    v.innerHTML = `<svg><use href="#i-${G.weapon}"/></svg>`; return;
+  }
+  const src = heroPics[G.weapon] ||= gun.portrait(G.weapon, 1000, 620, { yaw: 0.5, pitch: 0.16 }); if (!src) return;
+  c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
+  c.classList.remove('in'); void c.offsetWidth; c.classList.add('in');
+}
+let armPics = 0;
+function drawArmPics() {
+  if (armPics || !gun.portrait) return;
+  armPics = 1;
+  for (const id of WPN_IDS) {
+    const src = gun.portrait(id, 420, 150, { yaw: 0, pitch: 0.05 }); if (!src) return;
+    document.querySelectorAll(`svg use[href="#i-${id}"]`).forEach(u => { const o = u.parentNode, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.className = 'gun-pic ' + (o.getAttribute('class') || ''); c.getContext('2d').drawImage(src, 0, 0); o.replaceWith(c); });
+  }
+  gun.setKind(G.weapon);
+}
+requestAnimationFrame(() => setTimeout(() => { try { if (gun.portrait) { drawHero(); drawArmPics(); } else armPics = 2; if (armPics === 2) drawHero(); } catch (e) { console.warn('cover art', e); } }, 60));
 // keep the chosen card inside the swipe row (horizontal scroll only, the title itself must not jump)
 function showArm(el, smooth = true) {
   const row = el.parentNode, l = el.offsetLeft - row.offsetLeft, r = l + el.offsetWidth;
