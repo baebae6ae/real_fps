@@ -6,6 +6,8 @@ import { createOutlaw, OUTLAWS, STAGE } from './outlaw.js';
 import { createToon } from './toon.js';
 import { Q } from './quality.js';
 import * as K from './comic.js';
+import { createIssue } from './issue.js';
+import { createMedals } from './medals.js';
 import { createParty } from './party.js';
 import { drawRule, readRule, showDraw, hideDraw, drawDark, drawBomb } from './rules.js';
 
@@ -209,8 +211,9 @@ const CHAPTERS = [
     { boss: true, small: '3장 최종화', big: '제9 이형체', sub: '아비수스 — 고리핵을 전부 부숴라!!', list: [['abyssus', 0]] },
   ] },
   { name: '무한 습격', endless: true, hp: 1, dmg: 1 },
+  { name: '오늘의 작전', daily: true, par: 230, hp: 1, dmg: 1, waves: [] },
 ];
-const ENDLESS = 3, BOSS_ORDER = ['boss', 'gemina', 'abyssus'];
+const ENDLESS = 3, DAILY = 4, BOSS_ORDER = ['boss', 'gemina', 'abyssus'];
 // endless: every wave has more points to spend; a boss every fifth
 function endlessWave(i) {
   const n = i + 1;
@@ -222,6 +225,37 @@ function endlessWave(i) {
 }
 const pveBest = () => { try { return { r: [], e: 0, ...JSON.parse(localStorage.getItem('yg-pve') || '{}') }; } catch (e) { return { r: [], e: 0 }; } };
 
+// 오늘의 작전: the date decides the weapon, the twist and every wave, so everybody plays the same mission that day
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const TWISTS = [
+  { id: 'glass', name: '유리 대포', sub: '너도 나도 두 배로 아프다', hp: 0.5, dmg: 1.9 }, { id: 'ammo', name: '무한 탄창', sub: '장전 없이 쏟아부어라', hp: 1.25, dmg: 1.1 }, { id: 'limit', name: '한계 돌파 축제', sub: '게이지가 세 배로 찬다', hp: 1.3, dmg: 1.15 },
+  { id: 'dark', name: '정전', sub: '손전등만 믿어라', hp: 0.85, dmg: 0.85 }, { id: 'supply', name: '보급 잔치', sub: '상자가 쏟아진다', hp: 1.25, dmg: 1.25 }, { id: 'swarm', name: '새끼체 대소동', sub: '작은 녀석들이 떼로 온다', hp: 0.8, dmg: 0.8 },
+];
+function dailyPlan(key = dayKey()) {
+  let h = 2166136261; for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619); const rnd = () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; rnd();
+  const tw = TWISTS[rnd() * TWISTS.length | 0], w = WPN_IDS[rnd() * WPN_IDS.length | 0], boss = BOSS_ORDER[rnd() * 3 | 0], waves = [], says = ['작전 개시!', '아직 온다!', '버텨라!', '마지막 고비!'];
+  const pool = [['drone', 1], ['bomber', 1.3], ['crystal', 2.6], ['splitter', 2.3], ['phantom', 2], ['guard', 2.6]];
+  for (let i = 0; i < 4; i++) { let left = 7 + i * 2.6, t = 0, g = 0; const list = []; while (left > 0.9) { const q = pool[rnd() * (i ? 6 : 4) | 0]; if (q[1] > left + 0.2 || (q[0] === 'guard' && g++)) { left -= 0.12; continue; } list.push([q[0], t]); if (tw.id === 'swarm') list.push(['mite', t + 0.3], ['mite', t + 0.7]); left -= q[1]; t += 0.5 + rnd() * 1.5; } if (tw.id === 'supply') list.push(['bomb', t * 0.5], ['limit', t * 0.8]); waves.push({ small: `작전 ${i + 1}/5`, big: says[i], sub: i ? tw.name : tw.sub, list }); }
+  const T = TYPES[boss]; waves.push({ boss: true, small: '작전 5/5', big: T.title[0], sub: T.title[1] + ' 강림!!', list: [[boss, 0]] });
+  return { key, tw, w, waves };
+}
+const dailyBest = () => { try { const d = JSON.parse(localStorage.getItem('yg-daily') || '{}'); return d.key === dayKey() ? d : { key: dayKey(), best: 0, win: false }; } catch (e) { return { key: dayKey(), best: 0, win: false }; } };
+function setupDaily() {
+  const p = G.day = dailyPlan(), C = CHAPTERS[DAILY], w = wpnOf(p.w); Object.assign(C, { waves: p.waves, hp: p.tw.hp, dmg: p.tw.dmg });
+  G.rwid = p.w; G.rw = w; gun.setKind(p.w); G.ammo = w.mag;
+}
+function endDaily(win, total, acc) {
+  const d = dailyBest(), rec = total > d.best, md = G.day.key.slice(5).replace('-', '/'); if (rec) d.best = total; d.win ||= win; try { localStorage.setItem('yg-daily', JSON.stringify(d)); } catch (e) { /* private mode */ } if (win) medals.collect('daily5', G.day.key);
+  const star = !win ? 0 : total >= 26000 ? 3 : total >= 19000 ? 2 : 1;
+  showResult({
+    head: win ? '작전 성공!!' : '작전 중단…', fail: !win, rank: win ? 'SAB'[3 - star] : 'C', sub: `${G.day.tw.name} · ${wpnOf(G.day.w).kr}${rec && total ? ' — 오늘 최고 점수!' : ''}`,
+    stats: [['점수', total.toLocaleString()], ['오늘 최고', d.best.toLocaleString()], ['시간', fmtTime(G.t)], ['명중률', (acc * 100).toFixed(1) + '%'], ['최대 콤보', G.maxCombo]], retry: '다시 도전',
+    share: `헥사 스트라이크 오늘의 작전 ${md}\n${G.day.tw.name} · ${wpnOf(G.day.w).kr}\n${win ? '성공 ' + '★'.repeat(star) + '☆'.repeat(3 - star) : `${G.wave + 1}/5에서 중단`} ${total.toLocaleString()}점\n${location.origin + location.pathname}`,
+  });
+}
+async function shareText(text) {
+  const b = $('#rShare'); try { if (navigator.share) { await navigator.share({ text }); return; } await navigator.clipboard.writeText(text); b.textContent = '복사됨!'; setTimeout(() => { b.textContent = '점수 자랑하기'; }, 1500); } catch (e) { /* closed the share sheet */ }
+}
 let waveRun = 0;
 function startWave(i) {
   const C = CHAPTERS[G.ch], run = ++waveRun;
@@ -349,6 +383,7 @@ function addText(x, y, z, txt, color = '#fff', size = 18, life = 0.8, vy = 1.6) 
 }
 function gainOd(v) {
   if (G.odActive) return;
+  if (G.kind === 'pve' && CHAPTERS[G.ch].daily && G.day.tw.id === 'limit') v *= 3;
   const was = G.od >= 100;
   G.od = Math.min(100, G.od + v);
   if (!was && G.od >= 100) { alertText('한계 돌파 준비 완료!', '#ff2050'); Sfx.ui(1800); }
@@ -986,7 +1021,7 @@ function blink(e) {
   if (e.on) boom(e.sx, e.sy - e.sr, '슉!', 34, { col: '#c9a0ff', life: 0.4 }); Sfx.whoosh(0.8);
 }
 function openSupply(e) {
-  e.alive = false; const k = e.T.item, c = e.T.rgb.join(',');
+  e.alive = false; const k = e.T.item, c = e.T.rgb.join(','); medals.add('crate'); if (k === 'bomb') note('boom', { x: e.sx, y: e.sy, w: 1, wait: 0.15 });
   burst(e.x, e.y, e.z, 26, { kind: 'hex', speed: [3, 12], life: [0.4, 0.9], size: [0.15, 0.3], rgb: c, drag: 1.6 });
   G.rings.push({ x: e.x, y: e.y, z: e.z, r0: 0.4, r1: 7, t: 0, life: 0.5, rgb: c, w: 6 }); G.flash = Math.max(G.flash, 0.3); G.flashRGB = e.T.rgb;
   Sfx.lockOn(); Sfx.ui(1800); vib([15, 25, 30]);
@@ -1003,6 +1038,7 @@ function kill(e) {
   const big = !!e.T.boss;
   const gain = Math.round(e.T.score * (1 + G.combo * 0.05));
   G.score += gain; G.kills++;
+  medals.add('kill300'); note(big ? 'boss' : e.T.size > 1.7 ? 'boom' : 'hit', { x: e.sx, y: e.sy, wait: 0.1 });
   gainOd(big ? 0 : e.type === 'mite' ? 4 : 12);
   explosion(e, big); boom(e.sx, e.sy - e.sr * 0.6, big ? '콰아아앙!!!' : '콰앙!', big ? 90 : 52, { col: '#ff3a1a', hot: '#ffd91a', life: big ? 1.6 : 0.7, jit: 3 });
   addText(e.x, e.y + e.T.size, e.z, big ? '목표 격파!!' : '격파!', big ? '#ff2050' : '#ff7a00', big ? 34 : 22, 1.4);
@@ -1026,6 +1062,7 @@ function kill(e) {
 
 function hurt(dmg, srcX, srcY) {
   if (G.ended) return;
+  if (dmg > 6) note('hurt', { x: srcX, y: srcY });
   if (G.kind === 'pve') dmg = Math.round(dmg * G.dif.dmg);
   G.hp = Math.max(0, G.hp - dmg);
   G.hurtFlash = 1; G.shake = Math.max(G.shake, 10 + dmg); G.combo = 0; G.comboT = 0;
@@ -1217,13 +1254,13 @@ function update(dt) {
   if (person) personUpdate(dt);
   // ---- waves
   else if (G.waveActive && !G.ended) {
-    G.waveT += wdt;
+    G.waveT += wdt; if (CHAPTERS[G.ch].daily && G.day.tw.id === 'ammo' && G.ammo < weapon().mag) { G.ammo = weapon().mag; G.autoRl = 0; }
     const alive = G.enemies.filter(e => e.alive && !e.T.item).length;
     if (G.boss && G.boss.alive && (G.supplyT += dt) > 15) { G.supplyT = 0; spawn(G.hp < 70 ? 'heal' : 'limit'); }      // long boss fights keep getting help
     while (G.waveQueue.length && G.waveQueue[0].t <= G.waveT && (alive < 9 || TYPES[G.waveQueue[0].type].item)) spawn(G.waveQueue.shift().type);
     if (!G.waveQueue.some(q => !TYPES[q.type].item) && !G.enemies.some(e => e.alive && !e.T.item) && G.waveT > 1) {
       G.waveActive = false; G.waveQueue.length = 0;
-      const C = CHAPTERS[G.ch]; if (C.endless) { const b = pveBest(); if (G.wave + 1 > b.e) { b.e = G.wave + 1; localStorage.setItem('yg-pve', JSON.stringify(b)); } }
+      const C = CHAPTERS[G.ch]; if (C.endless) { const b = pveBest(); if (G.wave + 1 > b.e) { b.e = G.wave + 1; if (b.e >= 10) medals.add('wave10'); localStorage.setItem('yg-pve', JSON.stringify(b)); } }
       if (C.endless || G.wave < C.waves.length - 1) {
         G.betweenT = 1.6;
         alertText('전원 격파!!', '#8cff3a');
@@ -1377,9 +1414,10 @@ function render(dt) {
     cam.style.transform = `translate(${shx * 0.6}px,${shy * 0.6}px) scale(${camZ})`;
     if (toon.on) { toon.cv.style.transform = cam.style.transform; toonNew = toon.render(cam, W, H, dt, toonMood(), Q.L); }
   }
+  const clean = G.mode === 'play' && issue.due(G.realT);
   if (G.sim) drawSimBg(shx, shy);
   if (G.hunt) { drawHunt(shx * 0.6, shy * 0.6, camZ / view.zoom); snapCut(camZ); }
-  else if (G.kind !== 'pve') { updatePersons(dt, shx * 0.6, shy * 0.6, camZ); snapCut(camZ); drawPersons(); if (R && R.dark && G.rstate !== 'over') drawDark(ctx, W, H, G.rstate === 'fight' ? 0.97 : 0.8, clamp(G.gunFlash, 0, 1)); }
+  else if (G.kind !== 'pve') { updatePersons(dt, shx * 0.6, shy * 0.6, camZ); snapCut(camZ); if (!clean) drawPersons(); if (R && R.dark && G.rstate !== 'over') drawDark(ctx, W, H, G.rstate === 'fight' ? 0.97 : 0.8, clamp(G.gunFlash, 0, 1)); }
 
   ctx.save();
   ctx.translate(shx, shy);
@@ -1393,9 +1431,11 @@ function render(dt) {
   drawTracers();
   drawMissiles(); drawOrbs(); drawDiscs();
   drawImpacts();
+  if (clean) { ctx.restore(); issue.frame(G.realT); ctx.save(); ctx.translate(shx, shy); }        // a page of the comic: the picture and the effects, without markers and numbers
   drawTexts();
   ctx.restore();
 
+  if (G.kind === 'pve' && CHAPTERS[G.ch].daily && G.day && G.day.tw.id === 'dark' && G.mode === 'play' && !G.ended) drawDark(ctx, W, H, 0.9, clamp(0.45 + G.gunFlash * 0.6, 0, 1));
   if (G.hunt) drawHuntArrow();
   drawIndicators();
   drawCrosshair();
@@ -2292,6 +2332,22 @@ function drawScreenFx() {
   }
 }
 
+// ---------------- the comic page of the match (issue.js) and medals (medals.js) listen to what happens here
+const issue = createIssue({
+  grab(q) {
+    const z = 460 / Math.min(W, H), s = document.createElement('canvas'), w = s.width = Math.round(W * z), h = s.height = Math.round(H * z), c = s.getContext('2d'); c.fillStyle = '#ffb21a'; c.fillRect(0, 0, w, h); c.setTransform(z, 0, 0, z, 0, 0);
+    try {
+      if (G.sim) c.drawImage(bg, 0, 0, W, H);
+      else { toon.redraw(); const v = toon.on ? toon.cv : cam, vw = toon.on ? W : v.videoWidth, vh = toon.on ? H : v.videoHeight, k = toon.on ? 1 : Math.max(W / vw, H / vh); if (vw) c.drawImage(v, W / 2 - vw * k / 2, H / 2 - vh * k / 2, vw * k, vh * k); }
+      c.drawImage(cv, 0, 0, W, H);
+    } catch (e) { return null; }
+    return { cv: s, pw: w, ph: h, fx: clamp(q.x ?? W / 2, 0, W) * z, fy: clamp(q.y ?? H * 0.45, 0, H) * z };
+  },
+});
+const medals = createMedals({ Sfx, setPaint: p => { if (gun.setPaint) gun.setPaint(p); }, quiet: () => G.mode === 'play' && (G.duel || G.rstate === 'fight' || G.kind === 'pve') });
+const note = (k, o) => issue.note(k, G.realT, o);
+const MODE_KR = () => (G.party ? '파티 대회' : G.hunt ? '혼자 결투' : G.duel ? '결투' : G.kind === 'versus' ? '1:1 대전' : G.kind === 'solo' ? (G.pass ? '폭탄 돌리기' : '원폰 모드') : CHAPTERS[G.ch].name);
+
 // ---------------- finishing blow: a slanted comic panel cuts across the page with a close-up of the target
 function startCut(x, y, r, txt) { G.cut = { t: 0, life: G.duel ? 1.15 : 1.4, x, y, r: Math.max(26, r || Math.min(W, H) * 0.12), txt, snap: null }; }
 // copy the picture around the target before the overlays are drawn on it
@@ -2556,13 +2612,15 @@ function personDamage(h, dmg, tx, ty, o = {}) {
   if (R && G.kind === 'versus') {
     if (R.bomb) {
       if (!bombMine() || performance.now() - R.gotAt < 1500) { if (!o.quiet) sparks(wp, '200,200,220', 5, 2.5); return; }
-      G.hits++; boom(tx, ty - 40, '넘겼다!!', 64, { col: '#7dff2e', hot: '#fff', life: 0.8 }); Sfx.hit(true); net.send({ t: 'bomb', to: other() }); bombTo(other()); return;
+      G.hits++; note('pass', { x: tx, y: ty }); boom(tx, ty - 40, '넘겼다!!', 64, { col: '#7dff2e', hot: '#fff', life: 0.8 }); Sfx.hit(true); net.send({ t: 'bomb', to: other() }); bombTo(other()); return;
     }
     if (R.id === 'head' && !h.head) { if (!(G.realT - (G.denyT ?? -9) < 0.5)) { G.denyT = G.realT; addText(wp.x, wp.y + 0.25, wp.z, '머리만!', '#ffd91a', 20, 0.6, 0.4); Sfx.shield(); } return; }
     if (R.dmg) dmg = Math.round(dmg * R.dmg);
     if (R.heal && G.hp > 0) { G.hp = Math.min(G.maxHp, G.hp + dmg * R.heal); net.send({ t: 'hp', hp: G.hp }); if (!o.quiet) addText(wp.x, wp.y - 0.2, wp.z, '+' + Math.round(dmg * R.heal), '#7dff2e', 20, 0.8, 0.5); }
   }
   G.hits++; if (h.head) G.heads++;
+  note(h.head ? 'head' : 'hit', h.p ? { x: h.p.cx, y: h.p.head.y + h.p.head.r * 1.3 } : { x: tx, y: ty });
+  medals.add('first'); medals.add('hit500'); if (h.head) { medals.add('head50'); if (h.p && h.p.head.r < Math.min(W, H) * 0.028) medals.add('far'); } if (!G.duel) medals.collect('guns9', G.rwid || G.weapon); if (G.combo >= 29) medals.add('streak30');
   if (!o.quiet || Math.random() < 0.3) addCombo();
   gainOd((h.head ? 5 : 3) * (o.quiet ? 0.3 : 1));
   G.hitMarker = 0.14; G.hitCrit = h.head;
@@ -2603,12 +2661,14 @@ function personKO(x, y) {
   for (const p of G.persons) { const d = Math.hypot(p.cx - x, p.cy - y); if (d < bd) { bd = d; best = p; } }
   const c = unproject(best ? best.cx : x, best ? best.cy : y, 5);
   explosion({ x: c.x, y: c.y, z: c.z, T: { size: 0.45 }, type: 'boss' }, true);
+  note('ko', { x: best ? best.cx : x, y: best ? best.head.y + best.head.r * 1.3 : y, wait: 0.02 });
   startCut(best ? best.head.x : x, best ? best.head.y : y, best ? best.head.r * 1.7 : 0, 'K.O.!!');
   Sfx.bigExplode(); vib([60, 30, 140]);
   G.slowmo = 1.1; G.hitstop = 0.12;
 }
 
 function versusHurt(dmg, head) {
+  note('hurt', { w: head ? 1 : 0 });
   G.hurtFlash = Math.min(1, 0.45 + dmg / 120);
   G.shake = Math.max(G.shake, head ? 22 : 12);
   G.combo = 0; G.comboT = 0; D.combo.classList.remove('on');
@@ -2709,6 +2769,7 @@ function setModeClasses(kind) {
 }
 
 function beginSolo() {
+  issue.reset();
   G.kind = 'solo'; setModeClasses('solo');
   resetCombat();
   Object.assign(G, { shots: 0, hits: 0, heads: 0, dmgTotal: 0, kos: 0, score: 0, maxCombo: 0, od: 0, t: 0 });
@@ -2729,6 +2790,7 @@ function hostStart(n) {
   G.nextRule = rule; if (n === 1) startMatch(); else beginRound(n);
 }
 function startMatch() {
+  if (!G.party) issue.reset();
   G.kind = 'versus';
   if (G.duel) { startDuel(); return; }
   setModeClasses('versus');
@@ -2741,7 +2803,7 @@ function beginRound(n) {
   if (G.duel) { setRule(null); duelRound(n); return; }
   resetCombat(); setRule(G.nextRule); G.nextRule = null;
   const hp = R && R.hp || PV.hp;
-  G.roundNo = n; G.rstate = 'countdown'; G.rT = R ? 6.6 : 3.4;
+  G.roundNo = n; G.rstate = 'countdown'; G.rT = R ? 6.6 : 3.4; G.hurtRound = false;
   G.hp = G.maxHp = hp;
   G.foe.hp = G.foe.max = hp; G.foe.barrier = false; G.foe.od = false;
   G.left = PV.roundTime;
@@ -2773,6 +2835,8 @@ function applyRoundEnd(winner, why) {
   if (iWon) G.wins.me++; else if (!draw) G.wins.foe++;
   updateWins();
   const sub = why === 'ko' ? 'K.O.' : why === 'bomb' ? '폭탄이 터졌다!' : '시간 종료 — 잔여 체력 판정';
+  if (R) medals.collect('rules8', R.id);
+  if (iWon && !(R && (R.hp || R.bomb))) { if (G.hp > 0 && G.hp <= 50) medals.add('clutch'); if (why === 'ko' && !G.hurtRound) medals.add('perfect'); }
   if (iWon) {
     if (why !== 'time') { const p = G.lastHit || { x: W / 2, y: H / 2 }; G.foe.hp = 0; personKO(p.x, p.y); }
     else Sfx.ui(1500);
@@ -2789,11 +2853,11 @@ function applyRoundEnd(winner, why) {
 
 function onHitReceived(m) {
   if (G.kind !== 'versus' || G.mode === 'result' || G.rstate !== 'fight') return;
-  if (G.bar.active) { net.send({ t: 'blocked' }); Sfx.shield(); G.barFlash = 1; return; }
+  if (G.bar.active) { note('bar'); medals.add('duck'); net.send({ t: 'blocked' }); Sfx.shield(); G.barFlash = 1; return; }
   if (R && R.bomb) return;
   const dmg = clamp(Number(m.dmg) || 0, 0, MAX_HIT * (R && R.dmg || 1));
   G.hp = Math.max(0, G.hp - dmg);
-  versusHurt(dmg, !!m.head);
+  versusHurt(dmg, !!m.head); G.hurtRound = true;
   net.send({ t: 'hp', hp: G.hp });
   if (G.hp <= 0) { if (net.isHost) hostRoundEnd(other(), 'ko'); else net.send({ t: 'ko' }); }
 }
@@ -3022,6 +3086,7 @@ function duelOver(winner, why, mine, theirs) {
   } else if (DU.won) {
     [big, sub] = ['승리', why === 'foul' ? '상대가 신호 전에 폰을 들었어요' : gap];
     if (G.hunt) [big, sub] = [HU.o.boss ? '전설의 총잡이' : '격파', `${gap} · 현상금 +${crowns(HU.o.prize)}`];
+    if (why === 'hit' && mine != null && mine <= 500) medals.add('quick');
     if (why === 'hit') { const p = G.lastHit || { x: W / 2, y: H / 2 }; G.foe.hp = 0; if (G.hunt && !HU.o.boss) huntKO(p); else personKO(p.x, p.y); }
     DU.twirlT = now + (why === 'hit' ? 1000 : 500);
     setTimeout(() => Sfx.duelWin(), 900);
@@ -3049,6 +3114,7 @@ function onDuelMsg(m) {
   else if (m.k === 'end' && !net.isHost) duelOver(m.winner, m.why, ms(m.g), ms(m.h));
 }
 function endDuel() {
+  if (G.wins.me > G.wins.foe) medals.add('duel10');
   if (G.party) { const t = duelStats.times; party.matchOver(G.wins.me > G.wins.foe, { dmg: G.dmgTotal, fast: t.length ? Math.round(Math.min(...t)) : 0 }); return; }
   G.mode = 'result';
   const win = G.wins.me > G.wins.foe, t = duelStats.times, acc = G.shots ? G.hits / G.shots : 0;
@@ -3074,6 +3140,7 @@ const withGa = w => w + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 ? '이' : '�
 const crowns = n => n.toLocaleString() + ' 크레딧';
 
 function startHunt() {
+  issue.reset();
   net.isHost = true;                                   // no network: this phone runs the duel
   startDuel();
 }
@@ -3169,7 +3236,7 @@ function endHunt() {
   const prize = OUTLAWS.slice(0, n).reduce((a, o) => a + o.prize, 0), rec = n > old.best;
   const best = { best: Math.max(n, old.best), fast: fast && (!old.fast || fast < old.fast) ? fast : old.fast };
   try { localStorage.setItem('yg-hunt', JSON.stringify(best)); } catch (e) { /* private mode */ }
-  G.mode = 'result';
+  G.mode = 'result'; if (clear) medals.add('hunt');
   const by = G.foe.name;
   duelStop(); keepAwake(false); syncHuntBest();
   showResult({
@@ -3285,6 +3352,7 @@ function endSolo() {
   });
 }
 function endVersus() {
+  if (G.wins.me > G.wins.foe) { medals.add('win1'); medals.add('win10'); }
   if (G.party) { party.matchOver(G.wins.me > G.wins.foe, { dmg: G.dmgTotal }); return; }
   G.mode = 'result';
   Sfx.stopMusic();
@@ -3299,6 +3367,7 @@ function endVersus() {
   });
 }
 function showResult(o) {
+  issue.finish({ mode: MODE_KR(), head: o.fail ? '다음 화에 계속!' : o.head.replace(/[…]/g, ''), line: o.stats.slice(0, 2).map(q => q.join(' ')).join(' · ') }); $('#rBook').classList.toggle('hidden', !issue.size); medals.flush();
   body.classList.remove('od', 'danger');
   D.hud.classList.add('hidden'); D.warning.classList.add('hidden'); D.pauseScr.classList.add('hidden');
   if (document.pointerLockElement) document.exitPointerLock();
@@ -3316,6 +3385,7 @@ function showResult(o) {
     const b = document.createElement('b'); b.textContent = v;
     row.append(l, b); box.append(row);
   }
+  $('#rShare').classList.toggle('hidden', !o.share); G.shareLine = o.share || '';
   $('#rRetryTxt').textContent = o.retry;
   const nx = $('#rNext'); nx.classList.toggle('hidden', !o.next); $('#rNextTxt').textContent = o.next || ''; $('#rRetry').classList.toggle('sub', !!o.next);
   D.result.classList.remove('hidden');
@@ -3503,6 +3573,7 @@ async function boot(kind) {
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 function newGame() {
+  issue.reset();
   G.kind = 'pve'; setModeClasses('pve');
   resetCombat(); G.oldBest = pveBest().e;
   Object.assign(G, {
@@ -3512,6 +3583,7 @@ function newGame() {
   view.yaw = 0; view.pitch = 0.05;
   showPlayHud();
   D.bossBar.classList.add('hidden');
+  if (CHAPTERS[G.ch].daily) setupDaily();
   Sfx.stopMusic(); Sfx.startMusic(); Sfx.setIntensity(0);
   startWave(0);
 }
@@ -3528,6 +3600,8 @@ function endGame(win) {
   const total = G.score + timeBonus + hpBonus;
   const pts = (win ? 50 : 0) + acc * 30 + Math.min(20, G.maxCombo / 3) + (win ? G.hp / 5 : 0) + (win ? clamp((par - G.t) / 5, 0, 20) : 0);
   const rank = !win ? (pts > 40 ? 'C' : 'D') : pts >= 105 ? 'S' : pts >= 90 ? 'A' : pts >= 75 ? 'B' : 'C';
+  if (C.daily) { endDaily(win, G.score + (win ? Math.max(0, Math.round((par + 40 - G.t) * 40)) + Math.round(G.hp * 60) : 0), acc); return; }
+  if (win) { medals.add('ch' + (G.ch + 1)); if (rank === 'S') medals.add('srank'); }
   if (win) { const b = pveBest(), O = 'DCBAS'; if (O.indexOf(rank) > O.indexOf(b.r[G.ch] || '')) { b.r[G.ch] = rank; localStorage.setItem('yg-pve', JSON.stringify(b)); } }
   showResult({
     next: win ? (G.ch + 1 < ENDLESS ? `${G.ch + 2}장 「${CHAPTERS[G.ch + 1].name}」 도전` : '「무한 습격」 도전') : '',
@@ -3565,7 +3639,7 @@ function activateOd() {
   if (G.od < 100 || G.odActive || G.mode !== 'play') return;
   if (G.kind !== 'pve' && G.rstate !== 'fight') return;
   G.odMax = G.kind === 'pve' ? 7 : PV.odDur;
-  G.odActive = true; G.odT = G.odMax;
+  G.odActive = true; G.odT = G.odMax; note('limit', { wait: 0.35 });
   body.classList.add('od'); D.od.classList.add('active');
   alertText('한계 돌파!!', '#ff2050');
   Sfx.odStart(); vib([40, 30, 120]);
@@ -3746,7 +3820,7 @@ function drawArmPics() {
   armPics = 1;
   for (const id of WPN_IDS) {
     const src = gun.portrait(id, 420, 150, { yaw: 0, pitch: 0.05 }); if (!src) return;
-    document.querySelectorAll(`svg use[href="#i-${id}"]`).forEach(u => { const o = u.parentNode, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.className = 'gun-pic ' + (o.getAttribute('class') || ''); c.getContext('2d').drawImage(src, 0, 0); o.replaceWith(c); });
+    document.querySelectorAll(`svg use[href="#i-${id}"]`).forEach(u => { const o = u.parentNode, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.dataset.gun = id; c.className = 'gun-pic ' + (o.getAttribute('class') || ''); c.getContext('2d').drawImage(src, 0, 0); o.replaceWith(c); });
   }
   gun.setKind(G.weapon);
 }
@@ -3763,7 +3837,17 @@ document.querySelectorAll('.arms-nav button').forEach(b => b.addEventListener('c
   const i = WPN_IDS.indexOf(G.weapon), n = WPN_IDS.length;
   setWeapon(WPN_IDS[(i + Number(b.dataset.d) + n) % n]);
 }));
+// a new paint: the cover and the weapon cards are drawn again
+function repaint() {
+  medals.apply(); for (const k in heroPics) delete heroPics[k]; if (!gun.portrait) return; drawHero();
+  for (const id of WPN_IDS) { const src = gun.portrait(id, 420, 150, { yaw: 0, pitch: 0.05 }); if (src) document.querySelectorAll(`canvas.gun-pic[data-gun="${id}"]`).forEach(c => { const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0); }); }
+  gun.setKind(G.weapon);
+}
+medals.apply();
 setWeapon(G.weapon);
+$('#btnMedal').addEventListener('click', () => { Sfx.init(); Sfx.ui(1300); medals.render($('#mdBody')); $('#medals').classList.remove('hidden'); });
+$('#dClose').addEventListener('click', () => { Sfx.ui(800); $('#medals').classList.add('hidden'); });
+$('#mdBody').addEventListener('click', e => { const b = e.target.closest('[data-paint]'); if (!b || b.disabled || !medals.choose(b.dataset.paint)) return; Sfx.reload(); medals.render($('#mdBody')); setTimeout(repaint, 30); });
 $('#btnVersus').addEventListener('click', () => begin('versus'));
 $('#btnDuel').addEventListener('click', () => begin('duel'));
 $('#btnHunt').addEventListener('click', () => begin('hunt'));
@@ -3771,7 +3855,8 @@ syncHuntBest();
 $('#btnSolo').addEventListener('click', () => begin('solo'));
 // training: pick a chapter first (the tap on a chapter is what asks iOS for the motion sensor)
 function syncChapters() {
-  const b = pveBest(); document.querySelectorAll('.chap[data-ch]').forEach(el => { const i = Number(el.dataset.ch), m = el.querySelector('.c-rank'), v = i === ENDLESS ? (b.e ? b.e + '파' : '') : b.r[i] || ''; m.textContent = v || (i === ENDLESS ? '기록 없음' : '도전!'); m.classList.toggle('got', !!v); });
+  const b = pveBest(); document.querySelectorAll('.chap[data-ch]').forEach(el => { const i = Number(el.dataset.ch), m = el.querySelector('.c-rank'), v = i === DAILY ? (dailyBest().best ? dailyBest().best.toLocaleString() + '점' : '') : i === ENDLESS ? (b.e ? b.e + '파' : '') : b.r[i] || ''; m.textContent = v || (i === DAILY ? '오늘 도전!' : i === ENDLESS ? '기록 없음' : '도전!'); m.classList.toggle('got', !!v); });
+  const day = dailyPlan(); $('#dayTxt').innerHTML = `${day.tw.name} · ${wpnOf(day.w).kr}`; $('#dayDate').textContent = `${Number(day.key.slice(5, 7))}/${Number(day.key.slice(8))}`;
   const done = b.r.filter(Boolean).length; $('#pveSub').textContent = b.e ? `혼자 · 무한 최고 ${b.e}파` : done ? `혼자 · ${done}/3장 돌파` : '혼자 · 3개 장 + 무한';
 }
 syncChapters();
@@ -3804,6 +3889,8 @@ $('#rRetry').addEventListener('click', () => {
   }
 });
 $('#rTitle').addEventListener('click', goTitle);
+$('#rBook').addEventListener('click', () => { Sfx.init(); issue.open(Sfx); });
+$('#rShare').addEventListener('click', () => shareText(G.shareLine));
 
 // lobby
 D.lName.addEventListener('change', () => localStorage.setItem('yg-name', myName()));
@@ -3844,6 +3931,7 @@ const party = createParty({
   setName: n => { D.lName.value = n.trim().slice(0, 10); localStorage.setItem('yg-name', D.lName.value); },
   invite: () => { const c = new URLSearchParams(location.search).get('p') || ''; return /^\d{4}$/.test(c) ? c : ''; },
   ruleName: m => (readRule(m, WPN_IDS) || {}).name || '', ruleHp: m => (readRule(m, WPN_IDS) || {}).hp || PV.hp,
+  medal: (id, n) => medals.add(id, n), book: { reset: () => issue.reset(), get size() { return issue.size; }, finish: m => issue.finish(m), open: () => issue.open(Sfx) },
   quiet: () => duelQuiet(), camera: startCamera, stopCamera, title: goTitle,
   close: () => { $('#party').classList.add('hidden'); },
   // inside the tap: sound, tilt permission, camera, body tracking

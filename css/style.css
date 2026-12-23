@@ -734,3 +734,39 @@ body.hunt[data-duel=intro] #duel .lb{height:7%}
 #pmenu .c-no{font-size:17px}#pmenu .c-txt b{font-size:23px}
 .mode.slim{min-height:0}
 @media (orientation:portrait) and (min-height:781px){.hero{min-height:clamp(150px,calc(35vh - 50px),300px)}}
+
+.chap.c5{background:linear-gradient(105deg,#0a8f6c 0 62%,#0fb98b 62.3%)}
+.r-two{display:flex;gap:11px}.r-two .ghost-btn{flex:1}
+.r-btns:has(.sub) .r-two,.r-btns:has(.sub) #rShare{grid-column:auto}
+.r-btns:has(.sub):has(#rBook:not(.hidden)) .r-two{grid-column:auto}
+.r-btns:has(.sub) .r-two .ghost-btn{font-size:15px;padding:6px 4px}
+/* ================= comic page viewer ================= */
+#book{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(var(--sat) + 12px) 14px calc(var(--sab) + 12px);background:rgba(11,9,18,.9)}
+.bk-pic{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;width:100%}
+.bk-pic img{max-width:100%;max-height:100%;border:4px solid #fff;box-shadow:0 0 0 4px var(--ink),8px 9px 0 var(--red);animation:bk .3s steps(5);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto;touch-action:manipulation;pointer-events:auto}
+.bk-pic img:not([src]){visibility:hidden}
+@keyframes bk{from{transform:translateY(60%) rotate(9deg) scale(.6)}}
+#book p{color:#fff;font-size:13px;font-weight:700;text-align:center}
+.bk-btns{display:flex;gap:9px;width:min(430px,100%)}
+.bk-btns button{flex:1;padding:9px 4px;font-size:15px}.bk-btns .cta b{font-size:18px}
+/* ================= medals ================= */
+.medal-toast{position:fixed;z-index:90;left:50%;top:calc(var(--sat) + 14px);transform:translateX(-50%) rotate(-2deg);display:flex;align-items:center;gap:11px;padding:7px 18px 7px 8px;background:#fff;border:4px solid var(--ink);box-shadow:5px 6px 0 var(--red);pointer-events:none;animation:mdin 2.6s steps(26) forwards;color:var(--ink);white-space:nowrap}
+@keyframes mdin{0%{transform:translate(-50%,-160%) rotate(-9deg)}8%{transform:translate(-50%,8px) rotate(1deg)}12%,90%{transform:translateX(-50%) rotate(-2deg)}100%{transform:translate(-50%,-170%)}}
+.medal-toast i,.medals i{flex:none;width:44px;height:44px;display:grid;place-items:center;font-style:normal;font-family:var(--ko);font-size:21px;color:#fff;text-shadow:var(--ol1);background:var(--c);clip-path:var(--burst)}
+.medal-toast small{display:block;font-size:12px;font-weight:900;color:var(--red)}.medal-toast b{font-family:var(--ko);font-weight:900;font-size:21px;line-height:1.1}
+.md-top{display:flex;align-items:center;justify-content:center;gap:10px;padding:8px;background:var(--ink);color:#fff}
+.md-top b{font-family:var(--en);font-weight:400;font-size:52px;line-height:1;color:var(--yel)}.md-top span{font-family:var(--ko);font-size:15px;line-height:1.35}
+#medals h4 small{font-family:var(--sans);font-size:12px;font-weight:700}
+.paints{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.paints button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px;background:#fff;border:3px solid var(--ink);text-align:center}
+.paints i{width:44px;height:34px;border:3px solid var(--ink);background:linear-gradient(115deg,var(--a) 0 48%,var(--b) 48% 78%,var(--o) 78%)}
+.paints b{font-family:var(--ko);font-size:13.5px;white-space:nowrap}.paints small{font-size:11px;font-weight:700}
+.paints .on{background:var(--yel);box-shadow:3px 4px 0 var(--ink)}.paints .lock{opacity:.5}
+.medals{list-style:none;display:flex;flex-direction:column;gap:6px}
+.medals li{display:flex;align-items:center;gap:10px;padding:5px 10px 5px 6px;background:#e9e2d2;border:3px solid var(--ink)}
+.medals li>*{opacity:.62}.medals li.got{background:#fff}.medals li.got>*{opacity:1}
+.medals li:not(.got) i{filter:grayscale(1)}
+.medals li>div{flex:1;min-width:0}.medals b{display:block;font-family:var(--ko);font-weight:900;font-size:17px;line-height:1.2}.medals small{font-size:12px;font-weight:700}
+.medals em{font-style:normal;font-family:var(--ko);font-size:13px}.medals .got em{color:var(--red)}
+.medals u{display:block;height:8px;margin-top:3px;border:2px solid var(--ink);background:#fff}.medals s{display:block;height:100%;background:var(--orange)}
+#dayDate{font-size:14px;letter-spacing:-.02em}

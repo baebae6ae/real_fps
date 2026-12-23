@@ -319,6 +319,7 @@ export function createParty(A) {
       const c = P(S.champ);
       return `<div class="s-body"><div class="pwin champ" style="--c:${c?.col}"><small>거실배 최강자</small>${face(c, 'huge')}<b>${nm(S.champ)}</b><span>우승!!</span></div>
         <ul class="pprize aw">${(S.awards || []).map(([id, t, v]) => `<li>${face(P(id))}<b>${nm(id)}</b><span>${esc(v)}</span><strong>${esc(t)}</strong></li>`).join('')}</ul>${bracket()}${table()}
+        ${A.book.size ? '<button data-do="book" class="ghost-btn">오늘의 만화책 보기</button>' : ''}
         ${hub ? '<button data-do="again" class="cta"><b>한 번 더!</b></button>' : ''}<button data-do="leave" class="ghost-btn">타이틀로</button></div>`;
     }
     return '';
@@ -330,7 +331,8 @@ export function createParty(A) {
     if (fighting && (!S || S.phase !== 'fight' || S.match.no !== fightNo)) { fighting = false; A.leave(); }
     if (fighting || sel) return;
     if (S && S.match && show.no !== S.match.no) { show.no = S.match.no; myPick = ''; }
-    const key = S ? S.phase + S.no : left ? 'in' : 'wait', html = view(); el.classList.remove('hidden'); $('.s-head small').textContent = S ? `방 코드 ${code}` : 'PARTY!';
+    const key = S ? S.phase + S.no : left ? 'in' : 'wait'; if (S && show.key2 !== key) { show.key2 = key; turned(); }
+    const html = view(); el.classList.remove('hidden'); $('.s-head small').textContent = S ? `방 코드 ${code}` : 'PARTY!';
     if (!force && html === shown) return; shown = html;
     const body = $('#ptBody'), old = body.firstElementChild, y = show.key === key && old ? old.scrollTop : 0, typed = document.activeElement && el.contains(document.activeElement) && document.activeElement.id ? [document.activeElement.id, document.activeElement.value] : null;
     body.innerHTML = html; if (body.firstElementChild) body.firstElementChild.scrollTop = y; show.key = key; body.classList.toggle('turn', show.last !== key); show.last = key;
@@ -339,6 +341,12 @@ export function createParty(A) {
     if (S && S.phase === 'fight') showLive();
   }
   const PH = { count: '곧 시작!', intro: '결투 준비…', lower: '폰을 내리는 중…', hold: '쉿… 신호를 기다린다', go: '발사!!', fight: '교전 중!', over: '승부 결정!' };
+  // once per page: medals and the comic page of the whole cup
+  function turned() {
+    if (S.phase === 'ready' && S.no === 1) A.book.reset();
+    if (S.phase === 'between' && S.last && S.last.prize.some(z => z[0] === me && z[2] === '예측 성공')) A.medal('guess5');
+    if (S.phase === 'final') { if (S.champ === me && S.players.length > 2) A.medal('cup'); A.book.finish({ mode: '파티 대회', head: `${P(S.champ)?.name || ''} 우승!`, line: `${S.players.length}명 참가 · ${S.no}경기` }); }
+  }
   let fxSeen = 0;
   function showLive() {
     if (!live || !on || fighting || !S || S.phase !== 'fight') return;
@@ -393,6 +401,7 @@ export function createParty(A) {
       }
       case 'share': { const url = joinUrl(); Sfx.ui(1400); if (navigator.share) navigator.share({ title: '헥사 스트라이크 대회', url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => { b.textContent = '복사됨!'; }, () => {}); break; }
       case 'selfie': selfie(); break;
+      case 'book': A.book.open(); break;
       case 'begin': Sfx.ui(1500); note = ''; begin(); break;
       case 'ready': Sfx.ui(1700); toHub({ p: 'ready' }); break;
       case 'skip': if (S.phase === 'ready') { const m = S.match, off = !m.rdy[m.a] ? m.a : !m.rdy[m.b] ? m.b : ''; if (!off) { start(); break; } if (S.form === 'cup') settle(off === m.a ? m.b : m.a, 'left'); else { if (S.king === off) S.king = ''; S.queue = S.queue.filter(id => id !== off); S.queue.push(off); pair(); } } break;

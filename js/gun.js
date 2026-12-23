@@ -1972,7 +1972,10 @@ export function createGun() {
     kind = ''; setKind(back); return o;
   }
 
-  return { draw, out, setKind, portrait, is3d: true, RL };
+  // paint job: only the coloured armour plates change (null = as designed)
+  const FACTORY = { a: 0x6d2fe0, b: 0x9a66ff, o: 0xff7a0a };
+  function setPaint(p) { const c = p || FACTORY; M.armor.color.set(c.a); M.armorDS.color.set(c.a); M.armor2.color.set(c.b); M.orange.color.set(c.o); }
+  return { draw, out, setKind, portrait, setPaint, is3d: true, RL };
 }
 
 function fallback() {

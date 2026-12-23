@@ -282,6 +282,7 @@
       <button class="chap c2" data-ch="1"><span class="c-no">2장</span><span class="c-txt"><b>그림자 무리</b><small>자폭체 · 분열체 · 은신체</small><em>보스 게미나</em></span><i class="c-rank">도전!</i></button>
       <button class="chap c3" data-ch="2"><span class="c-no">3장</span><span class="c-txt"><b>심연의 문</b><small>수호체 · 모든 종 총공격</small><em>보스 아비수스</em></span><i class="c-rank">도전!</i></button>
       <button class="chap c4" data-ch="3"><span class="c-no">∞</span><span class="c-txt"><b>무한 습격</b><small>쓰러질 때까지 버텨라</small><em>5파마다 보스</em></span><i class="c-rank">기록 없음</i></button>
+      <button class="chap c5" data-ch="4"><span class="c-no" id="dayDate">오늘</span><span class="c-txt"><b>오늘의 작전</b><small>날마다 바뀌는 5연속 전투</small><em id="dayTxt">총과 규칙도 모두 똑같이</em></span><i class="c-rank">오늘 도전!</i></button>
       <p class="c-tip">낙하산 상자는 <b>쏴서 열어요</b>. 초록은 체력, 빨강은 한계 돌파, 파랑은 전멸 폭탄!</p>
     </div>
   </div>
@@ -311,6 +312,18 @@
       <div><small>PARTY!</small><b>파티 대회</b></div>
     </header>
     <div id="ptBody"></div>
+  </div>
+</div>
+
+<!-- ============ MEDALS ============ -->
+<div id="medals" class="screen guide partyscr hidden">
+  <div class="bg-fx cover"><i class="rays"></i><i class="dots"></i></div>
+  <div class="sheet">
+    <header class="s-head">
+      <button id="dClose" class="icon-btn" aria-label="닫기"><svg><use href="#i-back"/></svg></button>
+      <div><small>MEDALS!</small><b>메달·도색</b></div>
+    </header>
+    <div class="s-body" id="mdBody"></div>
   </div>
 </div>
 
@@ -483,7 +496,8 @@
   <div class="r-btns">
     <button id="rNext" class="cta hidden"><b id="rNextTxt">다음 장으로</b></button>
     <button id="rRetry" class="cta"><b id="rRetryTxt">재출격</b></button>
-    <button id="rTitle" class="ghost-btn">타이틀로</button>
+    <button id="rShare" class="ghost-btn hidden">점수 자랑하기</button>
+    <div class="r-two"><button id="rBook" class="ghost-btn hidden">만화책 보기</button><button id="rTitle" class="ghost-btn">타이틀로</button></div>
   </div>
 </div>
 
