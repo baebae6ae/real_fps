@@ -4,8 +4,35 @@ let muted = false;
 let music = null;
 let fireVoice = null;       // recorded "발사!" shout: a file, so it lands at the same instant on every phone
 
+// iPhone: game sound plays even with the silent switch on (the game has its own sound button). Must be called from a tap
+let keeper = null;
+function loud() {
+  try {
+    if (navigator.audioSession) { if (navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; return; }
+    if (!/iP(hone|ad|od)/.test(navigator.userAgent) && !(/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)) return;
+    // older iOS: a looping silent sound file switches the page over to media playback
+    if (!keeper) {
+      const n = 4000, b = new Uint8Array(44 + n).fill(128), v = new DataView(b.buffer), w = (o, s) => [...s].forEach((c, i) => { b[o + i] = c.charCodeAt(0); });
+      w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+      keeper = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); keeper.loop = true; keeper.setAttribute('playsinline', '');
+    }
+    if (keeper.paused) keeper.play().catch(() => {});
+  } catch (e) { /* not supported */ }
+}
+// a call, another app or the camera starting can stop the sound: bring it back (iOS calls that state "interrupted")
+function wake() {
+  if (!ctx || document.hidden) return;
+  loud(); if (ctx.state !== 'running') ctx.resume().catch(() => {});
+}
+for (const e of ['touchend', 'click']) document.addEventListener(e, wake, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) { if (keeper) keeper.pause(); ctx.suspend().catch(() => {}); } else wake();
+});
+
 function init() {
-  if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+  if (ctx) { wake(); return; }
+  loud();
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   ctx = new AC();

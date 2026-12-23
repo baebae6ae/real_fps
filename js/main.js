@@ -2928,6 +2928,7 @@ async function startCamera() {
   });
   cam.srcObject = stream;
   await cam.play().catch(() => {});
+  Sfx.init();                                                     // iOS may cut the sound while the camera starts
 }
 
 // Must be called straight from a tap (iOS only shows its permission prompt inside a user gesture),
@@ -3004,8 +3005,6 @@ async function begin(mode) {
   G.kind = kind;
   setModeClasses(kind);
   G.sim = false;
-  // iPhone: play through the silent switch, a duel is decided by ear
-  try { if (navigator.audioSession) navigator.audioSession.type = G.duel ? 'playback' : 'auto'; } catch (e) { /* not supported */ }
   if (G.duel) Sfx.loadVoice();
   gun.setKind(G.duel ? 'revolver' : G.weapon);
   const motionAsk = (kind === 'pve' || G.duel) && isTouch ? requestMotion() : null;   // still inside the tap
