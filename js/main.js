@@ -926,15 +926,28 @@ function startReload() {
 const CUES = {
   revolver: [[0.06, () => { Sfx.cock(); Sfx.whoosh(0.5); }], [0.27, () => { Sfx.brass(6); vib([5, 15, 5, 15, 5]); }], [0.545, () => { Sfx.ratchet(0.32); vib([4, 20, 4, 25, 4, 30, 4]); }], [0.64, () => Sfx.whoosh(0.7)], [0.77, () => Sfx.whoosh(1)], [0.86, () => Sfx.whoosh(0.8)]],
   rifle: [[0.28, () => Sfx.whoosh(0.4)], [0.42, () => { Sfx.clank(0); vib(8); }], [0.625, () => Sfx.clank(1)]],
-  sniper: [[0.05, () => Sfx.servo(true)], [0.15, () => Sfx.steam(0.55)], ...[0, 1, 2, 3, 4, 5].map(i => [0.53 + i * 0.03, () => { Sfx.pip(i); vib(5); }])],
-  rail: [[0.05, () => { Sfx.servo(true); Sfx.steam(0.4); }], [0.54, () => Sfx.crackle(0.3)], [0.6, () => Sfx.riser(0.26)], [0.68, () => Sfx.servo(false)]],
-  shotgun: [[0.46, () => Sfx.whoosh(1)], [0.58, () => Sfx.whoosh(0.7)], [0.72, () => { Sfx.clank(0); vib(12); }], [0.76, () => Sfx.clank(1)]],
-  arc: [[0.02, () => Sfx.whoosh(0.5)], [0.54, () => Sfx.crackle(0.35)], [0.6, () => Sfx.riser(0.28)], [0.68, () => { Sfx.crackle(0.25); vib([6, 20, 6, 20, 6]); }]],
-  gatling: [[0.04, () => { Sfx.servo(true); Sfx.steam(0.5); }], [0.5, () => Sfx.whoosh(0.7)], [0.6, () => Sfx.ratchet(0.34)], [0.66, () => { Sfx.riser(0.34); vib([6, 14, 6, 12, 6, 10, 6, 8, 6]); }]],
-  gravity: [[0.03, () => { Sfx.servo(true); Sfx.whoosh(0.5); }], [0.5, () => Sfx.riser(0.2)], [0.6, () => { Sfx.crackle(0.3); vib([8, 24, 12, 18, 18]); }], [0.72, () => Sfx.servo(false)]],
-  disc: [[0.05, () => Sfx.whoosh(0.6)], [0.5, () => Sfx.whoosh(0.8)], [0.6, () => { Sfx.ratchet(0.2); vib([5, 12, 5, 12, 5]); }], [0.7, () => Sfx.discThrow()]],
-  swarm: [[0.05, () => Sfx.servo(true)], ...[0, 1, 2, 3, 4, 5].map(i => [0.515 + i * 0.045, () => { Sfx.ram(i); vib(9); G.shake = Math.max(G.shake, 3); }])],
+  sniper: [[0.05, () => Sfx.servo(true)], [0.36, () => Sfx.whoosh(0.5)], ...[0, 1, 2, 3, 4, 5].map(i => [0.52 + i * 0.024, () => { Sfx.pip(i); vib(5); }]), [0.68, () => Sfx.whoosh(0.9)]],
+  rail: [[0.04, () => Sfx.whoosh(0.7)], [0.32, () => Sfx.whoosh(0.4)], [0.405, () => { Sfx.drop(0.215); vib(8); }], [0.58, () => Sfx.crackle(0.25)], [0.62, () => Sfx.riser(0.22)]],
+  shotgun: [[0.04, () => Sfx.whoosh(0.8)], ...[0, 1, 2, 3, 4, 5].map(i => [0.21 + i * 0.056, () => { Sfx.shellIn(i); vib(9); G.shake = Math.max(G.shake, 3); boom(W * (0.25 + 0.035 * (i % 3)), H * (0.6 - 0.035 * i), '척!', 17 + i * 3, { col: '#ffb21a' }); }]), [0.54, () => Sfx.whoosh(1)], [0.65, () => Sfx.whoosh(0.8)]],
+  arc: [[0.03, () => Sfx.crackle(0.12)], [0.32, () => Sfx.whoosh(0.4)], [0.5, () => { Sfx.screw(0); vib([4, 12, 4, 12, 4]); }], [0.61, () => { Sfx.screw(1); Sfx.crackle(0.2); vib([6, 12, 6, 12, 6]); }]],
+  gatling: [[0.04, () => Sfx.servo(true)], [0.22, () => Sfx.belt(0.28)], [0.42, () => Sfx.whoosh(0.7)], [0.5, () => { Sfx.motor(0.8); Sfx.belt(0.76); vib([6, 40, 6, 34, 6, 28, 6, 22, 6, 16, 6, 12, 6, 8, 6]); }]],
+  gravity: [[0.03, () => Sfx.servo(true)], [0.2, () => Sfx.hum(0.62)], [0.6, () => { Sfx.crackle(0.3); Sfx.riser(0.3); vib([8, 24, 12, 18, 18]); }]],
+  disc: [[0.17, () => { Sfx.whoosh(1); Sfx.discThrow(); }], [0.45, () => Sfx.clank(1)], [0.475, () => { Sfx.cord(false); vib(14); }], [0.52, () => { boom(W * 0.3, H * 0.68, '푸드득…', 24, { col: '#c9c9d6' }); G.shake = Math.max(G.shake, 4); }], [0.63, () => Sfx.clank(0)], [0.715, () => Sfx.cord(true)]],
+  swarm: [[0.05, () => Sfx.servo(true)], [0.24, () => Sfx.whoosh(0.8)], ...[0, 1, 2, 3, 4, 5].map(i => [0.475 + i * 0.024, () => { Sfx.ram(i); vib(7); G.shake = Math.max(G.shake, 3); }]), [0.63, () => Sfx.whoosh(0.6)], [0.75, () => Sfx.servo(false)]],
 };
+// the three big beats (old one out, new one in, ready): each gun has its own sound and its own lettering
+const BEATS = {
+  rifle: { out: ['magOut', '팅!', 34], in: 'magIn', rack: ['rack', '찰칵!!', 50] },
+  sniper: { out: ['gas', '푸쉬익', 32], in: 'slot', rack: ['breech', '쿠웅!!', 60] },
+  rail: { out: ['steam', '덜컹!', 32], in: 'spike', rack: ['rails', '파지직!!', 50] },
+  shotgun: { out: ['brass', '와르르', 32], in: 'clank', rack: ['pump', '철커덕!!', 54] },
+  arc: { out: ['glass', '쨍그랑!', 36], in: 'clank', rack: ['ignite', '번쩍!!', 54] },
+  gatling: { out: ['clank', '덜컥!', 32], in: 'lid', rack: ['rack', '위이잉!!', 56] },
+  gravity: { out: ['steam', '퓨우…', 32], in: 'gulp', rack: ['cage', '우우웅!!', 54] },
+  disc: { out: ['clank', '휙!', 34], in: 'blade', rack: ['rev', '부아앙!!', 58] },
+  swarm: { out: ['pops', '퐁퐁퐁!', 34], in: 'clank', rack: ['podShut', '콰앙!!', 58] },
+};
+BEATS.revolver = BEATS.rifle;
 function updateReload(dt) {
   const WP = weapon();
   if (G.autoRl > 0) { G.autoRl -= dt; if (G.autoRl <= 0) startReload(); }
@@ -942,17 +955,18 @@ function updateReload(dt) {
   const p0 = G.rl;
   G.rl += dt / WP.reload;
   const p = G.rl;
-  for (const [at, fn] of CUES[G.duel ? 'revolver' : G.weapon] || []) if (p0 < at && p >= at) fn();
-  if (p0 < RL.eject && p >= RL.eject) { Sfx.magOut(); boom(W * 0.28, H * 0.74, '팅!', 34, { col: '#ffb21a' }); vib(25); G.shake = Math.max(G.shake, 7); }
+  const id = G.duel ? 'revolver' : G.rwid || G.weapon, B = BEATS[id];
+  for (const [at, fn] of CUES[id] || []) if (p0 < at && p >= at) fn();
+  if (p0 < RL.eject && p >= RL.eject) { Sfx[B.out[0]](); boom(W * 0.28, H * 0.74, B.out[1], B.out[2], { col: '#ffb21a' }); vib(25); G.shake = Math.max(G.shake, 7); }
   if (p0 < RL.seat && p >= RL.seat) {
     G.ammo = WP.mag;
-    Sfx.magIn(); vib([20, 20, 45]);
+    Sfx[B.in](); vib([20, 20, 45]);
     G.shake = Math.max(G.shake, 11); G.recoil = Math.min(2, G.recoil + 0.4);
     G.flash = Math.max(G.flash, 0.14); G.flashRGB = G.odActive ? [255, 60, 80] : WP.rgb.map(v => Math.round(lerp(v, 255, 0.25)));
     G.punch = Math.max(G.punch, 0.35); G.rlFlash = 1;
   }
   if (p0 < RL.rack && p >= RL.rack) {
-    Sfx.rack(); boom(W * 0.44, H * 0.35, '찰칵!!', 50, { col: '#fff', hot: null, rot: 0.08 }); vib([30, 30, 15]);
+    Sfx[B.rack[0]](); boom(W * 0.44, H * 0.35, B.rack[1], B.rack[2], { col: '#fff', hot: null, rot: 0.08 }); vib([30, 30, 15]);
     G.shake = Math.max(G.shake, 12); G.recoil = Math.min(2, G.recoil + 0.6);
     G.punch = Math.max(G.punch, 0.6); G.speed = Math.max(G.speed, 0.45); G.flash = Math.max(G.flash, 0.07); G.flashRGB = G.odActive ? [255, 60, 80] : WP.rgb;
   }
