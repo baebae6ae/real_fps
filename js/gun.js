@@ -1107,13 +1107,13 @@ export function createGun() {
   let renderer;
   try {
     const cv = document.createElement('canvas');
-    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   } catch (e) { return fallback(); }
   if (!renderer.getContext()) return fallback();
 
   renderer.setClearColor(0x000000, 0);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;                  // the cel shader cuts it into hard steps anyway
   renderer.shadowMap.autoUpdate = false;
 
   const ink = createInk(renderer);
@@ -1462,7 +1462,7 @@ export function createGun() {
   if (window.__gunExpose) window.__gun3 = { scene, M, hands, weapons, renderer };
 
   const out = { muzzle: { x: 0, y: 0, s: 1 }, kind: () => kind, scope: () => cur.ads === 'scope' };
-  let lastScr = 0, size = [0, 0, 0], quality = 2, slowT = 0, ema = 1 / 60;
+  let lastScr = 0, size = [0, 0, 0], quality = 2, tickN = 0, crop = null, cropOf = null, age = 0;
   const v3 = new THREE.Vector3();
 
   function paintScreen(s) {
@@ -1486,22 +1486,40 @@ export function createGun() {
     scrTex.needsUpdate = true;
   }
 
+  // the part of the screen the weapon and hands cover: only that is drawn, inked and copied
+  const pC = new THREE.Vector3(), mC = new THREE.Matrix4();
+  function bounds(Wd, Hd, u, dpr) {
+    if (!cur.hull) {
+      cur.hull = []; mC.copy(cur.group.matrixWorld).invert();
+      cur.group.traverse(o => {
+        if (!o.isMesh) return; for (let p = o; p && p !== cur.group; p = p.parent) if (!p.visible) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox;
+        for (let i = 0; i < 8; i++) { const c = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld).applyMatrix4(mC); cur.hull.push(c.x, c.y, c.z); }
+      });
+    }
+    const fy = 1 / Math.tan(cam.fov * PI / 360), fx = fy / cam.aspect, m = mC.copy(cur.group.matrixWorld), A = cur.hull; let x0 = 1, x1 = -1, y0 = 1, y1 = -1;
+    for (let i = 0; i < A.length; i += 3) {
+      pC.set(A[i], A[i + 1], A[i + 2]).applyMatrix4(m); const z = Math.max(0.03, -pC.z), x = pC.x * fx / z, y = pC.y * fy / z;      // beside or behind the eye: runs off the edge it leans to
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    const pw = renderer.domElement.width, ph = renderer.domElement.height, pad = 16 * u * dpr;
+    x0 = Math.max(0, Math.floor((x0 + 1) / 2 * pw - pad)); x1 = Math.min(pw, Math.ceil((x1 + 1) / 2 * pw + pad)); y0 = Math.max(0, Math.floor((y0 + 1) / 2 * ph - pad)); y1 = Math.min(ph, Math.ceil((y1 + 1) / 2 * ph + pad));
+    return [x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0)];
+  }
+
   function draw(ctx, Wd, Hd, s) {
     const nowMs = performance.now();
     const dt = s.dt ?? Math.min(0.05, (nowMs - lastNow) / 1000); lastNow = nowMs;
-    // adaptive quality: drop the smooth edges, then the shadows and resolution when frames get slow
-    ema = lerp(ema, dt, 0.05);
-    if (s.dt === undefined || !window.__gunNoAdapt) {
-      if (ema > 1 / 38 && quality > 0) { slowT += dt; if (slowT > 2.5) { quality--; slowT = 0; size = [0, 0, 0]; } } else slowT = Math.max(0, slowT - dt);
-    }
-    const dpr = Math.min(ctx.getTransform().a || 1, quality > 0 ? 2 : 1.25);
+    // picture quality is decided for the whole game in quality.js
+    const q = s.q || { gun: 2, msaa: 4, sh: 1, half: false, fx: 2 }; quality = q.fx; tickN++; if (cropOf !== cur) { cropOf = cur; crop = null; }
+    const dpr = Math.min(window.devicePixelRatio || 1, q.gun);
     if (size[0] !== Wd || size[1] !== Hd || size[2] !== dpr) {
       size = [Wd, Hd, dpr];
       renderer.setPixelRatio(dpr); renderer.setSize(Wd, Hd, false);
       cam.aspect = Wd / Hd;
       cam.fov = Wd < Hd ? 58 : 46;
       cam.updateProjectionMatrix();
-      key.castShadow = quality >= 1; renderer.shadowMap.needsUpdate = true;
+      renderer.shadowMap.needsUpdate = true; crop = null;
     }
     const u = Math.min(Wd, Hd) / 400;
     // ---- lighting follows the camera image
@@ -1690,8 +1708,12 @@ export function createGun() {
     const hidden = cur.ads === 'scope' && a > 0.7 && !debris.length;
     if (hidden) renderer.clear();
     else {
-      renderer.shadowMap.needsUpdate = key.castShadow;
-      ink.render(scene, cam, { line: 2.3 * clamp(u, 0.85, 1.5), dpr, samples: quality >= 2 ? 4 : 0 });
+      if (!q.half || !crop || ++age > 2 || (age > 1 && !s.busy)) {           // light mode: every second frame, not together with a new camera picture
+        age = 0;
+        if (tickN % q.sh === 0 || reloading) renderer.shadowMap.needsUpdate = true;
+        crop = !reloading && !debris.length && !R.spin && !dbg && !P ? bounds(Wd, Hd, u, dpr) : [0, 0, renderer.domElement.width, renderer.domElement.height];
+        ink.render(scene, cam, { line: 2.3 * clamp(u, 0.85, 1.5), dpr, samples: q.msaa, crop });
+      }
     }
     // project the muzzle for tracers/flash
     v3.project(cam);
@@ -1700,7 +1722,8 @@ export function createGun() {
     out.muzzle.s = Math.min(Wd, Hd) / 600 * cur.muzS;
     if (cur.ads === 'scope' && a > 0.7) { out.muzzle.x = Wd * 0.62; out.muzzle.y = Hd * 1.02; }
     if (!hidden) {
-      ctx.drawImage(renderer.domElement, 0, 0, Wd, Hd);
+      const cv = renderer.domElement, [x, y, w, h] = crop, kx = Wd / cv.width, ky = Hd / cv.height, top = cv.height - y - h;
+      if (w > 0 && h > 0) ctx.drawImage(cv, x, top, w, h, x * kx, top * ky, w * kx, h * ky);
     }
     drawFx(ctx, dt, u);
     drawLabel(ctx, dt, u, ammo, mag, s.od ? [1, 0.3, 0.4] : cur.glow.map(v => Math.min(1, v * 1.05 + 0.05)));

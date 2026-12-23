@@ -4,6 +4,7 @@ import { loadPose, detectPose, poseState } from './pose.js';
 import { Net, netErrorText } from './net.js';
 import { createOutlaw, OUTLAWS, STAGE } from './outlaw.js';
 import { createToon } from './toon.js';
+import { Q } from './quality.js';
 import * as K from './comic.js';
 
 // ================================================================ utils
@@ -50,7 +51,7 @@ if (!isTouch) body.classList.add('desktop');
 
 let W = 0, H = 0, DPR = 1;
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  DPR = Math.min(window.devicePixelRatio || 1, Q.L.dpr);
   W = window.innerWidth; H = window.innerHeight;
   for (const c of [bg, cv]) { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
 }
@@ -1098,7 +1099,9 @@ function updateHud() {
 
 // ================================================================ rendering
 
+let toonNew = false;
 function render(dt) {
+  toonNew = false;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
   if (G.mode === 'title' || G.mode === 'boot') { if (G.sim) drawSimBg(); return; }
@@ -1110,7 +1113,7 @@ function render(dt) {
   const camZ = view.zoom * (1 + G.recoil * 0.006 + G.punch * 0.045);
   if (!G.sim) {
     cam.style.transform = `translate(${shx * 0.6}px,${shy * 0.6}px) scale(${camZ})`;
-    if (toon.on) { toon.cv.style.transform = cam.style.transform; toon.render(cam, W, H, dt, toonMood()); }
+    if (toon.on) { toon.cv.style.transform = cam.style.transform; toonNew = toon.render(cam, W, H, dt, toonMood(), Q.L); }
   }
   if (G.sim) drawSimBg(shx, shy);
   if (G.hunt) { drawHunt(shx * 0.6, shy * 0.6, camZ / view.zoom); snapCut(camZ); }
@@ -1143,7 +1146,7 @@ function render(dt) {
     od: G.odActive, flash: G.gunFlash, flashRGB: G.odActive ? [255, 60, 60] : weapon().rgb, t: G.realT,
     holster: G.duel ? G.holster : 0, twirl: G.duel ? G.twirl : 0, charge: G.charge, arc: G.arc.on ? (G.arc.tgt ? 1 : 0.5) : 0, since: G.t - G.lastShot, shot: G.shotN, shotK: G.shotK,
     ready: clamp(1 - G.fireCd / (G.odActive ? weapon().cdOd : weapon().cd), 0, 1),
-    ammo: G.ammo, mag: weapon().mag, rl: G.rl, env: G.sim ? bg : cam, dt: Math.min(0.05, dt),
+    ammo: G.ammo, mag: weapon().mag, rl: G.rl, env: G.sim ? bg : cam, dt: Math.min(0.05, dt), q: Q.L, busy: toonNew,
   });
   drawMuzzle();
   drawArc();
@@ -2703,7 +2706,7 @@ function drawHunt(ox, oy, zoom) {
   if (!ok || mid2.x < -w || mid2.x > W + w || mid2.y < -h || mid2.y > H + h) return;
   const el = now - DU.goT, since = t => (t ? (now - t) / 1000 : -1);
   const drawn = DU.ph === 'draw' || HU.shotAt || HU.hitAt ? clamp(((HU.hitAt || HU.shotAt || now) - DU.goT - HU.ms * 0.38) / (HU.ms * 0.56), 0, 1) : 0;
-  outlaw.render(w * DPR, { t: G.realT, draw: drawn, shot: since(HU.shotAt), hit: HU.hitAt ? since(HU.hitAt) * 0.8 : -1, won: since(HU.wonAt), tense: DU.ph === 'draw' ? 1 : 0.5 }, G.sim ? bg : cam);
+  if (!Q.L.half || (HU.fr = !HU.fr)) outlaw.render(Math.min(w * DPR, Q.L.rob), { t: G.realT, draw: drawn, shot: since(HU.shotAt), hit: HU.hitAt ? since(HU.hitAt) * 0.8 : -1, won: since(HU.wonAt), tense: DU.ph === 'draw' ? 1 : 0.5 }, G.sim ? bg : cam);
   ctx.save();
   ctx.translate(W / 2 + ox, H / 2 + oy); ctx.rotate(roll); ctx.translate(cx - W / 2, cy - H / 2);
   const Y = y => h / 2 - (y - STAGE.Y0) * s;
@@ -2906,7 +2909,10 @@ function showResult(o) {
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = clamp((now - last) / 1000, 0, 0.05); last = now;       // never negative: `last` may be newer than this frame's timestamp
+  const raw = (now - last) / 1000;
+  if (raw > 0 && raw < 0.0098) return;                              // 120 Hz screens: 60 is plenty and keeps the phone cool
+  if (G.mode === 'play') Q.tick(raw); else if (G.mode === 'title') Q.rest(raw); else Q.wait();
+  const dt = clamp(raw, 0, 0.05); last = now;       // never negative: `last` may be newer than this frame's timestamp
   G.realT += dt;
   if (G.mode === 'play') update(dt);
   else if (G.charge > 0 || G.arc.on) stopWeaponLoops();
@@ -3070,6 +3076,7 @@ async function boot(kind) {
       return false;
     }
   }
+  if (G.hunt && document.fonts) document.fonts.load('400 20px "Black Han Sans"', OUTLAWS.map(q => q.name + q.say).join('')).catch(() => {});       // names ready before the posters fly in
   if (G.hunt && !(outlaw ||= createOutlaw())) { D.boot.classList.add('hidden'); titleMsg('이 기기에서는 3D 그래픽(WebGL)을 켤 수 없어 혼자 결투를 할 수 없어요.'); return false; }
   await wait(220);
   D.bootLog.innerHTML += '<span class="big">출동!!</span>';
@@ -3275,6 +3282,8 @@ function syncToon() {
   b.querySelector('span').textContent = '만화 화면 ' + t; b.classList.toggle('off', !toon.on); p.textContent = '만화 화면: ' + t;
 }
 function flipToon() { toon.set(!toon.on, true); localStorage.setItem('yg-toon', toon.on ? '1' : '0'); Sfx.init(); Sfx.ui(1200); syncToon(); }
+const lite = () => body.classList.toggle('lite', Q.level > 2); lite();
+Q.onChange = l => { resize(); lite(); if (l === Q.WORST && toon.on && !toon.forced) { toon.set(false); toon.slow(); } };
 toon.slow = () => { syncToon(); alertText('느려져서 만화 화면을 껐어요', '#ffd91a'); };
 toon.set(localStorage.getItem('yg-toon') !== '0'); syncToon();
 $('#btnToon').addEventListener('click', flipToon);

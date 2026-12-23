@@ -201,7 +201,7 @@ export const STAGE = { W2: 1.2, Y0: -0.4, Y1: 2.6, dist: 3.4, eye: 1.4 };
 export function createOutlaw() {
   const cv = document.createElement('canvas');
   let R;
-  try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: true, premultipliedAlpha: true }); } catch (e) { return null; }
+  try { R = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true }); } catch (e) { return null; }
   const ink = createInk(R); R.shadowMap.enabled = true; R.setClearColor(0, 0);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(), bust = new THREE.PerspectiveCamera(21, 0.8, 0.1, 10);
   const key = new THREE.DirectionalLight(0xffffff, 1); key.position.set(-2.2, 4, 3); key.target.position.set(0, 1, 0); key.castShadow = true;
@@ -256,7 +256,7 @@ export function createOutlaw() {
     if (s.shot >= 0 && s.shot < 0.09) { B.root.updateMatrixWorld(true); B.mz.getWorldPosition(mzl.position); mzl.position.z += 0.15; mzl.intensity = 2; } else mzl.intensity = 0;
     const n = 0.5, k = n / STAGE.dist; cam.position.set(0, STAGE.eye, STAGE.dist); cam.near = n; cam.far = 12;
     cam.projectionMatrix.makePerspective(-STAGE.W2 * k, STAGE.W2 * k, (STAGE.Y1 - STAGE.eye) * k, (STAGE.Y0 - STAGE.eye) * k, n, 12); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    ink.render(scene, cam, { line: clamp(W / 330, 1.1, 2.8), dpr: clamp(W / 420, 1, 2) });
+    ink.render(scene, cam, { line: clamp(W / 330, 1.1, 2.8), dpr: clamp(W / 420, 1, 2), samples: W > 720 ? 4 : 0 });
   }
   // wanted-poster portrait into a 2D canvas
   function portrait(c) {

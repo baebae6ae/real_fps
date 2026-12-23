@@ -4,7 +4,7 @@ const VS = 'attribute vec2 p; varying vec2 v; void main(){ v = p * 0.5 + 0.5; gl
 // pass 1: crop to the screen (object-fit: cover), smooth away noise but keep edges
 const FS_A = `precision mediump float; varying vec2 v; uniform sampler2D t; uniform vec2 sc, px;
 void main(){ vec2 u = (vec2(v.x, 1.0 - v.y) - 0.5) * sc + 0.5; vec3 c = texture2D(t, u).rgb, s = c; float w = 1.0;
-  for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854, r = i / 2 * 2 == i ? 1.3 : 2.4; vec3 q = texture2D(t, u + vec2(cos(a), sin(a)) * px * r).rgb; float k = exp(-dot(q - c, q - c) * 26.0); s += q * k; w += k; }
+  for (int i = 0; i < 5; i++) { float a = float(i) * 1.2566 + 0.3, r = 1.9; vec3 q = texture2D(t, u + vec2(cos(a), sin(a)) * px * r).rgb; float k = exp(-dot(q - c, q - c) * 26.0); s += q * k; w += k; }
   gl_FragColor = vec4(s / w, 1.0); }`;
 // pass 2: posterise, ink, dots, mood colours
 const FS_B = `precision mediump float; varying vec2 v; uniform sampler2D t; uniform vec2 px, res; uniform float amt, dim; uniform vec3 c0, c1, c2;
@@ -12,8 +12,8 @@ float L(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main(){
   vec3 c = texture2D(t, v).rgb, n = texture2D(t, v + vec2(0.0, px.y)).rgb, s = texture2D(t, v - vec2(0.0, px.y)).rgb, e = texture2D(t, v + vec2(px.x, 0.0)).rgb, w = texture2D(t, v - vec2(px.x, 0.0)).rgb;
   vec3 av = (c * 2.0 + n + s + e + w) / 6.0; float small = L(av), big = 0.0; vec3 far = vec3(0.0);
-  for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854 + 0.39; vec3 q = texture2D(t, v + vec2(cos(a), sin(a)) * px * 3.2).rgb; far += q; }
-  far /= 8.0; big = L(far);
+  for (int i = 0; i < 5; i++) { float a = float(i) * 1.2566 + 0.39; far += texture2D(t, v + vec2(cos(a), sin(a)) * px * 3.0).rgb; }
+  far /= 5.0; big = L(far);
   float line = smoothstep(0.075, 0.2, (big - small) / (big + 0.14));
   vec3 g = abs(e - w) + abs(n - s); line = max(line, smoothstep(0.42, 0.9, max(g.r, max(g.g, g.b)) / (big + 0.3)) * 0.85);
   // flat steps of light
@@ -32,11 +32,9 @@ const MOODS = {
   dusk: { amt: 0.5, dim: 1, c: [[0.12, 0.04, 0.1], [0.95, 0.42, 0.14], [1, 0.93, 0.7]] },            // duel, before the draw
   noir: { amt: 1, dim: 0.62, c: [[0.05, 0.04, 0.09], [0.48, 0.45, 0.56], [1, 0.97, 0.9]] },          // waiting for the signal
 };
-const SIDE = [300, 420, 560];                         // short side of the picture per quality level
-
 export function createToon(before) {
   const cv = document.createElement('canvas'); cv.id = 'toon'; before.after(cv);
-  const T = { cv, on: false, ok: false, slow: null, render() {}, redraw() {}, set() { return false; } };
+  const T = { cv, on: false, ok: false, slow: null, forced: false, render() {}, redraw() {}, set() { return false; } };
   let gl; try { gl = cv.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }); } catch (e) { /* unsupported */ }
   if (!gl) return T;
   const prog = fs => {
@@ -53,33 +51,35 @@ export function createToon(before) {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   } catch (e) { console.warn('comic filter off:', e.message); return T; }
   T.ok = true;
-  let level = 2, w = 0, h = 0, lastTime = -1, have = false, key = '', slowT = 0, ema = 1 / 60, forced = false;
+  let w = 0, h = 0, lastTime = -1, have = false, key = '', wait = 0, fresh = true, asked = null;
   const cur = { amt: 0, dim: 1, c: MOODS[''].c };
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); T.ok = false; T.set(false); });
 
-  T.set = (on, byUser) => { T.on = !!on && T.ok; if (byUser) { forced = on; level = 2; } slowT = 0; lastTime = -1; have = false; document.body.classList.toggle('toon', T.on); cv.style.visibility = 'hidden'; return T.on; };
+  T.set = (on, byUser) => { T.on = !!on && T.ok; if (byUser) T.forced = !!on; wait = 0; lastTime = -1; have = false; document.body.classList.toggle('toon', T.on); cv.style.visibility = 'hidden'; return T.on; };
   function paint() {
     gl.viewport(0, 0, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(B.p); gl.bindTexture(gl.TEXTURE_2D, mid);
     gl.uniform2f(B.u.px, 1 / w, 1 / h); gl.uniform2f(B.u.res, w, h); gl.uniform1f(B.u.amt, cur.amt); gl.uniform1f(B.u.dim, cur.dim); cur.c.forEach((c, i) => gl.uniform3fv(B.u['c' + i], c)); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   T.redraw = () => { if (T.on && have) paint(); };
-  T.render = (video, W, H, dt, mood = '') => {
+  T.render = (video, W, H, dt, mood = '', q = { toon: 420, fps: 60 }) => {
     if (!T.on || video.readyState < 2 || !video.videoWidth) return;
-    // slow phones: smaller picture first, then switch the effect off (unless it was asked for by hand)
-    ema += (dt - ema) * 0.05;
-    if (!window.__noAdapt) { if (ema > 1 / 26) { slowT += dt; if (slowT > 3) { slowT = 0; if (level > 0) level--; else if (!forced) { T.set(false); if (T.slow) T.slow(); return; } } } else slowT = Math.max(0, slowT - dt); }
-    const s = SIDE[level] / Math.min(W, H), nw = Math.round(W * s), nh = Math.round(H * s);
+    const s = Math.min(q.toon, Math.min(W, H) * (window.devicePixelRatio || 1)) / Math.min(W, H), nw = Math.round(W * s), nh = Math.round(H * s);
     let dirty = false;
     if (nw !== w || nh !== h) { w = cv.width = nw; h = cv.height = nh; gl.bindTexture(gl.TEXTURE_2D, mid); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, mid, 0); lastTime = -1; dirty = true; }
     const M = MOODS[mood] || MOODS['']; if (mood !== key) { key = mood; if (M.amt) cur.c = M.c; if (!mood) { cur.amt = 0; cur.dim = 1; } dirty = true; }        // back to colour at once: that is the signal's punch
     if (Math.abs(cur.amt - M.amt) + Math.abs(cur.dim - M.dim) > 0.004) { const k = 1 - Math.exp(-dt * 9); cur.amt += (M.amt - cur.amt) * k; cur.dim += (M.dim - cur.dim) * k; dirty = true; }
-    if (video.currentTime !== lastTime) {
+    // only when the camera has a new picture (some browsers move currentTime on every frame, so ask properly where possible)
+    if (video.requestVideoFrameCallback && asked !== video.srcObject) { asked = video.srcObject; fresh = true; const src = asked, next = () => { if (asked !== src) return; fresh = true; video.requestVideoFrameCallback(next); }; video.requestVideoFrameCallback(next); }
+    wait -= dt; const isNew = lastTime < 0 || (wait <= 0.004 && (video.requestVideoFrameCallback && wait > -0.2 ? fresh : video.currentTime !== lastTime));
+    if (isNew) {
+      wait = Math.max(0, wait) + 1 / q.fps; fresh = false;
       lastTime = video.currentTime; const vw = video.videoWidth, vh = video.videoHeight, k = Math.max(W / vw, H / vh);
       gl.bindTexture(gl.TEXTURE_2D, vid);
       try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video); } catch (e) { return; }
       gl.viewport(0, 0, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.useProgram(A.p); gl.uniform2f(A.u.sc, W / (vw * k), H / (vh * k)); gl.uniform2f(A.u.px, W / (vw * k) / w, H / (vh * k) / h); gl.drawArrays(gl.TRIANGLES, 0, 3); have = dirty = true;
     }
     if (dirty && have) { paint(); cv.style.visibility = 'visible'; }
+    return isNew;
   };
   return T;
 }

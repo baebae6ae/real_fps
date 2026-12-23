@@ -88,8 +88,8 @@ export function createInk(renderer) {
       }
       void main() {
         vec4 c = texture(tC, v), g = texture(tL, v); float cov = c.a, s = 0.0;
-        for (int i = 0; i < 8; i++) { float t = float(i) * 0.785398; cov = max(cov, texture(tC, v + vec2(cos(t), sin(t)) * px * R).a); }
-        vec2 h = px * R * 0.42; s = max(max(edge(g, vec2(h.x, 0.0)), edge(g, vec2(0.0, h.y))), max(edge(g, h * 0.7), edge(g, vec2(h.x, -h.y) * 0.7)));
+        if (cov < 0.99) for (int i = 0; i < 8; i++) { float t = float(i) * 0.785398; cov = max(cov, texture(tC, v + vec2(cos(t), sin(t)) * px * R).a); }
+        vec2 h = px * R * 0.42; if (g.a > 0.15) s = max(max(edge(g, vec2(h.x, 0.0)), edge(g, vec2(0.0, h.y))), max(edge(g, h * 0.7), edge(g, vec2(h.x, -h.y) * 0.7)));
         vec3 ink = vec3(0.043, 0.035, 0.07);
         o = vec4(mix(c.rgb, ink * c.a, s * 0.95) + ink * (1.0 - c.a) * cov, max(c.a, cov));
       }`,
@@ -100,7 +100,8 @@ export function createInk(renderer) {
   renderer.toneMapping = THREE.NoToneMapping;
   return {
     tint: shared.uTint.value, mat,
-    render(scene, cam, { line = 2.4, dpr = 1, samples = 4 } = {}) {
+    // crop: [x, y, w, h] in buffer pixels from the bottom left. Everything outside is left alone
+    render(scene, cam, { line = 2.4, dpr = 1, samples = 4, crop = null } = {}) {
       renderer.getDrawingBufferSize(v2);
       if (!rt || rt.width !== v2.x || rt.height !== v2.y || S !== samples) {
         if (rt) rt.dispose();
@@ -108,8 +109,11 @@ export function createInk(renderer) {
         mat.uniforms.tC.value = rt.textures[0]; mat.uniforms.tL.value = rt.textures[1]; mat.uniforms.px.value.set(1 / v2.x, 1 / v2.y);
       }
       shared.uDpr.value = dpr; mat.uniforms.R.value = line * dpr;
-      renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, cam);
+      rt.scissorTest = !!crop; if (crop) { const p = Math.ceil(line * dpr) + 4; rt.scissor.set(crop[0] - p, crop[1] - p, crop[2] + p * 2, crop[3] + p * 2); } else rt.scissor.set(0, 0, v2.x, v2.y);
+      renderer.setRenderTarget(rt); renderer.render(scene, cam);
+      if (crop) { const r = renderer.getPixelRatio(); renderer.setScissor(crop[0] / r, crop[1] / r, crop[2] / r, crop[3] / r); renderer.setScissorTest(true); }
       renderer.setRenderTarget(null); renderer.render(qs, qc);
+      if (crop) renderer.setScissorTest(false);
     },
   };
 }
