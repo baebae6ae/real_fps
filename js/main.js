@@ -137,8 +137,8 @@ const TYPES = {
     attack: 'bolt', charge: 0.7, cd: [2.6, 4.2], dmg: 7, interrupt: 1, score: 150, name: '정찰체 감마' },
   crystal: { model: 'octa', size: 2.3, hp: 7, shield: 8, dist: [20, 28], approach: 0.6, rgb: [40, 170, 255], edge: '120,220,255',
     attack: 'beam', charge: 2.3, cd: [4.5, 6.5], dmg: 15, interrupt: 5, score: 500, name: '결정체 베타' },
-  boss: { model: 'ico', size: 5.6, hp: 220, shield: 60, dist: [36, 36], approach: 0.35, rgb: [235, 230, 245], edge: '255,255,255',
-    attack: 'boss', charge: 2.8, cd: [3.2, 4.4], dmg: 20, interrupt: 16, score: 6000, name: '제7 이형체 오르비스', boss: true, rings: true, title: ['제7 이형체', '오르비스'] },
+  boss: { model: 'ico', size: 5.6, hp: 140, shield: 40, dist: [36, 36], approach: 0.35, rgb: [235, 230, 245], edge: '255,255,255',
+    attack: 'boss', charge: 2.8, cd: [3.4, 4.8], dmg: 17, interrupt: 16, score: 6000, name: '제7 이형체 오르비스', boss: true, rings: true, title: ['제7 이형체', '오르비스'] },
   // charges at you and blows up: shoot it down first
   bomber: { model: 'spike', size: 1.35, hp: 2, shield: 0, dist: [20, 26], approach: 1.5, rgb: [255, 122, 0], edge: '255,170,60', attack: 'rush', charge: 2.6, cd: [0.8, 2.2], dmg: 16, interrupt: 99, score: 220, name: '자폭체 델타' },
   // bursts into three small ones
@@ -149,10 +149,10 @@ const TYPES = {
   // everyone else is protected while it lives
   guard: { model: 'slab', size: 2.1, hp: 8, shield: 5, dist: [19, 24], approach: 0.8, rgb: [255, 200, 30], edge: '255,220,110', attack: 'none', charge: 9, cd: [90, 99], dmg: 0, interrupt: 99, score: 600, name: '수호체 에타', aura: true },
   // twins with one life: only the one with its eye open can be hurt
-  gemina: { model: 'octa', size: 3.4, hp: 170, shield: 0, dist: [27, 27], approach: 0.5, rgb: [255, 70, 150], edge: '255,150,200', attack: 'boss', charge: 2.6, cd: [3, 4.2], dmg: 17, interrupt: 13, score: 7000, name: '제8 이형체 게미나', boss: true, twin: true, title: ['제8 이형체', '게미나'] },
+  gemina: { model: 'octa', size: 3.4, hp: 125, shield: 0, dist: [27, 27], approach: 0.5, rgb: [255, 70, 150], edge: '255,150,200', attack: 'boss', charge: 2.6, cd: [3.6, 5], dmg: 15, interrupt: 13, score: 7000, name: '제8 이형체 게미나', boss: true, twin: true, title: ['제8 이형체', '게미나'] },
   // the core opens only when every orbiting node is broken
-  abyssus: { model: 'thorn', size: 6, hp: 190, shield: 0, dist: [36, 36], approach: 0.35, rgb: [74, 44, 130], edge: '190,140,255', attack: 'boss', charge: 2.7, cd: [3, 4], dmg: 21, interrupt: 16, score: 9000, name: '제9 이형체 아비수스', boss: true, rings: true, nodes: 4, title: ['제9 이형체', '아비수스'] },
-  node: { model: 'bipyr', size: 1.7, hp: 9, shield: 0, dist: [33, 33], approach: 1, rgb: [40, 220, 220], edge: '120,255,255', attack: 'bolt', charge: 1, cd: [4, 7], dmg: 7, interrupt: 3, score: 300, name: '고리핵' },
+  abyssus: { model: 'thorn', size: 6, hp: 120, shield: 0, dist: [36, 36], approach: 0.35, rgb: [74, 44, 130], edge: '190,140,255', attack: 'boss', charge: 2.7, cd: [3.6, 4.8], dmg: 18, interrupt: 16, score: 9000, name: '제9 이형체 아비수스', boss: true, rings: true, nodes: 4, title: ['제9 이형체', '아비수스'] },
+  node: { model: 'bipyr', size: 1.7, hp: 6, shield: 0, dist: [33, 33], approach: 1, rgb: [40, 220, 220], edge: '120,255,255', attack: 'bolt', charge: 1, cd: [5, 9], dmg: 6, interrupt: 3, score: 300, name: '고리핵' },
   // friendly capsules: shoot them open
   heal: { item: 'heal', model: 'cube', size: 1.2, hp: 0.1, shield: 0, dist: [15, 15], approach: 1.4, rgb: [90, 230, 90], score: 0, cd: [9, 9], charge: 9, interrupt: 99, name: '회복 캡슐' },
   limit: { item: 'limit', model: 'cube', size: 1.2, hp: 0.1, shield: 0, dist: [15, 15], approach: 1.4, rgb: [255, 40, 80], score: 0, cd: [9, 9], charge: 9, interrupt: 99, name: '돌파 캡슐' },
@@ -1120,7 +1120,7 @@ function updateEnemy(e, dt) {
     if (e.mate && G.boss !== e) return;
     e.summonT = (e.summonT ?? 6) - dt;
     if (e.summonT <= 0) {
-      e.summonT = e.phase2 ? 6 : 8.5;
+      e.summonT = e.phase2 ? 8 : 10;
       const add = T.twin ? 'bomber' : T.nodes ? (e.phase2 ? 'bomber' : 'phantom') : 'drone', most = add === 'drone' ? 3 : 2, n = G.enemies.filter(o => o.alive && o.type === add).length;
       for (let i = n; i < most + (e.phase2 ? 1 : 0); i++) spawn(add, { a: e.a + rand(-0.6, 0.6), d: e.d });
     }
@@ -1217,6 +1217,7 @@ function update(dt) {
   else if (G.waveActive && !G.ended) {
     G.waveT += wdt;
     const alive = G.enemies.filter(e => e.alive && !e.T.item).length;
+    if (G.boss && G.boss.alive && (G.supplyT += dt) > 15) { G.supplyT = 0; spawn(G.hp < 70 ? 'heal' : 'limit'); }      // long boss fights keep getting help
     while (G.waveQueue.length && G.waveQueue[0].t <= G.waveT && (alive < 9 || TYPES[G.waveQueue[0].type].item)) spawn(G.waveQueue.shift().type);
     if (!G.waveQueue.some(q => !TYPES[q.type].item) && !G.enemies.some(e => e.alive && !e.T.item) && G.waveT > 1) {
       G.waveActive = false; G.waveQueue.length = 0;
@@ -3460,7 +3461,7 @@ function endGame(win) {
   const rank = !win ? (pts > 40 ? 'C' : 'D') : pts >= 105 ? 'S' : pts >= 90 ? 'A' : pts >= 75 ? 'B' : 'C';
   if (win) { const b = pveBest(), O = 'DCBAS'; if (O.indexOf(rank) > O.indexOf(b.r[G.ch] || '')) { b.r[G.ch] = rank; localStorage.setItem('yg-pve', JSON.stringify(b)); } }
   showResult({
-    next: win ? (G.ch + 1 < ENDLESS ? `${G.ch + 2}장 「${CHAPTERS[G.ch + 1].name}」으로` : '「무한 습격」 도전') : '',
+    next: win ? (G.ch + 1 < ENDLESS ? `${G.ch + 2}장 「${CHAPTERS[G.ch + 1].name}」 도전` : '「무한 습격」 도전') : '',
     head: win ? `${G.ch + 1}장 돌파!!` : '쓰러졌다…', fail: !win, rank,
     sub: win ? '이형체 섬멸 확인. 거실의 평화는 지켜졌다.' : '싱크로 단절. …거실은 함락되었다.',
     stats: [['점수', total.toLocaleString() + (win ? `  (+${(timeBonus + hpBonus).toLocaleString()} 보너스)` : '')], ['시간', fmtTime(G.t)], ['격파', G.kills], ['명중률', (acc * 100).toFixed(1) + '%'], ['최대 콤보', G.maxCombo]],
