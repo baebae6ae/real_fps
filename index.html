@@ -24,6 +24,7 @@
   <defs>
     <symbol id="i-versus" viewBox="0 0 48 48"><rect x="4" y="10" width="14" height="26" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="30" y="10" width="14" height="26" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M20 20h8M24 16l4 4-4 4M28 28h-8M24 24l-4 4 4 4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-duel" viewBox="0 0 48 48"><path d="M3 14h29l2-3h4l-1 4 5 3-1 4 5 15-9 3-6-13h-8l-3-4H3z" fill="currentColor"/><path d="M20 27c0 6 8 6 9 0" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-hunt" viewBox="0 0 48 48"><path d="M4 21c5 3 9 3 11 2l2-13c.4-2 2.6-2.4 4-1.400L24 10l3-1.400c1.4-1 3.6-.6 4 1.400l2 13c2 1 6 1 11-2-2 6-10 9-20 9S6 27 4 21z" fill="currentColor"/><path d="M15 33h18v6l-5 6h-8l-5-6z" fill="currentColor" opacity=".55"/><path d="M17.5 36h4M26.5 36h4" stroke="#fff" stroke-width="2.5"/></symbol>
     <symbol id="i-solo" viewBox="0 0 48 48"><rect x="4" y="12" width="14" height="26" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="35" cy="14" r="4.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M27 38v-9c0-5 3.5-8 8-8s8 3 8 8v9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M18 25h6" stroke="currentColor" stroke-width="2.2" stroke-dasharray="2 2"/></symbol>
     <symbol id="i-pve" viewBox="0 0 48 48"><path d="M24 4 41 14v20L24 44 7 34V14z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M24 15 31 24 24 33 17 24z" fill="currentColor"/></symbol>
     <symbol id="i-fire" viewBox="0 0 48 48"><circle cx="24" cy="24" r="12" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M24 4v12M24 32v12M4 24h12M32 24h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="24" r="2.6" fill="currentColor"/></symbol>
@@ -62,6 +63,12 @@
     <div class="d-ready"><span id="dMe"><i></i><em id="dMeN">나</em></span><span id="dFoe"><i></i><em id="dFoeN">상대</em></span></div>
   </div>
   <div class="d-hold"><i id="dBeat"></i><b>기다려…</b><span>신호 전에 들면 반칙패</span></div>
+  <div id="hPoster" class="d-poster hidden"><div class="wp">
+    <span class="wp-no" id="hNo">1 / 10</span><h2>WANTED</h2><h3>현상수배</h3>
+    <canvas id="hPic" width="300" height="330"></canvas>
+    <b id="hName"></b><small id="hEn"></small><q id="hSay"></q>
+    <p><span>현상금<strong id="hPrize"></strong></span><span>쏘는 속도<strong id="hMs"></strong></span></p>
+  </div></div>
   <div class="d-go"><small>DRAW</small><b>발사!</b></div>
   <div id="dTimes" class="d-times hidden"><p><label>나</label><b id="dMeT">—</b></p><p><label>상대</label><b id="dFoeT">—</b></p></div>
 </div>
@@ -200,10 +207,16 @@
       <span class="m-txt"><b>1:1 대전</b><em>VERSUS</em><small>폰 2대 · 카메라로 서로를 쏜다</small></span>
       <svg class="m-go"><use href="#i-arrow"/></svg>
     </button>
-    <button id="btnDuel" class="mode duelm">
+    <button id="btnDuel" class="mode half duelm">
       <span class="m-no">02</span>
       <svg class="m-ic"><use href="#i-duel"/></svg>
-      <span class="m-txt"><b>결투</b><em>QUICK DRAW</em><small>폰 2대 · 리볼버로 먼저 뽑아 쏜다</small></span>
+      <span class="m-txt"><b>결투</b><em>QUICK DRAW</em><small>폰 2대 · 먼저 쏘기</small></span>
+      <svg class="m-go"><use href="#i-arrow"/></svg>
+    </button>
+    <button id="btnHunt" class="mode half duelm huntm">
+      <span class="m-no">03</span>
+      <svg class="m-ic"><use href="#i-hunt"/></svg>
+      <span class="m-txt"><b>혼자 결투</b><em>BOUNTY RUN</em><small id="huntSub">혼자 · 현상범 10명</small></span>
       <svg class="m-go"><use href="#i-arrow"/></svg>
     </button>
     <button id="btnSolo" class="mode half">
@@ -286,7 +299,16 @@
         <p class="note">승부는 각자 폰에서 잰 <b>신호 → 방아쇠</b> 시간으로 가려서, 인터넷이 조금 느려도 공평해요. 소리를 꼭 켜세요 (아이폰은 무음 스위치도 끄기).</p>
       </section>
       <section>
-        <h3><span>05</span>잘 되게 하는 팁</h3>
+        <h3><span>05</span>혼자 결투 · 현상범 10명 깨기</h3>
+        <ol class="steps">
+          <li>폰을 앞으로 들고 있으면 <b>총잡이 로봇</b>이 몇 걸음 앞에 나타나요. 로봇이 선 자리를 기억해 두세요.</li>
+          <li>결투와 똑같이 <b>폰을 내리고</b> 기다리다가, <b>"발사!"</b>가 들리면 로봇을 겨누고 화면을 탭!</li>
+          <li>로봇마다 쏘는 속도가 달라요. 첫 상대는 <b>1.9초</b>, 마지막 보스는 <b>0.7초</b>. 그보다 먼저 맞혀야 이겨요.</li>
+          <li>한 번이라도 지거나 신호 전에 폰을 들면 <b>처음부터</b>. 최고 기록은 폰에 저장돼요.</li>
+        </ol>
+      </section>
+      <section>
+        <h3><span>06</span>잘 되게 하는 팁</h3>
         <ul class="tips">
           <li>밝은 곳에서, 상대의 <b>상반신</b>이 화면에 들어오게 하세요.</li>
           <li>연결이 안 되면 두 폰을 <b>같은 Wi-Fi</b>에 연결해 보세요.</li>

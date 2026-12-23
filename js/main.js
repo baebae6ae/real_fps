@@ -2,6 +2,7 @@ import { Sfx } from './audio.js';
 import { createGun, RL } from './gun.js';
 import { loadPose, detectPose, poseState } from './pose.js';
 import { Net, netErrorText } from './net.js';
+import { createOutlaw, OUTLAWS, STAGE } from './outlaw.js';
 
 // ================================================================ utils
 const TAU = Math.PI * 2, PI = Math.PI;
@@ -35,7 +36,7 @@ const D = {
   guide: $('#guide'), sound: $('#btnSound'), titleMsg: $('#titleMsg'),
   lobby: $('#lobby'), lName: $('#lName'), lCode: $('#lCode'), lMenu: $('#lMenu'), lRoom: $('#lRoom'), lCodeShow: $('#lCodeShow'),
   lStatus: $('#lStatus'), lStart: $('#lStart'),
-  duel: $('#duel'), dSub: $('#dSub'), dMe: $('#dMe'), dFoe: $('#dFoe'), dBeat: $('#dBeat'), dTimes: $('#dTimes'), dMeT: $('#dMeT'), dFoeT: $('#dFoeT'),
+  duel: $('#duel'), dSub: $('#dSub'), dMe: $('#dMe'), dFoe: $('#dFoe'), dBeat: $('#dBeat'), poster: $('#hPoster'), dTimes: $('#dTimes'), dMeT: $('#dMeT'), dFoeT: $('#dFoeT'),
   alert: $('#alert'), card: $('#card'), cardSmall: $('#cardSmall'), cardBig: $('#cardBig'), cardSub: $('#cardSub'),
   warning: $('#warning'),
   title: $('#title'), boot: $('#boot'), bootLog: $('#bootLog'), pauseScr: $('#pause'), result: $('#result'),
@@ -147,7 +148,7 @@ const gun = createGun();
 gun.setKind(G.weapon);
 const input = { fire: false, joyX: 0, joyY: 0, dragDX: 0, dragDY: 0, gyroYaw: 0, gyroPitch: 0, tap: 0 };
 // phone orientation (AR look in the training mode)
-const ori = { ok: false, t: 0, yaw: 0, pitch: 0, up: 1, tilt: false, yaw0: null, pOff: 0 };
+const ori = { ok: false, t: 0, yaw: 0, pitch: 0, up: 1, roll: 0, tilt: false, yaw0: null, pOff: 0 };
 const oriLive = () => G.gyroOn && ori.ok && performance.now() - ori.t < 700;
 
 // ================================================================ waves
@@ -882,7 +883,7 @@ function update(dt) {
   G.aimBlend = damp(G.aimBlend, G.aim && G.rl < 0 ? 1 : 0, 14, dt);
   view.zoom = lerp(1, person ? weapon().zoom : weapon().pveZoom, G.aimBlend);
   let dyaw, dpit;
-  if (person) {
+  if (person && !G.hunt) {
     // the real camera does the looking — gyro only drives weapon sway
     dyaw = input.gyroYaw; dpit = input.gyroPitch;
     view.yaw = 0; view.pitch = 0;
@@ -1091,7 +1092,8 @@ function render(dt) {
   const camZ = view.zoom * (1 + G.recoil * 0.006 + G.punch * 0.045);
   if (!G.sim) cam.style.transform = `translate(${shx * 0.6}px,${shy * 0.6}px) scale(${camZ})`;
   if (G.sim) drawSimBg(shx, shy);
-  if (G.kind !== 'pve') { updatePersons(dt, shx * 0.6, shy * 0.6, camZ); drawPersons(); }
+  if (G.hunt) drawHunt(shx * 0.6, shy * 0.6, camZ / view.zoom);
+  else if (G.kind !== 'pve') { updatePersons(dt, shx * 0.6, shy * 0.6, camZ); drawPersons(); }
 
   ctx.save();
   ctx.translate(shx, shy);
@@ -1108,6 +1110,7 @@ function render(dt) {
   drawTexts();
   ctx.restore();
 
+  if (G.hunt) drawHuntArrow();
   drawIndicators();
   drawCrosshair();
 
@@ -2637,6 +2640,7 @@ function setModeClasses(kind) {
   body.classList.toggle('versus', kind === 'versus');
   body.classList.toggle('solo', kind === 'solo');
   body.classList.toggle('duel', kind === 'versus' && G.duel);
+  body.classList.toggle('hunt', kind === 'versus' && !!G.hunt);
 }
 
 function beginSolo() {
@@ -2741,7 +2745,7 @@ function duelPhase(ph) {
 function duelStop() {
   if (DU.snd) DU.snd.stop();
   if (DU.wind) DU.wind.stop();
-  DU = newDuel(); G.holster = 0; G.twirl = 0;
+  DU = newDuel(); G.holster = 0; G.twirl = 0; D.poster.classList.add('hidden');
   duelPhase('');
   delete body.dataset.duel;
 }
@@ -2765,21 +2769,24 @@ function startDuel() {
 function duelRound(n) {
   duelStop();
   resetCombat();
-  const no = duelNo(), last = G.wins.me === DUEL.wins - 1 && G.wins.foe === DUEL.wins - 1;
+  if (G.hunt) { huntRound(n); DU.foeLow = true; }
+  const no = duelNo(), last = G.hunt ? HU.o.boss : G.wins.me === DUEL.wins - 1 && G.wins.foe === DUEL.wins - 1;
   G.roundNo = n; G.rstate = 'duel'; G.left = 0;
   G.hp = G.maxHp = G.foe.hp = G.foe.max = 100; G.foe.barrier = G.foe.od = false; G.foe.rlUntil = 0;
   gun.setKind('revolver');
   showPlayHud(); updateWins();
   D.vbRound.textContent = last ? '최후의 결투' : `제${no}결투`;
   D.vbMeTag.textContent = 'P' + (net.isHost ? 1 : 2) + ' · RV-6'; D.vbFoeTag.textContent = 'RV-6 · ENEMY';
+  if (G.hunt) { D.vbRound.textContent = `${n} / ${OUTLAWS.length}`; D.vbMeTag.textContent = 'RV-6'; D.vbFoeTag.textContent = 'WANTED'; D.wins.classList.add('hidden'); }
   $('#dMeN').textContent = myName(); $('#dFoeN').textContent = G.foe.name;
   const now = performance.now();
-  DU.snd = Sfx.western(n === 1 || last);
-  DU.introEnd = now + DU.snd.dur * 1000;
+  DU.snd = Sfx.western(G.hunt ? last || !huntHeard : n === 1 || last);
+  if (G.hunt) huntHeard = true;
+  DU.introEnd = now + DU.snd.dur * 1000 + (G.hunt ? 500 : 0);
   DU.twirlT = now + 500; input.tap = 0;
   duelPhase('intro');
   setMission(last ? 'LAST DUEL' : 'SHOWDOWN');
-  showCard({ small: last ? 'LAST DUEL' : 'DUEL ' + no, big: last ? '최후의 결투' : `제${no}결투`, sub: `VS  ${G.foe.name}` });
+  if (!G.hunt) showCard({ small: last ? 'LAST DUEL' : 'DUEL ' + no, big: last ? '최후의 결투' : `제${no}결투`, sub: `VS  ${G.foe.name}` });
   if (net.isHost) for (let i = 0; i < 4; i++) setTimeout(() => net.send({ t: 'd', k: 'ping', at: performance.now() }), 200 + i * 350);
 }
 function duelArm(delay) {
@@ -2793,10 +2800,12 @@ function duelFoul() {
   DU.fouls.me = true; duelStats.fouls++;
   net.send({ t: 'd', k: 'foul', n: G.roundNo });
 }
+// solo duel without a tilt sensor: the shot goes where you tap
+const duelPoint = () => (G.hunt && !ori.tilt && input.tapX != null ? [input.tapX, input.tapY] : [W / 2, H / 2]);
 // anyone under (or just beside) the crosshair counts: drawing from the hip is hard enough
 function duelAim() {
-  const r = Math.min(W, H) * 0.045;
-  for (const [x, y] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const h = hitPerson(W / 2 + x, H / 2 + y); if (h) return h; }
+  const r = Math.min(W, H) * 0.045, [cx, cy] = duelPoint();
+  for (const [x, y] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) { const h = hitPerson(cx + x, cy + y); if (h) return h; }
   return null;
 }
 function duelTrigger() {
@@ -2811,9 +2820,9 @@ function duelTrigger() {
   G.fireCd = REV.cd; G.shots++;
   shotFx(false, 1);
   const m = gun.out.muzzle;
-  pushTracer(m.x, m.y, W / 2, H / 2, false, false);
+  pushTracer(m.x, m.y, ...duelPoint(), false, false);
   // the camera and body tracking lag behind a fast draw, so the shot may still connect for a moment
-  DU.pend = { ms: Math.max(1, Math.round(tap - DU.goT)), until: now + DUEL.late };
+  DU.pend = { ms: Math.max(1, Math.round(tap - DU.goT)), until: now + (G.hunt ? HUNT.late : DUEL.late) };
 }
 function duelHit(h, ms) {
   DU.pend = null; DU.mine = { ms }; DU.seenAt ||= performance.now();
@@ -2840,6 +2849,7 @@ function duelUpdate(dt) {
     if (DU.ph === 'draw' && !low) Sfx.whoosh(1);
   }
   D.dMe.classList.toggle('on', DU.low); D.dFoe.classList.toggle('on', DU.foeLow);
+  if (G.hunt && DU.ph === 'intro' && !HU.placed && now > DU.introEnd - 1200) DU.introEnd = now + 1200;      // look up first, so they have a place to stand
   if (DU.ph === 'intro' && now >= DU.introEnd) {
     duelPhase('lower'); DU.lowerAt = now; DU.wind = Sfx.wind();
     setMission('LOWER YOUR PHONE', true); vib([60, 60, 60]);
@@ -2847,7 +2857,7 @@ function duelUpdate(dt) {
   }
   if (DU.ph === 'lower') {
     const touch = !ori.tilt;
-    setTxt(D.dSub, 'dsub', DU.low ? (DU.foeLow ? '준비…' : '상대가 내리길 기다리는 중…') : touch ? '화면을 꾹 누르고 있다가, 신호가 울리면 떼세요' : '카메라가 바닥을 보게 팔을 내리세요');
+    setTxt(D.dSub, 'dsub', DU.low ? (DU.foeLow ? '준비… 그대로 기다리세요' : '상대가 내리길 기다리는 중…') : touch ? '화면을 꾹 누르고 있다가, 신호가 울리면 떼세요' : '카메라가 바닥을 보게 팔을 내리세요');
     if (net.isHost && DU.low && DU.foeLow && now - DU.lowAt > 700 && now - DU.foeLowAt > 700) {
       const delay = rand(DUEL.waitMin, DUEL.waitMax);
       net.send({ t: 'd', k: 'arm', n: G.roundNo, delay: delay - duelRtt / 2 });
@@ -2864,6 +2874,7 @@ function duelUpdate(dt) {
     if (now >= DU.goAt && !DU.fouls.me) {
       DU.goT = now;
       duelPhase('draw'); G.rstate = 'fight'; input.tap = 0;
+      if (G.hunt && !ori.tilt) view.yaw = HU.yaw + rand(-0.15, 0.15);        // no sensor: they turn up somewhere on the screen, tap them
       Sfx.drawSignal();
       if (DU.wind) DU.wind.stop();
       G.flash = 0.7; G.flashRGB = [255, 90, 40];
@@ -2872,15 +2883,16 @@ function duelUpdate(dt) {
   } else if (DU.ph === 'draw') {
     if (DU.pend) {
       const h = duelAim();
-      if (h) duelHit(h, DU.pend.ms); else if (now > DU.pend.until) DU.pend = null;
+      if (h) duelHit(h, DU.pend.ms); else if (now > DU.pend.until) { DU.pend = null; if (G.hunt) alertText('빗나감!', '#ff8a5a'); }
     }
   } else if (DU.ph === 'over' && now >= DU.nextAt && !G.overDone) {
     G.overDone = true;
-    if (G.wins.me >= DUEL.wins || G.wins.foe >= DUEL.wins) endDuel();
+    if (G.hunt && (G.wins.foe || G.wins.me >= OUTLAWS.length)) endHunt();
+    else if (!G.hunt && (G.wins.me >= DUEL.wins || G.wins.foe >= DUEL.wins)) endDuel();
     else if (net.isHost) { const n = G.roundNo + 1; net.send({ t: 'start', round: n }); duelRound(n); }
     return;
   }
-  if (net.isHost && !DU.done && (DU.ph === 'hold' || DU.ph === 'draw')) duelJudge(now);
+  if (net.isHost && !DU.done && (DU.ph === 'hold' || DU.ph === 'draw')) (G.hunt ? huntJudge : duelJudge)(now);
 
   // gun handling: holstered while the phone is down, drawn as it comes up, spun by the winner
   const out = DU.ph === 'intro' || (DU.ph === 'draw' && !DU.low) || (DU.ph === 'over' && (DU.won || now - DU.endT < 500));
@@ -2933,14 +2945,15 @@ function duelOver(winner, why, mine, theirs) {
     if (why === 'foul') Sfx.foul(); else Sfx.ui(900);
   } else if (DU.won) {
     [big, sub] = ['승리', why === 'foul' ? '상대가 신호 전에 폰을 들었어요' : gap];
-    if (why === 'hit') { const p = G.lastHit || { x: W / 2, y: H / 2 }; G.foe.hp = 0; personKO(p.x, p.y); }
+    if (G.hunt) [big, sub] = [HU.o.boss ? '전설의 총잡이' : '격파', `${gap} · 현상금 +${crowns(HU.o.prize)}`];
+    if (why === 'hit') { const p = G.lastHit || { x: W / 2, y: H / 2 }; G.foe.hp = 0; if (G.hunt && !HU.o.boss) huntKO(p); else personKO(p.x, p.y); }
     DU.twirlT = now + (why === 'hit' ? 1000 : 500);
     setTimeout(() => Sfx.duelWin(), 900);
   } else if (why === 'foul') {
     [big, sub] = ['반칙패', '신호가 울리기 전에 폰을 들었어요'];
     Sfx.foul(); vib([100, 60, 100]); G.shake = 14;
   } else {
-    [big, sub] = ['패배', gap === '한 방에 끝냈다' ? '상대가 먼저 맞혔어요' : gap + '로 졌어요'];
+    [big, sub] = ['패배', G.hunt ? `${withGa(HU.o.name)} 먼저 쐈어요 (${secs(theirs)})` : gap === '한 방에 끝냈다' ? '상대가 먼저 맞혔어요' : gap + '로 졌어요'];
     G.hp = 0; versusHurt(100, false); G.hurtFlash = 1; G.shake = 30; vib([100, 50, 200]);
     setTimeout(() => Sfx.duelLose(), 500);
   }
@@ -2972,6 +2985,137 @@ function endDuel() {
     retry: '재대결',
   });
 }
+
+// ---------------- solo duel: ten wanted robots, one after another. Same phases as the duel, but the opponent stands in the
+// room (anchored to where you first looked) and shoots after a fixed time. One loss ends the run.
+const HUNT = { spread: 0.05, late: 90, poster: 2700 };
+const EYE = STAGE.eye;
+let outlaw = null, HU = null, huntHeard = false;
+const newHunt = () => ({ o: null, ms: 0, yaw: 0, placed: false, shotAt: 0, hitAt: 0, wonAt: 0, muzzle: null, x: 0, onScreen: false, s: 0 });
+const huntBest = () => { try { return { best: 0, fast: 0, ...JSON.parse(localStorage.getItem('yg-hunt') || '{}') }; } catch (e) { return { best: 0, fast: 0 }; } };
+const withGa = w => w + ((w.charCodeAt(w.length - 1) - 0xAC00) % 28 ? '이' : '가');
+const crowns = n => n.toLocaleString() + ' 크레딧';
+
+function startHunt() {
+  net.isHost = true;                                   // no network: this phone runs the duel
+  startDuel();
+}
+function huntRound(n) {
+  const o = OUTLAWS[Math.min(n, OUTLAWS.length) - 1], boss = !!o.boss;
+  HU = newHunt(); HU.o = o; HU.ms = Math.round(o.ms * rand(1 - HUNT.spread, 1 + HUNT.spread));
+  G.foe = { name: o.name, hp: 100, max: 100, od: false, barrier: false, weapon: 'rifle', rlUntil: 0 };
+  outlaw.set(o); outlaw.portrait($('#hPic'));
+  $('#hNo').textContent = `${n} / ${OUTLAWS.length}`; $('#hName').textContent = o.name; $('#hEn').textContent = o.en;
+  $('#hSay').textContent = `“${o.say}”`; $('#hPrize').textContent = crowns(o.prize); $('#hMs').textContent = (o.ms / 1000).toFixed(2) + '초';
+  D.poster.classList.toggle('boss', boss);
+  D.poster.classList.remove('hidden', 'go'); void D.poster.offsetWidth; D.poster.classList.add('go');
+}
+function huntJudge(now) {
+  if (DU.fouls.me) { duelOver(other(), 'foul', null, null); return; }
+  if (DU.ph !== 'draw') return;
+  if (DU.mine && DU.mine.ms <= HU.ms) { HU.hitAt = now; duelOver(me(), 'hit', DU.mine.ms, HU.ms); return; }
+  if (now - DU.goT < HU.ms || (DU.pend && DU.pend.ms <= HU.ms)) return;       // a shot fired in time still gets its moment to land
+  HU.shotAt = HU.wonAt = now;
+  Sfx.magnum();
+  duelOver(other(), 'hit', null, HU.ms);
+}
+// how far the picture is rolled when the phone is held at an angle
+function phoneRoll() {
+  if (!oriLive() || !ori.tilt) return 0;
+  const a = ((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0) * Math.PI / 180;
+  return wrapA(ori.roll - a) * clamp((1.25 - Math.abs(ori.pitch)) * 3, 0, 1);
+}
+function drawHunt(ox, oy, zoom) {
+  G.persons = []; G.personLock = null; G.lockHead = false;
+  if (!HU || !HU.o || !DU.ph) return;
+  const now = performance.now(), up = DU.ph === 'intro' || DU.ph === 'draw' || DU.ph === 'over';
+  if (!HU.placed && (!ori.tilt || view.pitch > -0.5)) { HU.placed = true; HU.yaw = view.yaw; }
+  if (!HU.placed || !up) return;
+  const d = STAGE.dist, sx = Math.sin(HU.yaw) * d, sz = Math.cos(HU.yaw) * d, mid = (STAGE.Y0 + STAGE.Y1) / 2;
+  const p = {}, ok = project(sx, mid - EYE, sz, p);
+  const s = (ok ? p.s : view.f / d) * zoom, w = STAGE.W2 * 2 * s, h = (STAGE.Y1 - STAGE.Y0) * s, roll = phoneRoll();
+  const cx = W / 2 + (p.x - W / 2) * zoom, cy = H / 2 + (p.y - H / 2) * zoom, c = Math.cos(roll), n = Math.sin(roll);
+  const turn = (x, y) => ({ x: W / 2 + ox + (x - W / 2) * c - (y - H / 2) * n, y: H / 2 + oy + (x - W / 2) * n + (y - H / 2) * c });
+  const mid2 = turn(cx, cy); HU.x = wrapA(HU.yaw - view.yaw); HU.s = s;
+  HU.onScreen = ok && mid2.x > -s * 0.2 && mid2.x < W + s * 0.2 && mid2.y > -h * 0.4 && mid2.y < H + h * 0.4;
+  if (!ok || mid2.x < -w || mid2.x > W + w || mid2.y < -h || mid2.y > H + h) return;
+  const el = now - DU.goT, since = t => (t ? (now - t) / 1000 : -1);
+  const drawn = DU.ph === 'draw' || HU.shotAt || HU.hitAt ? clamp(((HU.hitAt || HU.shotAt || now) - DU.goT - HU.ms * 0.38) / (HU.ms * 0.56), 0, 1) : 0;
+  outlaw.render(w * DPR, { t: G.realT, draw: drawn, shot: since(HU.shotAt), hit: HU.hitAt ? since(HU.hitAt) * 0.8 : -1, won: since(HU.wonAt), tense: DU.ph === 'draw' ? 1 : 0.5 }, G.sim ? bg : cam);
+  ctx.save();
+  ctx.translate(W / 2 + ox, H / 2 + oy); ctx.rotate(roll); ctx.translate(cx - W / 2, cy - H / 2);
+  const Y = y => h / 2 - (y - STAGE.Y0) * s;
+  // contact shadow on the floor
+  const fall = HU.hitAt ? clamp(since(HU.hitAt) * 1.1, 0, 1) : 0;
+  for (const [r, a, x] of [[0.62 + fall * 0.5, 0.38, 0.06], [0.24, 0.5 * (1 - fall), -0.13], [0.24, 0.5 * (1 - fall), 0.15]]) {
+    if (a <= 0) continue;
+    ctx.save(); ctx.translate(x * s, Y(0.0)); ctx.scale(1, 0.34);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * s); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(0.5, `rgba(0,0,0,${a * 0.5})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(-r * s, -r * s, r * s * 2, r * s * 2); ctx.restore();
+  }
+  ctx.drawImage(outlaw.cv, -w / 2, -h / 2, w, h);
+  ctx.restore();
+  // joints -> screen: the same landmarks the camera modes get from a real person
+  const J = outlaw.joints(), at = q => { const f = outlaw.flat(q); return turn(cx + f.x * s, cy + Y(f.y)); };
+  const pts = Array.from({ length: 33 }, () => ({ x: 0, y: 0, v: 0 }));
+  for (const k in J) if (k !== 'muzzle') pts[k] = { ...at(J[k]), v: 1 };
+  HU.muzzle = at(J.muzzle);
+  if (DU.ph !== 'over') { const q = buildPerson(pts, 0); q.id = 1; q.alpha = 1; G.persons = [q]; const hit = hitPerson(W / 2, H / 2); G.personLock = hit ? q : null; G.lockHead = !!(hit && hit.head); G.lockId = hit ? 1 : 0; }
+  // the barrel catches the light as it comes to bear on you
+  if (DU.ph === 'draw' && drawn > 0.55 && !HU.shotAt) {
+    const k = (drawn - 0.55) / 0.45, m = HU.muzzle;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; glowAt(m.x, m.y, s * 0.16 * k, '255,70,40', 0.9 * k);
+    ctx.globalAlpha = k; ctx.fillStyle = '#ffd9b0'; ctx.translate(m.x, m.y);
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); spikeAt(i * TAU / 4 + 0.4, s * 0.13 * k, s * 0.012); ctx.fill(); }
+    ctx.restore();
+  }
+  // their muzzle flash, straight at you
+  const f = since(HU.shotAt);
+  if (f >= 0 && f < 0.16) {
+    const k = 1 - f / 0.16, m = HU.muzzle;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    glowAt(m.x, m.y, s * (0.9 + f * 5), '255,150,50', k); glowAt(m.x, m.y, s * 0.38, '255,245,210', k);
+    ctx.globalAlpha = k; ctx.fillStyle = '#fff3c8'; ctx.translate(m.x, m.y);
+    for (let i = 0; i < 8; i++) { ctx.beginPath(); spikeAt(i * TAU / 8 + 0.2, s * (i % 2 ? 0.34 : 0.62) * (0.7 + f * 4), s * 0.035); ctx.fill(); }
+    ctx.restore();
+  }
+}
+// which way to turn when they are out of the picture
+function drawHuntArrow() {
+  if (!HU || !HU.placed || HU.onScreen || (DU.ph !== 'draw' && DU.ph !== 'intro') || DU.low) return;
+  const side = HU.x > 0 ? 1 : -1, x = side > 0 ? W - 34 : 34, y = H * 0.5, k = 6 * Math.sin(G.realT * 12);
+  ctx.save(); ctx.translate(x + side * k, y); ctx.scale(side, 1);
+  ctx.shadowColor = '#ff5a1a'; ctx.shadowBlur = 18; ctx.fillStyle = '#ffb21a';
+  ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-14, -26); ctx.lineTo(-5, 0); ctx.lineTo(-14, 26); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+// they go down in a shower of sparks and springs; the fall itself has to stay visible
+function huntKO(p) {
+  const c = unproject(p.x, p.y, STAGE.dist);
+  burst(c.x, c.y, c.z, 90, { kind: 'spark', speed: [1, 7], life: [0.3, 1.2], size: [0.02, 0.05], rgb: '255,210,130', drag: 1.4, grav: -7 });
+  burst(c.x, c.y, c.z, 26, { kind: 'shard', speed: [1, 4.5], life: [0.6, 1.5], size: [0.03, 0.09], rgb: '150,150,155', drag: 0.8, grav: -8 });
+  burst(c.x, c.y, c.z, 12, { kind: 'smoke', speed: [0.2, 0.9], life: [0.8, 2], size: [0.2, 0.5], rgb: '60,50,45', drag: 1.5, up: 0.6 });
+  addText(c.x, c.y + 0.7, c.z, 'K.O.', '#ff2050', 58, 1.6, 0.15);
+  Sfx.explode(0.6); G.flash = 0.35; G.flashRGB = [255, 220, 160]; G.shake = 16;
+}
+function endHunt() {
+  const n = G.wins.me, clear = n >= OUTLAWS.length, t = duelStats.times, fast = t.length ? Math.min(...t) : 0, old = huntBest();
+  const prize = OUTLAWS.slice(0, n).reduce((a, o) => a + o.prize, 0), rec = n > old.best;
+  const best = { best: Math.max(n, old.best), fast: fast && (!old.fast || fast < old.fast) ? fast : old.fast };
+  try { localStorage.setItem('yg-hunt', JSON.stringify(best)); } catch (e) { /* private mode */ }
+  G.mode = 'result';
+  const by = G.foe.name;
+  duelStop(); keepAwake(false); syncHuntBest();
+  showResult({
+    head: clear ? 'LEGEND OF SUNDOWN' : 'GUNNED DOWN', fail: !clear,
+    sub: clear ? '현상범 10명 전원 격파. 이제 당신이 전설이다.' : `「${by}」에게 쓰러졌다. ${rec ? '그래도 최고 기록!' : '다시 도전하라.'}`,
+    rank: clear ? 'S' : n >= 8 ? 'A' : n >= 5 ? 'B' : n >= 2 ? 'C' : 'D',
+    stats: [['OUTLAWS · 격파', `${n} / ${OUTLAWS.length}`], ['BOUNTY · 현상금', crowns(prize)], ['FASTEST · 가장 빠른 발사', fast ? secs(fast) : '—'],
+      ['BEST RUN · 최고 기록', `${best.best}명${rec ? '  NEW!' : ''}`], ['BEST TIME · 최고 속도', best.fast ? secs(best.fast) : '—']],
+    retry: '다시 도전',
+  });
+}
+function syncHuntBest() { const b = huntBest().best; $('#huntSub').textContent = b ? `혼자 · 최고 ${b}/10명` : '혼자 · 현상범 10명'; }
 
 // ---------------- networking / lobby
 const myName = () => (D.lName.value.trim() || 'PILOT').slice(0, 10);
@@ -3111,7 +3255,7 @@ function showResult(o) {
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = clamp((now - last) / 1000, 0, 0.05); last = now;       // never negative: `last` may be newer than this frame's timestamp
   G.realT += dt;
   if (G.mode === 'play') update(dt);
   else if (G.charge > 0 || G.arc.on) stopWeaponLoops();
@@ -3158,7 +3302,7 @@ function onOrient(ev) {
   const fx = -(ca * sg + sa * sb * cg), fy = -(sa * sg - ca * sb * cg), fz = -cb * cg;
   ori.yaw = Math.atan2(fx, fy);
   ori.pitch = Math.asin(clamp(fz, -1, 1));
-  ori.up = sb; ori.tilt = true;
+  ori.up = sb; ori.roll = Math.atan2(-cb * sg, sb); ori.tilt = true;
   if (ev.alpha == null) return;
   ori.ok = true; ori.t = performance.now();
   if (!oriSeen) { oriSeen = true; if (G.gyroOn !== true && G.kind === 'pve' && isTouch && !G.gyroManualOff) setGyro(true); }
@@ -3173,7 +3317,7 @@ function onMotion(ev) {
   lastMotion = now;
   if (!motionSeen) { motionSeen = true; if (isTouch && G.gyroOn === null) setGyro(true); }
   if (!G.gyroOn || G.mode !== 'play' || !dt) return;
-  if (G.kind === 'pve' && oriLive()) return;           // orientation already drives the view
+  if ((G.kind === 'pve' || G.hunt) && oriLive()) return;           // orientation already drives the view
   const d2r = Math.PI / 180;
   const ang = (screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0;
   const a = (ang % 360 + 360) % 360;
@@ -3194,8 +3338,9 @@ function setGyro(on) {
 }
 
 async function begin(mode) {
-  const kind = mode === 'duel' ? 'versus' : mode;
-  G.duel = mode === 'duel';
+  G.hunt = mode === 'hunt';
+  G.duel = mode === 'duel' || G.hunt;
+  const kind = G.duel ? 'versus' : mode;
   Sfx.init();
   Sfx.ui(900);
   titleMsg('');
@@ -3209,8 +3354,8 @@ async function begin(mode) {
   const motionAsk = (kind === 'pve' || G.duel) && isTouch ? requestMotion() : null;   // still inside the tap
   try { await startCamera(); }
   catch (e) {
-    if (kind === 'pve') G.sim = true;
-    else { G.duel = false; gun.setKind(G.weapon); titleMsg('카메라를 켤 수 없어요. 카메라 권한을 허용했는지, https 주소로 접속했는지 확인해 주세요.'); return; }
+    if (kind === 'pve' || G.hunt) G.sim = true;
+    else { G.duel = G.hunt = false; gun.setKind(G.weapon); titleMsg('카메라를 켤 수 없어요. 카메라 권한을 허용했는지, https 주소로 접속했는지 확인해 주세요.'); return; }
   }
   body.classList.toggle('sim', G.sim);
   G.gyroOn = null;
@@ -3226,9 +3371,10 @@ async function begin(mode) {
   }
   D.title.classList.add('hidden');
   const ok = await boot(kind);
-  if (!ok) { G.duel = false; gun.setKind(G.weapon); stopCamera(); D.title.classList.remove('hidden'); G.mode = 'title'; return; }
+  if (!ok) { G.duel = G.hunt = false; gun.setKind(G.weapon); stopCamera(); D.title.classList.remove('hidden'); G.mode = 'title'; return; }
   if (kind === 'pve') newGame();
   else if (kind === 'solo') beginSolo();
+  else if (G.hunt) startHunt();
   else showLobby();
 }
 
@@ -3239,11 +3385,11 @@ async function boot(kind) {
   G.mode = 'boot';
   D.boot.classList.remove('hidden');
   const person = kind !== 'pve';
-  const poseP = person ? loadPose() : null;
+  const poseP = person && !G.hunt ? loadPose() : null;      // the solo duel needs no body tracking
   const lines = [
     ['TACTICAL OS ver.3.11 ................. ', 'OK'],
     [G.sim ? 'OPTICAL LINK ......... SIMULATION FIELD ' : 'OPTICAL LINK (REAR CAMERA) ........... ', G.sim ? 'LOADED' : 'CONNECTED'],
-    person ? ['TARGET MODE .......................... ', kind === 'versus' ? 'HUMAN vs HUMAN' : 'HUMAN TARGET'] : ['GYRO STABILIZER ...................... ', G.gyroOn ? 'ONLINE' : 'MANUAL'],
+    G.hunt ? ['WANTED LIST .......................... ', 'TEN OUTLAWS'] : person ? ['TARGET MODE .......................... ', kind === 'versus' ? 'HUMAN vs HUMAN' : 'HUMAN TARGET'] : ['GYRO STABILIZER ...................... ', G.gyroOn ? 'ONLINE' : 'MANUAL'],
     ['NEURAL SYNC .......................... ', (95 + Math.random() * 4).toFixed(1) + '%'],
     G.duel ? ['RV-6 SUNDOWN REVOLVER ................ ', 'SIX ROUNDS'] : [(weapon().name + ' ').padEnd(39, '.') + ' ', 'ARMED'],
   ];
@@ -3274,6 +3420,7 @@ async function boot(kind) {
       return false;
     }
   }
+  if (G.hunt && !(outlaw ||= createOutlaw())) { D.boot.classList.add('hidden'); titleMsg('이 기기에서는 3D 그래픽(WebGL)을 켤 수 없어 혼자 결투를 할 수 없어요.'); return false; }
   await wait(220);
   D.bootLog.innerHTML += '\n<span class="big">出撃。</span>\n';
   Sfx.ui(700);
@@ -3323,11 +3470,12 @@ function pause() {
   input.fire = false; D.fire.classList.remove('on');
   D.pauseScr.classList.remove('hidden');
   // a network match keeps running underneath the menu
-  if (G.kind === 'versus') G.menuOpen = true; else G.mode = 'paused';
+  if (G.kind === 'versus' && !G.hunt) G.menuOpen = true; else G.mode = 'paused';
+  if (G.hunt && DU.ph !== 'over') { duelStop(); D.poster.classList.add('hidden'); }
   Sfx.ui(800);
 }
 function resume() {
-  if (G.mode === 'paused') { G.mode = 'play'; last = performance.now(); }
+  if (G.mode === 'paused') { G.mode = 'play'; last = performance.now(); if (G.hunt && !DU.ph) duelRound(G.roundNo); }
   else if (!G.menuOpen) return;
   G.menuOpen = false;
   D.pauseScr.classList.add('hidden');
@@ -3347,10 +3495,10 @@ function activateOd() {
 function goTitle() {
   if (G.kind === 'versus') { net.send({ t: 'bye' }); setTimeout(() => net.close(), 150); }
   G.kind = null;
-  if (G.duel) { duelStop(); keepAwake(false); G.duel = false; gun.setKind(G.weapon); }
+  if (G.duel) { duelStop(); keepAwake(false); G.duel = G.hunt = false; gun.setKind(G.weapon); }
   Sfx.stopMusic();
   for (const el of [D.result, D.pauseScr, D.lobby, D.hud, D.warning]) el.classList.add('hidden');
-  body.classList.remove('od', 'danger', 'person', 'versus', 'solo', 'duel');
+  body.classList.remove('od', 'danger', 'person', 'versus', 'solo', 'duel', 'hunt');
   D.title.classList.remove('hidden'); G.mode = 'title'; G.menuOpen = false;
   stopCamera();
 }
@@ -3362,7 +3510,7 @@ const press = (el, down, up) => {
 };
 // moment of the touch itself (not of its handling); some browsers use another clock, then fall back to now
 const tapTime = e => { const n = performance.now(); return e && e.timeStamp > n - 200 && e.timeStamp <= n ? e.timeStamp : n; };
-press(D.fire, e => { input.fire = true; input.tap = tapTime(e); D.fire.classList.add('on'); }, () => { input.fire = false; D.fire.classList.remove('on'); });
+press(D.fire, e => { input.fire = true; input.tap = tapTime(e); input.tapX = null; D.fire.classList.add('on'); }, () => { input.fire = false; D.fire.classList.remove('on'); });
 press(D.aim, () => { G.aim = !G.aim; D.aim.classList.toggle('on', G.aim); Sfx.ui(G.aim ? 1500 : 1000); });
 press(D.od, activateOd);
 press(D.pause, pause);
@@ -3400,7 +3548,7 @@ for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e =
 const drags = new Map();
 window.addEventListener('pointerdown', e => {
   if (G.mode !== 'play') return;
-  if (G.duel && (e.pointerType !== 'mouse' || e.button === 0)) input.tap = tapTime(e);
+  if (G.duel && (e.pointerType !== 'mouse' || e.button === 0)) { input.tap = tapTime(e); input.tapX = e.clientX; input.tapY = e.clientY; }
   if (e.pointerType === 'mouse') {
     if (!document.pointerLockElement && !isTouch && G.kind === 'pve') { cv.requestPointerLock?.(); }
     if (document.pointerLockElement || !isTouch) {
@@ -3449,7 +3597,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape' || e.code === 'KeyP') { (G.mode === 'paused' || G.menuOpen) ? resume() : pause(); }
   if (e.code === 'KeyQ') activateBarrier();
   if (e.code === 'KeyR') startReload();
-  if (e.code === 'KeyF' || e.code === 'Enter') { input.fire = true; input.tap = tapTime(e); }
+  if (e.code === 'KeyF' || e.code === 'Enter') { input.fire = true; input.tap = tapTime(e); input.tapX = null; }
   if (e.code === 'ShiftLeft') G.aim = true;
   keyJoy();
 });
@@ -3500,6 +3648,8 @@ document.querySelectorAll('.arms-nav button').forEach(b => b.addEventListener('c
 setWeapon(G.weapon);
 $('#btnVersus').addEventListener('click', () => begin('versus'));
 $('#btnDuel').addEventListener('click', () => begin('duel'));
+$('#btnHunt').addEventListener('click', () => begin('hunt'));
+syncHuntBest();
 $('#btnSolo').addEventListener('click', () => begin('solo'));
 $('#btnPve').addEventListener('click', () => begin('pve'));
 $('#pResume').addEventListener('click', resume);
@@ -3517,6 +3667,7 @@ $('#rRetry').addEventListener('click', () => {
   Sfx.init();
   if (G.kind === 'pve') newGame();
   else if (G.kind === 'solo') beginSolo();
+  else if (G.hunt) startHunt();
   else if (G.kind === 'versus') {
     if (!net.connected) { showLobby('상대와 연결되어 있지 않아요.'); return; }
     G.rematchMe = true;
@@ -3559,4 +3710,4 @@ $('#lBack').addEventListener('click', goTitle);
 // debug hook for automated checks
 window.__G = G;
 window.__view = view;
-window.__duel = { get s() { return DU; }, D: DUEL, ori };
+window.__duel = { get s() { return DU; }, get h() { return HU; }, get o() { return outlaw; }, D: DUEL, ori };

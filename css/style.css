@@ -458,7 +458,7 @@ button.opt{background:linear-gradient(100deg,var(--orange),#e05200);color:#14080
 .modes{flex-direction:row;flex-wrap:wrap}
 .mode.duelm{background:linear-gradient(100deg,#3a0f08 0%,#6b1a08 55%,#a8620f 130%);border-color:rgba(255,178,26,.55)}
 .mode.duelm .m-ic{color:var(--amber)}
-.mode.half{flex:1 1 0;width:auto;min-width:0;padding-right:8px;gap:9px}
+.mode.half{flex:1 1 40%;width:auto;min-width:0;padding-right:8px;gap:9px}
 .mode.half .m-ic{flex-basis:28px;width:28px;height:28px}
 .mode.half .m-no,.mode.half .m-txt em,.mode.half .m-go{display:none}
 .mode.half .m-txt{display:flex;flex-direction:column}
@@ -512,6 +512,33 @@ body[data-duel=lower] #duel .d-lower,body[data-duel=hold] #duel .d-hold,body[dat
 .l-duel{display:none;font-size:13px;line-height:1.6;text-align:center;color:rgba(255,255,255,.78)}
 .l-duel em{font-style:normal;color:var(--amber);font-weight:700}
 body.duel .l-duel{display:block}
+
+/* ================= solo duel: wanted poster ================= */
+.mode.huntm{background:linear-gradient(100deg,#2a1606 0%,#5e3a0c 60%,#a8620f 140%)}
+body.hunt #dFoe{display:none}
+body.hunt[data-duel=intro] .mission{visibility:hidden}
+body.hunt[data-duel=intro] #cam{filter:sepia(.35) contrast(1.1) brightness(.95)}
+body.hunt[data-duel=intro] #duel .lb{height:7%}
+#duel>.d-poster{display:flex;z-index:2}
+#duel>.d-poster.hidden{display:none}
+.d-poster.go .wp{animation:wpin 2.9s both}
+@keyframes wpin{0%{opacity:0;transform:scale(2.1) rotate(9deg)}9%{opacity:1;transform:scale(.97) rotate(-3deg)}13%,82%{opacity:1;transform:scale(1) rotate(-2deg)}100%{opacity:0;transform:translateY(-70vh) rotate(-16deg)}}
+.wp{position:relative;width:min(74vw,290px,46vh);padding:16px 18px 14px;color:#2b190b;text-align:center;
+  background:radial-gradient(circle at 18% 12%,rgba(120,70,20,.35),transparent 30%),radial-gradient(circle at 88% 80%,rgba(110,60,15,.45),transparent 38%),radial-gradient(circle at 50% 50%,#ecd6a4 0%,#d9b979 70%,#a97f43 100%);
+  clip-path:polygon(0 2%,6% 0,18% 1.5%,37% 0,60% 1.2%,82% 0,97% 1.6%,100% 5%,98.6% 26%,100% 48%,98.8% 71%,100% 95%,93% 100%,71% 98.7%,48% 100%,24% 98.8%,5% 100%,0 94%,1.4% 68%,0 43%,1.3% 21%)}
+.wp h2{margin:0;font-family:var(--serif);font-weight:900;font-size:min(46px,11.6vw,7.2vh);line-height:1;letter-spacing:.04em;white-space:nowrap}
+.wp h3{margin:2px 0 8px;font-family:var(--serif);font-weight:900;font-size:15px;letter-spacing:.7em;text-indent:.7em}
+.wp-no{position:absolute;right:16px;top:8px;font-family:var(--cond);font-weight:700;font-size:13px;opacity:.7}
+.wp canvas{display:block;width:100%;aspect-ratio:300/330;max-height:31vh;object-fit:cover;background:radial-gradient(circle at 50% 40%,#c9a566,#7e5a2c);border:3px solid #2b190b;filter:sepia(.55) contrast(1.08)}
+.wp>b{display:block;margin-top:8px;font-family:var(--serif);font-weight:900;font-size:27px;line-height:1.15}
+.wp>small{display:block;font-family:var(--cond);font-weight:700;letter-spacing:.24em;font-size:12px;opacity:.75}
+.wp q{display:block;margin:6px 0 8px;quotes:none;font-size:14px;font-weight:500}
+.wp p{display:flex;margin:0;border-top:2px solid #2b190b;padding-top:7px}
+.wp p span{flex:1;font-size:11px;font-weight:700}
+.wp p strong{display:block;font-family:var(--serif);font-weight:900;font-size:18px;color:#8c1408;white-space:nowrap}
+@media (max-height:480px){
+  .wp{width:300px;padding:10px 14px}.wp canvas{float:left;width:110px;max-height:none;margin-right:12px}.wp h2{font-size:30px}.wp h3{margin-bottom:4px}.wp p{clear:both}
+}
 
 @media (orientation:portrait) and (max-height:780px){
   .screen.title{padding-top:calc(var(--sat) + 12px);padding-bottom:calc(var(--sab) + 10px)}
