@@ -2,6 +2,7 @@
 let ctx = null, master, sfx, mus, noiseBuf;
 let muted = false;
 let music = null;
+const lines = {};
 let fireVoice = null;       // recorded "발사!" shout: a file, so it lands at the same instant on every phone
 
 // iPhone: game sound plays even with the silent switch on (the game has its own sound button). Must be called from a tap
@@ -474,6 +475,18 @@ export const Sfx = {
       tone('sine', 190, 52, 0.17, 0.95 * v * k, sfx, t); tone('triangle', 260, 90, 0.09, 0.4 * v * k, sfx, t); noise(0.05, 0.3 * v * k, 'lowpass', 700, 200, 1, sfx, t);
     }
   },
+  // announcer of the group modes: one recorded line by name (files are fetched once, on first need)
+  async loadLines(list) {
+    if (!ctx) return;
+    await Promise.all(list.map(async k => { if (lines[k]) return; lines[k] = 1; try { const r = await fetch(new URL(`../audio/${k}.mp3`, import.meta.url)); if (r.ok) lines[k] = await ctx.decodeAudioData(await r.arrayBuffer()); else delete lines[k]; } catch (e) { delete lines[k]; } }));
+  },
+  say(k, { rate = 1, vol = 1.35, delay = 0 } = {}) {
+    if (!ok() || !k) return 0;
+    const b = lines[k]; if (!b) { this.loadLines([k]).then(() => { if (lines[k] && lines[k] !== 1 && !delay) this.say(k, { rate, vol, delay: 0.001 }); }); return 0; }
+    if (b === 1) return 0;
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g); g.connect(master); s.start(T() + delay); return b.duration / rate;
+  },
+  lineLen(k) { const b = lines[k]; return b && b !== 1 ? b.duration : 0; },
   async loadVoice() {
     if (!ctx || fireVoice) return;
     try { const r = await fetch(new URL('../audio/fire.wav', import.meta.url)); if (r.ok) fireVoice = await ctx.decodeAudioData(await r.arrayBuffer()); } catch (e) { /* the signal sound alone still works */ }

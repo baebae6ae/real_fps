@@ -1,7 +1,7 @@
 // 1:1 peer-to-peer link between two phones (WebRTC via PeerJS; only the handshake goes through the free PeerJS server).
-const PREFIX = 'hexastrike-v2-';
+export const PREFIX = 'hexastrike-v2-';
 
-function peerOptions() {
+export function peerOptions() {
   // ?peer=host:port lets you point at a self-hosted PeerJS server (used for local testing)
   const q = new URLSearchParams(location.search).get('peer');
   if (q) {
@@ -15,6 +15,7 @@ export class Net {
   constructor(h) {
     this.h = h;           // { open, data, close, error }
     this.peer = null; this.conn = null; this.isHost = false; this.code = '';
+    this.link = null;     // party cup: messages travel through the room's hub instead of a line of our own
     this.room = '';       // game mode tag inside the peer id, so codes of different modes never meet
   }
   host(onCode, tries = 0) {
@@ -48,9 +49,10 @@ export class Net {
     c.on('close', () => { if (this.conn === c) { this.conn = null; this.h.close(); } });
     c.on('error', e => this.h.error(e));
   }
-  get connected() { return !!(this.conn && this.conn.open); }
-  send(m) { if (this.connected) { try { this.conn.send(m); } catch (e) { /* ignore */ } } }
+  get connected() { return !!this.link || !!(this.conn && this.conn.open); }
+  send(m) { if (this.link) { this.link(m); return; } if (this.connected) { try { this.conn.send(m); } catch (e) { /* ignore */ } } }
   close() {
+    this.link = null;
     const c = this.conn; this.conn = null;
     if (c) try { c.close(); } catch (e) { /* ignore */ }
     if (this.peer) try { this.peer.destroy(); } catch (e) { /* ignore */ }
