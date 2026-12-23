@@ -15,7 +15,7 @@ export const MEDALS = [
 // paint: colours of the coloured armour plates; need = medals
 export const PAINTS = [
   { id: '', name: '기본 보라', need: 0 }, { id: 'lemon', name: '레몬', need: 2, a: 0xffc400, b: 0xffe67a, o: 0x1f6dff }, { id: 'mint', name: '민트 소다', need: 4, a: 0x12b886, b: 0x8cf5cf, o: 0xff5a8c },
-  { id: 'crimson', name: '붉은 혜성', need: 7, a: 0xe0142f, b: 0xff7a86, o: 0xffd91a }, { id: 'ink', name: '먹물', need: 10, a: 0x24222e, b: 0x5c566e, o: 0xff1f45 }, { id: 'bubble', name: '풍선껌', need: 14, a: 0xff6bb5, b: 0xffc1e1, o: 0x34d6ff }, { id: 'gold', name: '황금판', need: 19, a: 0xf0a400, b: 0xffe680, o: 0xffffff },
+  { id: 'crimson', name: '토마토 폭탄', need: 7, a: 0xe0142f, b: 0xff7a86, o: 0xffd91a }, { id: 'ink', name: '먹물', need: 10, a: 0x24222e, b: 0x5c566e, o: 0xff1f45 }, { id: 'bubble', name: '풍선껌', need: 14, a: 0xff6bb5, b: 0xffc1e1, o: 0x34d6ff }, { id: 'gold', name: '황금판', need: 19, a: 0xf0a400, b: 0xffe680, o: 0xffffff },
 ];
 export function createMedals({ Sfx, setPaint, quiet }) {
   let d = {}; try { d = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { d = {}; } d.n = Object(d.n); d.got = Object(d.got); d.set = Object(d.set); d.p = typeof d.p === 'string' ? d.p : '';

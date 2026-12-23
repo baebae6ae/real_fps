@@ -2340,13 +2340,13 @@ const issue = createIssue({
     try {
       if (G.sim) c.drawImage(bg, 0, 0, W, H);
       else { toon.redraw(); const v = toon.on ? toon.cv : cam, vw = toon.on ? W : v.videoWidth, vh = toon.on ? H : v.videoHeight, k = toon.on ? 1 : Math.max(W / vw, H / vh); if (vw) c.drawImage(v, W / 2 - vw * k / 2, H / 2 - vh * k / 2, vw * k, vh * k); }
-      c.drawImage(cv, 0, 0, W, H);
+      if (q.kind !== 'ko' || G.duel || !G.persons.length) c.drawImage(cv, 0, 0, W, H);          // the K.O. pillar of fire would hide the one who was hit: the page keeps the face and adds its own effects
     } catch (e) { return null; }
     return { cv: s, pw: w, ph: h, fx: clamp(q.x ?? W / 2, 0, W) * z, fy: clamp(q.y ?? H * 0.45, 0, H) * z };
   },
 });
 const medals = createMedals({ Sfx, setPaint: p => { if (gun.setPaint) gun.setPaint(p); }, quiet: () => G.mode === 'play' && (G.duel || G.rstate === 'fight' || G.kind === 'pve') });
-const note = (k, o) => issue.note(k, G.realT, o);
+const note = (k, o) => { if (!(k === 'hit' && G.cut)) issue.note(k, G.realT, o); };          // hits inside the smoke of a K.O. make poor pictures
 const MODE_KR = () => (G.party ? '파티 대회' : G.hunt ? '혼자 결투' : G.duel ? '결투' : G.kind === 'versus' ? '1:1 대전' : G.kind === 'solo' ? (G.pass ? '폭탄 돌리기' : '원폰 모드') : CHAPTERS[G.ch].name);
 
 // ---------------- finishing blow: a slanted comic panel cuts across the page with a close-up of the target
@@ -2779,7 +2779,7 @@ function beginPass() {
   passGun(); showCard({ small: '폭탄 돌리기', big: '넘겨라!', sub: '맞히고, 그 사람에게 폰을 준다' }); Sfx.say('bombgo', { delay: 0.5 });
 }
 // a different gun for every holder keeps it fair and silly
-function passGun() { let id; do id = WPN_IDS[Math.random() * WPN_IDS.length | 0]; while (id === G.rwid); G.rwid = id; G.rw = wpnOf(id); gun.setKind(id); G.ammo = G.rw.mag; G.rl = -1; G.autoRl = 0; G.fireCd = 0.3; G.lock = newLock(); }
+function passGun() { let id; do id = WPN_IDS[Math.random() * WPN_IDS.length | 0]; while (id === G.rwid); G.rwid = id; G.rw = wpnOf(id); stopWeaponLoops(); gun.setKind(id); G.ammo = G.rw.mag; G.rl = -1; G.autoRl = 0; G.fireCd = 0.3; G.lock = newLock(); G.missiles = []; G.orbs = []; G.discs = []; }
 function setPassBox(on) { $('#passbox').classList.toggle('hidden', !on); }
 function passKO() {
   const p = G.pass; p.n++; p.wait = PASS.hold; input.fire = false; D.fire.classList.remove('on'); stopWeaponLoops(); G.rebootT = 0; $('#paN').textContent = `${p.n}번째 넘기기`; note('pass', G.lastHit || {}); Sfx.say('passed'); setTimeout(() => { if (G.pass === p && p.wait > 0) setPassBox(true); }, 450);

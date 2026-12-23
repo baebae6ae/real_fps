@@ -370,15 +370,15 @@ export function createParty(A) {
   async function selfie() {
     if (sel) return; sel = true; Sfx.ui(1200); const box = document.createElement('div'); box.className = 'selfie';
     box.innerHTML = '<div class="sf-in"><h4>얼굴 카드</h4><div class="sf-pic"><video playsinline muted autoplay></video></div><p>이 방에 있는 폰에만 보여요. 저장되지 않아요.</p><button class="cta"><b>찰칵!</b></button><button class="ghost-btn">그만두기</button></div>'; document.body.append(box);
-    const v = box.querySelector('video'), [snap, stop] = box.querySelectorAll('button'), was = document.body.classList.contains('toon'); let st = null, raf = 0, last = performance.now();
-    const done = async () => { cancelAnimationFrame(raf); if (st) st.getTracks().forEach(t => t.stop()); if (toon2) toon2.set(false); document.body.classList.toggle('toon', was); box.remove(); sel = false; show(true); try { await A.camera(); } catch (e) { note = '뒷면 카메라를 다시 켜지 못했어요. 새로고침해 주세요.'; show(true); } };
+    const v = box.querySelector('video'), [snap, stop] = box.querySelectorAll('button'), was = document.body.classList.contains('toon'); let st = null, raf = 0, last = performance.now(), shut = false;
+    const done = async () => { if (shut) return; shut = true; cancelAnimationFrame(raf); if (st) st.getTracks().forEach(t => t.stop()); if (toon2) toon2.set(false); document.body.classList.toggle('toon', was); box.remove(); sel = false; show(true); try { await A.camera(); } catch (e) { note = '뒷면 카메라를 다시 켜지 못했어요. 새로고침해 주세요.'; show(true); } };
     stop.onclick = done;
     try {
-      A.stopCamera(); st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); v.srcObject = st; await v.play().catch(() => {});
+      A.stopCamera(); st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); if (shut) { st.getTracks().forEach(t => t.stop()); return; } v.srcObject = st; await v.play().catch(() => {}); if (shut) return;
       if (!toon2) { toon2 = createToon(v); toon2.cv.id = ''; } else v.after(toon2.cv);
       toon2.set(true); document.body.classList.toggle('toon', was); toon2.cv.className = 'sf-cv';
       const loop = now => { raf = requestAnimationFrame(loop); const dt = Math.min(0.1, (now - last) / 1000); last = now; try { toon2.render(v, 260, 260, dt, '', { toon: 260, fps: 30 }); } catch (e) { /* plain video stays */ } }; raf = requestAnimationFrame(loop);
-    } catch (e) { box.querySelector('p').textContent = '앞면 카메라를 켤 수 없어요.'; snap.disabled = true; return; }
+    } catch (e) { if (shut) return; box.querySelector('p').textContent = '앞면 카메라를 켤 수 없어요.'; snap.disabled = true; return; }
     snap.onclick = () => {
       const c = document.createElement('canvas'), n = c.width = c.height = 200, x = c.getContext('2d'), src = toon2.on ? toon2.cv : v, w = toon2.on ? src.width : v.videoWidth, h = toon2.on ? src.height : v.videoHeight, k = Math.min(w, h); if (!k) return;
       if (toon2.on) toon2.redraw(); x.translate(n, 0); x.scale(-1, 1); x.drawImage(src, (w - k) / 2, (h - k) / 2, k, k, 0, 0, n, n);

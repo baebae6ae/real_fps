@@ -96,10 +96,11 @@ function panel(c, s, P, i, n, meta, used) {
   const xs = P.map(p => p[0]), ys = P.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), w = x1 - x0, h = y1 - y0, path = () => { c.beginPath(); P.forEach((p, k) => c[k ? 'lineTo' : 'moveTo'](p[0], p[1])); c.closePath(); };
   path(); c.save(); c.translate(7, 9); c.fillStyle = K.INK; c.fill(); c.restore(); c.save(); path(); c.clip(); c.fillStyle = '#ffb21a'; c.fillRect(x0, y0, w, h);
   // the picture, zoomed towards where it happened
-  const [, sfx, caps] = KIND[s.kind], z = Math.max(w / s.pw, h / s.ph) * (s.w >= 5 ? 1.12 : 1.02), fx = clamp(s.fx, w / z / 2, s.pw - w / z / 2), fy = clamp(s.fy, h / z / 2, s.ph - h / z / 2), cx = x0 + w / 2, cy = y0 + h / 2;
+  const [, sfx, caps] = KIND[s.kind], z = Math.max(w / s.pw, h / s.ph) * (s.w >= 5 ? 1.12 : 1.02), fx = clamp(s.fx, w / z / 2, s.pw - w / z / 2), fy = clamp(s.fy + (/^(hit|head|ko|pass|draw)$/.test(s.kind) ? s.ph * (s.kind === 'ko' ? 0.1 : 0.05) : 0), h / z / 2, s.ph - h / z / 2), cx = x0 + w / 2, cy = y0 + h / 2;
   c.imageSmoothingQuality = 'high'; c.drawImage(s.cv, cx - fx * z, cy - fy * z, s.pw * z, s.ph * z);
   const px = cx + (s.fx - fx) * z, py = cy + (s.fy - fy) * z, big = Math.min(w, h);
   c.save(); c.translate(x0, y0); K.focusLines(c, w, h, { k: s.w >= 5 ? 1 : 0.55, seed: i * 13 + 5, n: 44, r0: s.w >= 5 ? 0.56 : 0.7, cols: s.kind === 'hurt' ? [K.INK, '#ff1f45'] : [K.INK, '#fff'], cx: px - x0, cy: py - y0, w: 2.6 }); c.restore();
+  if (s.kind === 'ko') for (const [dx, dy, r, sd] of [[-0.36, 0.3, 0.3, 1], [0.38, 0.26, 0.24, 2], [0.34, -0.3, 0.15, 4]]) K.burst(c, cx + dx * w, cy + dy * h, big * r, '255,90,20', { seed: i + sd, n: 13, inner: 0.52, hot: '#ffd91a' });
   const txt = unused(sfx, used, i), side = px > cx ? -1 : 1, size = Math.min(big * (s.w >= 5 ? 0.3 : 0.23), w * 0.72 / (txt.length * 0.8)), half = txt.length * size * 0.46;
   K.letter(c, txt, clamp(cx + side * w * 0.2, x0 + half + 24, x1 - half - 24), y1 - size * 0.75 - 18, size, { col: s.kind === 'hurt' ? '#ff1f45' : s.kind === 'limit' ? '#ff5a2a' : '#ffd91a', hot: '#fff', rot: side * 0.09 });
   c.restore(); path(); c.lineJoin = 'miter'; c.strokeStyle = K.INK; c.lineWidth = 9; c.stroke();

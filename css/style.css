@@ -788,3 +788,4 @@ body.turret #cam,body.turret #toon{transform:scaleX(-1)!important}
 .pb-in p,.pb-in span{font-size:14px;font-weight:700}.pb-in em{font-style:normal;font-family:var(--en);font-size:20px;color:var(--red)}
 .pb-in .cta{padding:20px}.pb-in .cta b{font-size:32px}
 @media (orientation:landscape) and (max-height:520px){.tr-set{left:auto;right:calc(var(--sar) + 24px);transform:none;bottom:20px;gap:7px;padding:10px 12px;width:min(400px,54%)}.tr-set ol{font-size:12.5px;line-height:1.4}.tr-set>b{font-size:20px}.tr-set .cta{padding:7px}}
+@media (max-width:350px){#pmenu .c-rank{display:none}}
