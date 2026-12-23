@@ -39,6 +39,9 @@
     <symbol id="i-rail" viewBox="0 0 120 40"><path d="M4 14h8l4-4h44l4 4h6v12H60l-4 4H48l-2 8h-8l2-8H28v6H16v-6h-4l-4 4H4z" fill="currentColor"/><path d="M70 10h46v4H70zM70 22h46v4H70zM116 10l3 1.5V14h-3zM116 26l3-1.5V22h-3zM80 7h3v22h-3zM92 7h3v22h-3zM104 7h3v22h-3z" fill="currentColor"/><path d="M71 17.2h44v1.6H71z" fill="currentColor" opacity=".55"/><path d="M30 10V5h14v5" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
     <symbol id="i-shotgun" viewBox="0 0 120 40"><path d="M4 14h10l4-4h52l4 3h10v-3h30v16H84v-2H72l-4 4H60l-2 8h-8l2-8H30v6H18v-6h-4l-4 4H4z" fill="currentColor"/><path d="M80 26h24v5H80zM46 25h10l4 5.5-4 5.5H46l-4-5.5zM113 11h4v14h-4z" fill="currentColor"/><path d="M88 13v8M94 13v8M100 13v8M106 13v8" stroke="#000" stroke-opacity=".45" stroke-width="2"/><path d="M36 10V5h14v5" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
     <symbol id="i-arc" viewBox="0 0 120 40"><path d="M4 14h8l4-4h44l4 4h4v10H62l-4 4H50l-2 9h-8l2-9H30v6H18v-6h-4l-4 4H4z" fill="currentColor"/><path d="M66 12.5h36v11H66z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M68 23l3-10 3 10 3-10 3 10 3-10 3 10 3-10 3 10 3-10 3 10 3-10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M102 11h7l3 7-3 7h-7z" fill="currentColor"/><path d="M112 14l7 4-7 4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M30 10V5h14v5" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
+    <symbol id="i-gatling" viewBox="0 0 120 40"><path d="M4 12h10l5-4h30l6 4v14H42a9 9 0 1 1-17 0h-7l-6 5H4z" fill="currentColor"/><path d="M57 8h5v18h-5zM64 9h44v3.4H64zM64 14.6h44v3.4H64zM64 20.2h44v3.4H64zM84 7h5v19h-5zM109 8h7v17h-7zM28 3h9v4h-9z" fill="currentColor"/></symbol>
+    <symbol id="i-gravity" viewBox="0 0 120 40"><path d="M4 13h9l5-4h40l10 5v10l-8 4H48l-2 8h-8l2-8H28v7H17v-7h-5l-4 4H4z" fill="currentColor"/><path d="M68 16C78 3 98 2 116 13 100 9 86 11 78 18zM68 24c10 13 30 14 48 3-16 4-30 2-38-5z" fill="currentColor"/><circle cx="96" cy="20" r="7" fill="currentColor"/></symbol>
+    <symbol id="i-disc" viewBox="0 0 120 40"><path d="M4 16h9l5-4h38l8 6v6H52l-2 8h-8l2-8H34v10H22V24h-8l-5 4H4z" fill="currentColor"/><path d="M58 22h58v4H58z" fill="currentColor"/><path d="M84 2l3 4 4-3 1 5 5-1-1 5 5 1-3 4H70l-3-4 5-1-1-5 5 1 1-5 4 3z" fill="currentColor"/></symbol>
     <symbol id="i-swarm" viewBox="0 0 120 40"><path d="M4 18h8l4-4h44v12H56l-4 4H44l-2 8h-8l2-8H26v6H14v-6h-2l-4 4H4z" fill="currentColor"/><path d="M46 5h64v19H46zM110 6.5h5v4h-5zM110 12.5h5v4h-5zM110 18.5h5v4h-5zM62 0h10v5H62z" fill="currentColor"/><path d="M58 5v19M90 5v19" stroke="#000" stroke-opacity=".45" stroke-width="2.2"/></symbol>
  <symbol id="i-reload" viewBox="0 0 48 48"><path d="M18 8h12l-1.5 20h-9z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M21 13h6M21 18h6" stroke="currentColor" stroke-width="2"/><path d="M9 30a15 15 0 0 0 28 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M39 29l-1.6 8-7.4-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 48 48"><path d="M18 10l14 14-14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -169,31 +172,43 @@
   </div>
 
   <div class="arms">
-    <div class="arms-lbl"><b>무기 선택</b><em>6종</em><span class="arms-nav"><button type="button" data-d="-1" aria-label="이전 무기">‹</button><button type="button" data-d="1" aria-label="다음 무기">›</button></span></div>
+    <div class="arms-lbl"><b>무기 선택</b><em>9종</em><span class="arms-nav"><button type="button" data-d="-1" aria-label="이전 무기">‹</button><button type="button" data-d="1" aria-label="다음 무기">›</button></span></div>
     <div class="arms-row" role="radiogroup" aria-label="무기 선택">
       <button class="arm" data-w="rifle" role="radio" data-info="버튼을 누르고 있으면 연사. 가장 무난한 기본 무기.">
         <svg class="a-sil"><use href="#i-rifle"/></svg>
-        <span class="a-txt"><b>HX-02 <em>돌격소총</em></b><small>연사 · 몸 25 / 머리 50</small></span>
+        <span class="a-txt"><b>HX-02 <em>돌격소총</em></b><small>연사 · 몸 21 / 머리 42</small></span>
       </button>
       <button class="arm" data-w="sniper" role="radio" data-info="한 방이 무겁다. 조준하면 스코프가 열린다.">
         <svg class="a-sil"><use href="#i-sniper"/></svg>
         <span class="a-txt"><b>LX-09 <em>저격소총</em></b><small>한 방 · 몸 90 / 머리 180</small></span>
       </button>
-      <button class="arm" data-w="rail" role="radio" data-new data-info="꾹 눌러 레일을 충전하고 떼면 발사. 오래 모을수록 강하고 모든 걸 관통한다.">
+      <button class="arm" data-w="rail" role="radio" data-info="꾹 눌러 레일을 충전하고 떼면 발사. 오래 모을수록 강하고 모든 걸 관통한다.">
         <svg class="a-sil"><use href="#i-rail"/></svg>
-        <span class="a-txt"><b>VR-11 <em>레일건</em></b><small>충전 · 관통 · 최대 115 / 220</small></span>
+        <span class="a-txt"><b>VR-11 <em>레일건</em></b><small>충전 · 관통 · 최대 130 / 245</small></span>
       </button>
-      <button class="arm" data-w="shotgun" role="radio" data-new data-info="육각 산탄 8발이 퍼진다. 가까울수록 다 맞는다. 쏠 때마다 펌프 액션.">
+      <button class="arm" data-w="shotgun" role="radio" data-info="육각 산탄 8발이 퍼진다. 가까울수록 다 맞는다. 쏠 때마다 펌프 액션.">
         <svg class="a-sil"><use href="#i-shotgun"/></svg>
-        <span class="a-txt"><b>SG-04 <em>산탄총</em></b><small>8발 확산 · 근접 최대 72</small></span>
+        <span class="a-txt"><b>SG-04 <em>산탄총</em></b><small>8발 확산 · 근접 최대 96</small></span>
       </button>
-      <button class="arm" data-w="arc" role="radio" data-new data-info="누르고 있으면 번개가 조준점 근처 목표에 알아서 달라붙는다. 훈련에선 옆 적에게 연쇄.">
+      <button class="arm" data-w="arc" role="radio" data-info="누르고 있으면 번개가 조준점 근처 목표에 알아서 달라붙는다. 훈련에선 옆 적에게 연쇄.">
         <svg class="a-sil"><use href="#i-arc"/></svg>
         <span class="a-txt"><b>AC-7 <em>번개 방사기</em></b><small>자동 추적 · 지속 피해</small></span>
       </button>
-      <button class="arm" data-w="swarm" role="radio" data-new data-info="목표를 원 안에 0.7초 붙잡으면 록온, 미사일이 쫓아간다. 록온 전엔 직진. 화면 밖으로 피하면 빗나간다.">
+      <button class="arm" data-w="swarm" role="radio" data-info="목표를 원 안에 0.7초 붙잡으면 록온, 미사일이 쫓아간다. 록온 전엔 직진. 화면 밖으로 피하면 빗나간다.">
         <svg class="a-sil"><use href="#i-swarm"/></svg>
-        <span class="a-txt"><b>MX-6 <em>유도 미사일</em></b><small>0.7초 록온 · 발당 36 · 6연장</small></span>
+        <span class="a-txt"><b>MX-6 <em>유도 미사일</em></b><small>0.7초 록온 · 발당 50 · 6연장</small></span>
+      </button>
+      <button class="arm" data-w="gatling" role="radio" data-new data-info="꾹 누르면 총열이 돌기 시작한다. 1초 뒤엔 총알 폭풍. 떼면 처음부터 다시 돌려야 한다.">
+        <svg class="a-sil"><use href="#i-gatling"/></svg>
+        <span class="a-txt"><b>TY-20 <em>회전포</em></b><small>회전 후 폭풍 연사 · 탄 90</small></span>
+      </button>
+      <button class="arm" data-w="gravity" role="radio" data-new data-info="느린 블랙홀을 쏜다. 터지는 순간 조준점에 가까울수록 아프다. 훈련에선 적을 한데 빨아들인다.">
+        <svg class="a-sil"><use href="#i-gravity"/></svg>
+        <span class="a-txt"><b>GV-3 <em>중력포</em></b><small>블랙홀 · 범위 40~110</small></span>
+      </button>
+      <button class="arm" data-w="disc" role="radio" data-new data-info="맞은 톱날이 한 바퀴 돌아와 또 벤다. 계속 겨누고 있어야 한다. 훈련에선 적 사이를 튕겨 다닌다.">
+        <svg class="a-sil"><use href="#i-disc"/></svg>
+        <span class="a-txt"><b>RB-5 <em>톱날 발사기</em></b><small>갈 때 42 + 올 때 42</small></span>
       </button>
     </div>
     <p class="arm-info" id="armInfo"></p>
@@ -227,7 +242,7 @@
     <button id="btnPve" class="mode half pvem">
       <span class="m-no">5</span>
       <svg class="m-ic"><use href="#i-pve"/></svg>
-      <span class="m-txt"><b>이형체 훈련</b><em>TRAINING</em><small>혼자 · AR 섬멸전</small></span>
+      <span class="m-txt"><b>이형체 훈련</b><em>TRAINING</em><small id="pveSub">혼자 · 3개 장 + 무한</small></span>
       <svg class="m-go"><use href="#i-arrow"/></svg>
     </button>
   </div>
@@ -237,6 +252,24 @@
     <button id="btnGuide" class="chip"><svg><use href="#i-help"/></svg><span>플레이 방법</span></button>
     <button id="btnSound" class="chip"><svg><use href="#i-sound"/></svg><span>사운드 ON</span></button>
     <button id="btnToon" class="chip"><svg><use href="#i-toon"/></svg><span>만화 화면 ON</span></button>
+  </div>
+</div>
+
+<!-- ============ CHAPTERS ============ -->
+<div id="chapters" class="screen guide chapters hidden">
+  <div class="bg-fx cover"><i class="rays"></i><i class="dots"></i></div>
+  <div class="sheet">
+    <header class="s-head">
+      <button id="cClose" class="icon-btn" aria-label="닫기"><svg><use href="#i-back"/></svg></button>
+      <div><small>TRAINING!</small><b>이형체 훈련</b></div>
+    </header>
+    <div class="s-body">
+      <button class="chap c1" data-ch="0"><span class="c-no">1장</span><span class="c-txt"><b>거실 습격</b><small>정찰체 · 결정체 · 방벽 깨기</small><em>보스 오르비스</em></span><i class="c-rank">도전!</i></button>
+      <button class="chap c2" data-ch="1"><span class="c-no">2장</span><span class="c-txt"><b>그림자 무리</b><small>자폭체 · 분열체 · 은신체</small><em>보스 게미나</em></span><i class="c-rank">도전!</i></button>
+      <button class="chap c3" data-ch="2"><span class="c-no">3장</span><span class="c-txt"><b>심연의 문</b><small>수호체 · 모든 종 총공격</small><em>보스 아비수스</em></span><i class="c-rank">도전!</i></button>
+      <button class="chap c4" data-ch="3"><span class="c-no">∞</span><span class="c-txt"><b>무한 습격</b><small>쓰러질 때까지 버텨라</small><em>5파마다 보스</em></span><i class="c-rank">기록 없음</i></button>
+      <p class="c-tip">낙하산 상자는 <b>쏴서 열어요</b>. 초록은 체력, 빨강은 한계 돌파, 파랑은 전멸 폭탄!</p>
+    </div>
   </div>
 </div>
 
@@ -253,28 +286,43 @@
         <h3><span>01</span>어떤 게임인가요?</h3>
         <p>폰 카메라에 비친 <b>진짜 사람의 몸</b>을 인식해요. 화면 가운데 조준점이 사람에게 닿은 채로 쏘면 명중합니다.</p>
         <div class="dmg">
-          <div><i class="hx head"></i><b>머리</b><span>50</span><small>저격 180</small></div>
-          <div><i class="hx body"></i><b>몸통 · 팔다리</b><span>25</span><small>저격 90</small></div>
+          <div><i class="hx head"></i><b>머리</b><span>42</span><small>저격 180</small></div>
+          <div><i class="hx body"></i><b>몸통 · 팔다리</b><span>21</span><small>저격 90</small></div>
           <div><i class="hx od"></i><b>한계 돌파 중</b><span>×2</span><small>모든 무기</small></div>
         </div>
-        <p class="note">타이틀에서 무기 6종 중 하나를 골라요 (카드를 옆으로 넘기면 더 있어요). 위 숫자는 기본 돌격소총 기준이에요.</p>
+        <p class="note">타이틀에서 무기 9종 중 하나를 골라요 (카드를 옆으로 넘기면 더 있어요). 위 숫자는 기본 돌격소총 기준이에요.</p>
       </section>
       <section>
-        <h3><span>★</span>무기 6종</h3>
+        <h3><span>★</span>무기 9종</h3>
+        <p class="note">실력이 같다면 어떤 무기든 상대를 쓰러뜨리는 시간이 비슷해요. 대신 <b>잘하는 거리와 쓰는 요령</b>이 달라요.</p>
         <ul class="wlist">
-          <li><svg><use href="#i-rifle"/></svg><div><b>HX-02 돌격소총</b><p>누르고 있으면 빠르게 연사. 몸 25 · 머리 50 · 탄창 30.</p></div></li>
+          <li><svg><use href="#i-rifle"/></svg><div><b>HX-02 돌격소총</b><p>누르고 있으면 빠르게 연사. 몸 21 · 머리 42 · 탄창 30.</p></div></li>
           <li><svg><use href="#i-sniper"/></svg><div><b>LX-09 저격소총</b><p>약 1초마다 한 발씩 강력한 빔. 조준하면 스코프. 몸 90 · 머리 180 · 탄창 5.</p></div></li>
-          <li><svg><use href="#i-rail"/></svg><div><b>VR-11 레일건</b><p><em>꾹 눌러서 충전 → 손을 떼면 발사.</em> 1초 꽉 채우면 몸 115 · 머리 220. 탄이 모든 걸 <em>관통</em>해요. 탄창 4.</p></div></li>
-          <li><svg><use href="#i-shotgun"/></svg><div><b>SG-04 산탄총</b><p>육각 산탄 8발이 퍼져 나가요. 한 발당 몸 9 · 머리 15라서 <em>가까이서 다 맞히면 최대 72~120</em>. 탄창 6.</p></div></li>
-          <li><svg><use href="#i-arc"/></svg><div><b>AC-7 번개 방사기</b><p>누르고 있으면 번개가 조준점 근처(점선 원 안) 목표에 <em>알아서 달라붙어</em> 0.1초마다 피해 7. 훈련 모드에선 옆 적에게 <em>연쇄</em>돼요. 배터리 50.</p></div></li>
-          <li><svg><use href="#i-swarm"/></svg><div><b>MX-6 유도 미사일</b><p>목표를 점선 원 안에 <em>0.7초 붙잡으면 록온</em>, 미사일이 쫓아가 꽂혀요 (발당 36). 록온 전에 쏘면 직진만 하고, 상대가 화면 밖으로 피하면 놓쳐요. 6연장.</p></div></li>
+          <li><svg><use href="#i-rail"/></svg><div><b>VR-11 레일건</b><p><em>꾹 눌러서 충전 → 손을 떼면 발사.</em> 1초 꽉 채우면 몸 130 · 머리 245. 탄이 모든 걸 <em>관통</em>해요. 탄창 4.</p></div></li>
+          <li><svg><use href="#i-shotgun"/></svg><div><b>SG-04 산탄총</b><p>육각 산탄 8발이 퍼져 나가요. 한 발당 몸 12 · 머리 17이라서 <em>가까이서 다 맞히면 96 이상</em>, 멀면 대부분 빗나가요. 탄창 6.</p></div></li>
+          <li><svg><use href="#i-arc"/></svg><div><b>AC-7 번개 방사기</b><p>누르고 있으면 번개가 조준점 근처(점선 원 안) 목표에 <em>알아서 달라붙어</em> 0.1초마다 피해 9. 훈련 모드에선 옆 적에게 <em>연쇄</em>돼요. 배터리 50.</p></div></li>
+          <li><svg><use href="#i-swarm"/></svg><div><b>MX-6 유도 미사일</b><p>목표를 점선 원 안에 <em>0.7초 붙잡으면 록온</em>, 미사일이 쫓아가 꽂혀요 (발당 50). 록온 전에 쏘면 직진만 하고, 상대가 화면 밖으로 피하면 놓쳐요. 6연장.</p></div></li>
+          <li><svg><use href="#i-gatling"/></svg><div><b>TY-20 회전포</b><p><em>꾹 누르고 있으면 총열이 돌면서 점점 빨라져요.</em> 1초쯤 지나면 1초에 약 15발! 발당 몸 12 · 머리 20 · 탄창 90. 손을 떼면 다시 느려지고, 장전이 길어요 (2.3초).</p></div></li>
+          <li><svg><use href="#i-gravity"/></svg><div><b>GV-3 중력포</b><p>느린 블랙홀이 날아가 <em>조준점에서 터져요</em>. 한가운데면 110, 점선 원 끝이면 40. 날아가는 동안 계속 겨누세요. 훈련 모드에선 적과 총알을 <em>빨아들여요</em>. 탄창 3.</p></div></li>
+          <li><svg><use href="#i-disc"/></svg><div><b>RB-5 톱날 발사기</b><p>맞은 톱날이 <em>한 바퀴 돌아와 한 번 더</em> 베어요 (42 + 42, 머리 75). 돌아올 때까지 상대를 점선 원 안에 두세요. 훈련 모드에선 적 사이를 <em>튕겨 다녀요</em>. 탄창 6.</p></div></li>
         </ul>
+      </section>
+      <section>
+        <h3><span>!</span>이형체 훈련</h3>
+        <p>3개 장은 순서 상관없이 골라요. <b>무한 습격</b>은 쓰러질 때까지 버티고, 최고 기록이 남아요.</p>
+        <ul class="wlist">
+          <li><svg><use href="#i-pve"/></svg><div><b>자폭체</b><p>빨갛게 깜빡이며 <em>돌진</em>해요. 다가오기 전에 쏘세요.</p></div></li>
+          <li><svg><use href="#i-pve"/></svg><div><b>수호체</b><p>노란 줄로 이어진 적을 지켜줘요. <em>수호체부터</em> 부수세요.</p></div></li>
+          <li><svg><use href="#i-pve"/></svg><div><b>보스 게미나</b><p>쌍둥이예요. <em>눈을 뜬 쪽</em>만 맞아요.</p></div></li>
+          <li><svg><use href="#i-pve"/></svg><div><b>보스 아비수스</b><p>도는 <em>고리핵을 전부</em> 부수면 10초 동안 코어가 열려요.</p></div></li>
+        </ul>
+        <p class="note">낙하산 상자를 쏘면 열려요. 초록은 체력, 빨강은 한계 돌파, 파랑은 전멸 폭탄!</p>
       </section>
       <section>
         <h3><span>02</span>버튼</h3>
         <ul class="keys">
           <li><span class="k fire"><svg><use href="#i-fire"/></svg></span><div><b>발사</b><p>누르고 있으면 연사돼요 (레일건은 <em>누르는 동안 충전, 떼면 발사</em>). 탄창을 다 쓰면 자동으로 재장전해요.</p></div></li>
-          <li><span class="k"><svg><use href="#i-reload"/></svg></span><div><b>장전</b><p>언제든 눌러서 탄창을 갈아 끼워요 (무기마다 1.35~1.8초). 재장전 중엔 못 쏘니까 타이밍이 중요! 대전에선 상대가 재장전하면 화면 위에 표시돼요.</p></div></li>
+          <li><span class="k"><svg><use href="#i-reload"/></svg></span><div><b>장전</b><p>언제든 눌러서 탄창을 갈아 끼워요 (무기마다 1.35~2.3초). 재장전 중엔 못 쏘니까 타이밍이 중요! 대전에선 상대가 재장전하면 화면 위에 표시돼요.</p></div></li>
           <li><span class="k"><svg><use href="#i-aim"/></svg></span><div><b>조준</b><p>화면을 확대하고 탄이 덜 퍼져요. 한 번 더 누르면 해제.</p></div></li>
           <li><span class="k red"><svg><use href="#i-limit"/></svg></span><div><b>한계 돌파</b><p>맞힐수록 게이지가 차요. 가득 차면 6초 동안 데미지 2배 + 탄약 무한 + 연사 속도 업.</p></div></li>
           <li><span class="k amber"><svg><use href="#i-barrier"/></svg></span><div><b>방벽</b><p>1:1 대전 전용. 2.5초 동안 모든 공격을 막아요. 다시 쓰려면 12초.</p></div></li>
@@ -391,6 +439,7 @@
   <div class="r-rank"><div class="r-hex"></div><small>등급</small><b id="rRank">S</b></div>
   <div class="r-stats" id="rStats"></div>
   <div class="r-btns">
+    <button id="rNext" class="cta hidden"><b id="rNextTxt">다음 장으로</b></button>
     <button id="rRetry" class="cta"><b id="rRetryTxt">재출격</b></button>
     <button id="rTitle" class="ghost-btn">타이틀로</button>
   </div>

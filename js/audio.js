@@ -200,6 +200,54 @@ export const Sfx = {
       },
     };
   },
+  // TY-20: one round, and the motor behind it
+  gat(od, n = 0) {
+    if (!ok()) return;
+    const j = 1 + (n % 3) * 0.05;
+    noise(0.07, 0.62, 'lowpass', 3800 * j, 260, 0.7);
+    tone('sine', 150 * j, 44, 0.08, 0.55);
+    tone('square', (od ? 520 : 340) * j, 70, 0.05, 0.14);
+    if (n % 4 === 0) noise(0.05, 0.16, 'bandpass', 5200, 3000, 3, sfx, T() + 0.05);
+  },
+  gatSpin() {
+    if (!ok()) return { set() {}, stop() {} };
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth'; o2.type = 'square'; lp.type = 'lowpass'; lp.frequency.value = 500; g.gain.value = 0.0001;
+    o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(sfx); o.start(); o2.start();
+    let dead = false;
+    return {
+      set(k) { if (dead) return; const t = T(); o.frequency.setTargetAtTime(40 + 210 * k, t, 0.04); o2.frequency.setTargetAtTime(81 + 430 * k, t, 0.04); lp.frequency.setTargetAtTime(400 + 1500 * k, t, 0.05); g.gain.setTargetAtTime(0.02 + 0.07 * k, t, 0.05); },
+      stop() { if (dead) return; dead = true; const t = T(); g.gain.setTargetAtTime(0.0001, t, 0.06); o.stop(t + 0.4); o2.stop(t + 0.4); },
+    };
+  },
+  // GV-3: a heavy gulp, then everything is pulled in and snaps shut
+  orb() {
+    if (!ok()) return;
+    tone('sine', 60, 210, 0.3, 0.8); tone('sine', 210, 34, 0.7, 0.7, sfx, T() + 0.06);
+    tone('sawtooth', 90, 46, 0.6, 0.12); noise(0.5, 0.3, 'bandpass', 260, 1400, 2.2);
+    tone('triangle', 880, 220, 0.5, 0.08, sfx, T() + 0.04);
+  },
+  well(d = 1.2) {
+    if (!ok()) return;
+    tone('sine', 46, 30, d, 0.85); tone('sine', 1400, 90, d * 0.8, 0.12);
+    noise(d, 0.42, 'bandpass', 3200, 140, 1.3); noise(0.12, 0.7, 'lowpass', 2400, 200, 0.7);
+    tone('sawtooth', 70, 34, d, 0.14);
+  },
+  // RB-5: ringing steel
+  discThrow() {
+    if (!ok()) return;
+    noise(0.05, 0.6, 'bandpass', 2600, 1200, 1.4); tone('sine', 170, 60, 0.12, 0.5);
+    for (const f of [1900, 2870, 4310]) tone('sine', f, f * 1.25, 0.34, 0.07);
+    noise(0.34, 0.26, 'bandpass', 3400, 7200, 3);
+  },
+  discHit(n = 1) {
+    if (!ok()) return;
+    const k = 2 ** ((n - 1) / 6);
+    noise(0.09, 0.8, 'highpass', 5200, 2400, 0.8); tone('sine', 130, 48, 0.14, 0.6);
+    for (const f of [1320, 2210, 3490]) tone('triangle', f * k, f * k * 0.98, 0.42, 0.1);
+    tone('sawtooth', 900 * k, 300, 0.1, 0.16);
+  },
+  discCatch() { if (ok()) { noise(0.04, 0.5, 'bandpass', 2400, 1300, 1.6); tone('square', 520, 200, 0.05, 0.14); tone('sine', 2600, 2500, 0.16, 0.05); } },
   zap() {
     if (!ok()) return;
     tone('square', 1800 + Math.random() * 1500, 300, 0.05, 0.05);

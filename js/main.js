@@ -112,7 +112,18 @@ const MODELS = {
     return { v, f: [[0, 2, 3], [0, 3, 4], [0, 4, 2], [1, 3, 2], [1, 4, 3], [1, 2, 4]] };
   })(),
   ico: icosa(),
+  tetra: { v: [[0, 1.3, 0], [1.1, -0.5, 0.65], [-1.1, -0.5, 0.65], [0, -0.5, -1.25]], f: [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]] },
+  cube: { v: [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]].map(q => q.map(c => c * 0.72)), f: [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]] },
+  slab: (() => { const v = []; for (const z of [-0.42, 0.42]) for (let i = 0; i < 6; i++) v.push([Math.sin(i * TAU / 6) * 1.15, Math.cos(i * TAU / 6) * 1.3, z]); return { v, f: [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11], ...[0, 1, 2, 3, 4, 5].map(i => [i, (i + 1) % 6, (i + 1) % 6 + 6, i + 6])] }; })(),
 };
+// a solid with a thorn on every face
+function spiked(m, h) {
+  const v = m.v.map(q => q.slice()), f = [];
+  for (const t of m.f) { const c = [0, 1, 2].map(k => t.reduce((a, i) => a + m.v[i][k], 0) / t.length), l = Math.hypot(...c) || 1, n = v.push(c.map(q => q / l * h)) - 1; t.forEach((a, i) => f.push([a, t[(i + 1) % t.length], n])); }
+  return { v, f };
+}
+MODELS.spike = spiked({ v: MODELS.octa.v.map(q => q.map(c => c * 0.62)), f: MODELS.octa.f }, 1.5);
+MODELS.thorn = spiked({ v: MODELS.ico.v.map(q => q.map(c => c * 0.86)), f: MODELS.ico.f }, 1.16);
 for (const m of Object.values(MODELS)) {
   const set = new Set(); m.e = [];
   for (const f of m.f) for (let i = 0; i < f.length; i++) {
@@ -127,7 +138,25 @@ const TYPES = {
   crystal: { model: 'octa', size: 2.3, hp: 7, shield: 8, dist: [20, 28], approach: 0.6, rgb: [40, 170, 255], edge: '120,220,255',
     attack: 'beam', charge: 2.3, cd: [4.5, 6.5], dmg: 15, interrupt: 5, score: 500, name: '결정체 베타' },
   boss: { model: 'ico', size: 5.6, hp: 220, shield: 60, dist: [36, 36], approach: 0.35, rgb: [235, 230, 245], edge: '255,255,255',
-    attack: 'boss', charge: 2.8, cd: [3.2, 4.4], dmg: 20, interrupt: 16, score: 6000, name: '제7 이형체 오르비스' },
+    attack: 'boss', charge: 2.8, cd: [3.2, 4.4], dmg: 20, interrupt: 16, score: 6000, name: '제7 이형체 오르비스', boss: true, rings: true, title: ['제7 이형체', '오르비스'] },
+  // charges at you and blows up: shoot it down first
+  bomber: { model: 'spike', size: 1.35, hp: 2, shield: 0, dist: [20, 26], approach: 1.5, rgb: [255, 122, 0], edge: '255,170,60', attack: 'rush', charge: 2.6, cd: [0.8, 2.2], dmg: 16, interrupt: 99, score: 220, name: '자폭체 델타' },
+  // bursts into three small ones
+  splitter: { model: 'ico', size: 1.9, hp: 6, shield: 0, dist: [16, 22], approach: 0.9, rgb: [70, 215, 90], edge: '150,255,150', attack: 'bolt', charge: 0.9, cd: [2.8, 4.4], dmg: 8, interrupt: 3, score: 350, name: '분열체 엡실론' },
+  mite: { model: 'tetra', size: 0.85, hp: 1, shield: 0, dist: [12, 18], approach: 1.4, rgb: [150, 240, 60], edge: '190,255,120', attack: 'bolt', charge: 0.6, cd: [2.4, 4.6], dmg: 4, interrupt: 1, score: 80, name: '새끼체' },
+  // half invisible, jumps somewhere else when it is hit
+  phantom: { model: 'octa', size: 1.35, hp: 4, shield: 0, dist: [14, 20], approach: 1.1, rgb: [176, 90, 255], edge: '210,160,255', attack: 'bolt', charge: 0.8, cd: [2.2, 3.4], dmg: 9, interrupt: 2, score: 400, name: '은신체 제타', blink: true, twice: true },
+  // everyone else is protected while it lives
+  guard: { model: 'slab', size: 2.1, hp: 8, shield: 5, dist: [19, 24], approach: 0.8, rgb: [255, 200, 30], edge: '255,220,110', attack: 'none', charge: 9, cd: [90, 99], dmg: 0, interrupt: 99, score: 600, name: '수호체 에타', aura: true },
+  // twins with one life: only the one with its eye open can be hurt
+  gemina: { model: 'octa', size: 3.4, hp: 170, shield: 0, dist: [27, 27], approach: 0.5, rgb: [255, 70, 150], edge: '255,150,200', attack: 'boss', charge: 2.6, cd: [3, 4.2], dmg: 17, interrupt: 13, score: 7000, name: '제8 이형체 게미나', boss: true, twin: true, title: ['제8 이형체', '게미나'] },
+  // the core opens only when every orbiting node is broken
+  abyssus: { model: 'thorn', size: 6, hp: 190, shield: 0, dist: [36, 36], approach: 0.35, rgb: [74, 44, 130], edge: '190,140,255', attack: 'boss', charge: 2.7, cd: [3, 4], dmg: 21, interrupt: 16, score: 9000, name: '제9 이형체 아비수스', boss: true, rings: true, nodes: 4, title: ['제9 이형체', '아비수스'] },
+  node: { model: 'bipyr', size: 1.7, hp: 9, shield: 0, dist: [33, 33], approach: 1, rgb: [40, 220, 220], edge: '120,255,255', attack: 'bolt', charge: 1, cd: [4, 7], dmg: 7, interrupt: 3, score: 300, name: '고리핵' },
+  // friendly capsules: shoot them open
+  heal: { item: 'heal', model: 'cube', size: 1.2, hp: 0.1, shield: 0, dist: [15, 15], approach: 1.4, rgb: [90, 230, 90], score: 0, cd: [9, 9], charge: 9, interrupt: 99, name: '회복 캡슐' },
+  limit: { item: 'limit', model: 'cube', size: 1.2, hp: 0.1, shield: 0, dist: [15, 15], approach: 1.4, rgb: [255, 40, 80], score: 0, cd: [9, 9], charge: 9, interrupt: 99, name: '돌파 캡슐' },
+  bomb: { item: 'bomb', model: 'cube', size: 1.2, hp: 0.1, shield: 0, dist: [15, 15], approach: 1.4, rgb: [50, 160, 255], score: 0, cd: [9, 9], charge: 9, interrupt: 99, name: '전멸 폭탄' },
 };
 
 // ================================================================ game state
@@ -135,14 +164,14 @@ const G = {
   mode: 'title', sim: false, gyroOn: false, t: 0, realT: 0, weapon: localStorage.getItem('yg-weapon') || 'rifle',
   hp: 100, score: 0, combo: 0, comboT: 0, maxCombo: 0, shots: 0, hits: 0, kills: 0,
   ammo: 30, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0,
-  charge: 0, chargeFull: false, arc: { on: false, tick: 0, tgt: null, id: 0, x: 0, y: 0, chain: [] }, missiles: [], lastShot: -9, lock: newLock(), shotN: 0, shotK: 1, mz: null, ifx: [], punch: 0, speed: 0,
+  charge: 0, chargeFull: false, arc: { on: false, tick: 0, tgt: null, id: 0, x: 0, y: 0, chain: [] }, missiles: [], orbs: [], wells: [], discs: [], spin: 0, lastShot: -9, lock: newLock(), shotN: 0, shotK: 1, mz: null, ifx: [], punch: 0, speed: 0,
   od: 0, odActive: false, odT: 0,
   aim: false, aimBlend: 0,
   wave: -1, waveT: 0, waveQueue: [], waveActive: false, betweenT: 0,
   enemies: [], bolts: [], parts: [], rings: [], pillars: [], texts: [], tracers: [], ebeams: [], cracks: [], portals: [], sfx: [], cut: null,
   shake: 0, flash: 0, flashRGB: [255, 255, 255], hurtFlash: 0, hitstop: 0, slowmo: 0, timeScale: 1,
   hitMarker: 0, hitCrit: false, recoil: 0, gunFlash: 0, sway: { x: 0, y: 0 },
-  lockT: 0, lockE: null, beat: 0, boss: null, ended: false,
+  lockT: 0, lockE: null, beat: 0, boss: null, ended: false, ch: 0, waves: [], dif: { hp: 1, dmg: 1 }, supplyT: 0,
   // person modes
   kind: null, maxHp: 100, odMax: 7, rstate: null, rT: 0, left: 0, roundNo: 0,
   foe: { name: '파일럿', hp: 500, max: 500, od: false, barrier: false }, wins: { me: 0, foe: 0 },
@@ -157,17 +186,49 @@ const ori = { ok: false, t: 0, yaw: 0, pitch: 0, up: 1, roll: 0, tilt: false, ya
 const oriLive = () => G.gyroOn && ori.ok && performance.now() - ori.t < 700;
 
 // ================================================================ waves
-const WAVES = [
-  { small: '제1화', big: '습격 개시!', sub: '정찰형 이형체 접근', list: [['drone', 0], ['drone', 0.8], ['drone', 2.2], ['drone', 4], ['drone', 4.6]] },
-  { small: '제2화', big: '방벽을 깨라!', sub: '결정형 이형체 출현 — 위상 방벽 확인', list: [['drone', 0], ['crystal', 1.2], ['drone', 2], ['drone', 4.5], ['drone', 5], ['drone', 7]] },
-  { small: '제3화', big: '포위됐다!', sub: '다수 반응 — 전 방위 경계', list: [['crystal', 0], ['drone', 0.6], ['drone', 1.2], ['crystal', 3.5], ['drone', 5], ['drone', 5.4], ['crystal', 8], ['drone', 9], ['drone', 9.5]] },
-  { boss: true, small: '최종화', big: '제7 이형체', sub: '오르비스 강림!!', list: [['boss', 0]] },
+// three chapters, each with its own aliens and boss, and an endless fourth. [type, second]
+const CHAPTERS = [
+  { name: '거실 습격', par: 200, hp: 1, dmg: 1, waves: [
+    { small: '1-1', big: '습격 개시!', sub: '정찰형 이형체 접근', list: [['drone', 0], ['drone', 0.8], ['drone', 2.2], ['drone', 4], ['drone', 4.6]] },
+    { small: '1-2', big: '방벽을 깨라!', sub: '결정형 이형체 출현 — 위상 방벽 확인', list: [['drone', 0], ['crystal', 1.2], ['drone', 2], ['drone', 4.5], ['drone', 5], ['drone', 7]] },
+    { small: '1-3', big: '포위됐다!', sub: '다수 반응 — 전 방위 경계', list: [['crystal', 0], ['drone', 0.6], ['drone', 1.2], ['crystal', 3.5], ['drone', 5], ['drone', 5.4], ['crystal', 8], ['drone', 9], ['drone', 9.5]] },
+    { boss: true, small: '1장 최종화', big: '제7 이형체', sub: '오르비스 강림!!', list: [['boss', 0]] },
+  ] },
+  { name: '그림자 무리', par: 230, hp: 1, dmg: 1, waves: [
+    { small: '2-1', big: '돌진 주의!', sub: '신종 자폭체 — 다가오기 전에 쏴라', list: [['bomber', 0], ['drone', 0.6], ['bomber', 2.5], ['drone', 3.2], ['bomber', 5], ['bomber', 5.8], ['drone', 7], ['bomber', 8.5]] },
+    { small: '2-2', big: '갈라진다!', sub: '신종 분열체 — 터지면 셋으로 나뉜다', list: [['splitter', 0], ['drone', 1], ['splitter', 3], ['bomber', 5], ['splitter', 8], ['bomber', 9]] },
+    { small: '2-3', big: '어디로 갔지?', sub: '신종 은신체 — 맞으면 순간 이동', list: [['phantom', 0], ['phantom', 1.5], ['bomber', 4], ['phantom', 6], ['splitter', 7], ['phantom', 10], ['bomber', 11], ['bomber', 11.6]] },
+    { boss: true, small: '2장 최종화', big: '제8 이형체', sub: '게미나 — 눈을 뜬 쪽을 쏴라!!', list: [['gemina', 0]] },
+  ] },
+  { name: '심연의 문', par: 270, hp: 1.1, dmg: 1.1, waves: [
+    { small: '3-1', big: '방패를 부숴라!', sub: '신종 수호체 — 다른 적을 지켜준다', list: [['guard', 0], ['drone', 0.6], ['drone', 1.2], ['crystal', 2], ['bomber', 5], ['drone', 6], ['bomber', 7]] },
+    { small: '3-2', big: '총공격!', sub: '모든 종이 몰려온다', list: [['splitter', 0], ['phantom', 1], ['bomber', 3], ['bomber', 3.4], ['crystal', 5], ['guard', 7], ['splitter', 8], ['phantom', 9.5], ['bomber', 12]] },
+    { small: '3-3', big: '문이 열린다!', sub: '심연 반응 최대 — 버텨라', list: [['guard', 0], ['phantom', 0.8], ['phantom', 1.6], ['bomber', 3.5], ['bomber', 4], ['bomber', 4.5], ['crystal', 7], ['crystal', 8], ['guard', 9.5], ['splitter', 11], ['bomber', 14], ['bomber', 14.4]] },
+    { boss: true, small: '3장 최종화', big: '제9 이형체', sub: '아비수스 — 고리핵을 전부 부숴라!!', list: [['abyssus', 0]] },
+  ] },
+  { name: '무한 습격', endless: true, hp: 1, dmg: 1 },
 ];
+const ENDLESS = 3, BOSS_ORDER = ['boss', 'gemina', 'abyssus'];
+// endless: every wave has more points to spend; a boss every fifth
+function endlessWave(i) {
+  const n = i + 1;
+  if (n % 5 === 0) { const type = BOSS_ORDER[(n / 5 - 1) % 3], T = TYPES[type]; return { boss: true, small: n + '파', big: T.title[0], sub: T.title[1] + ' 난입!!', list: [[type, 0]] }; }
+  const pool = [['drone', 1, 1], ['bomber', 1.3, 2], ['crystal', 2.6, 2], ['splitter', 2.3, 3], ['phantom', 2, 4], ['guard', 2.6, 6]].filter(q => q[2] <= n), list = [];
+  let left = 4 + n * 1.5, t = 0, guards = 0;
+  while (left > 0.9 && list.length < 26) { const q = pool[Math.random() * pool.length | 0]; if (q[1] > left + 0.3 || (q[0] === 'guard' && guards++ > 1)) { left -= 0.05; continue; } list.push([q[0], t]); left -= q[1]; t += rand(0.4, 1.7) * Math.max(0.55, 1 - n * 0.02); }
+  return { small: n + '파', big: `제${n}파!`, sub: ['쉴 틈이 없다!', '끝이 없다!', '더 온다!', '아직 멀었다!'][n % 4], list };
+}
+const pveBest = () => { try { return { r: [], e: 0, ...JSON.parse(localStorage.getItem('yg-pve') || '{}') }; } catch (e) { return { r: [], e: 0 }; } };
 
+let waveRun = 0;
 function startWave(i) {
+  const C = CHAPTERS[G.ch], run = ++waveRun;
   G.wave = i;
-  const w = WAVES[i];
+  const w = C.endless ? endlessWave(i) : C.waves[i];
+  G.dif = C.endless ? { hp: (w.boss ? 0.62 : 1) * (1 + i * 0.045), dmg: Math.min(2, 0.9 + i * 0.03) } : { hp: C.hp, dmg: C.dmg };
   G.waveQueue = w.list.map(([type, t]) => ({ type, t }));
+  if (i > 0) G.waveQueue.push({ type: w.boss ? 'limit' : G.hp < 55 || i % 3 === 1 ? 'heal' : i % 3 === 2 ? 'bomb' : 'limit', t: w.boss ? 9 : 4.5 });
+  G.waveQueue.sort((a, b) => a.t - b.t); G.supplyT = 0;
   G.waveT = -2.2;
   G.waveActive = true;
   D.waveLbl.textContent = w.small;
@@ -177,7 +238,7 @@ function startWave(i) {
     Sfx.alarm(7);
     Sfx.setIntensity(2);
     setMission('경고! 거대 반응!', true);
-    setTimeout(() => { D.warning.classList.add('hidden'); showCard(w); }, 3000);
+    setTimeout(() => { D.warning.classList.add('hidden'); if (run === waveRun && G.kind === 'pve' && G.mode === 'play') showCard(w); }, 3000);
   } else {
     Sfx.setIntensity(i >= 1 ? 1 : 0);
     showCard(w);
@@ -201,28 +262,43 @@ function alertText(txt, color = '#ff7a00') {
 
 // ================================================================ spawning
 function spawn(type, opts = {}) {
-  const T = TYPES[type];
-  const a = opts.a ?? view.yaw + rand(-1, 1) * (type === 'boss' ? 0 : 0.95);
-  const p = opts.p ?? (type === 'boss' ? 0.16 : rand(-0.06, 0.3));
+  const T = TYPES[type], hp = T.item ? T.hp : T.hp * G.dif.hp;
+  const a = opts.a ?? view.yaw + (T.item ? (Math.random() < 0.5 ? -0.9 : 0.9) : rand(-1, 1) * (T.boss ? 0 : 0.95));
+  const p = opts.p ?? (T.boss ? 0.16 : T.item ? 0.32 : rand(-0.06, 0.3));
   const e = {
     type, T, a, p, baseP: p, d: opts.d ?? rand(48, 60), targetD: rand(T.dist[0], T.dist[1]),
-    hp: T.hp, maxHp: T.hp, shield: T.shield, maxShield: T.shield,
+    hp, maxHp: hp, shield: T.shield * G.dif.hp, maxShield: T.shield * G.dif.hp,
     rx: rand(0, TAU), ry: rand(0, TAU), spinX: rand(-0.8, 0.8), spinY: rand(0.6, 1.6) * (Math.random() < 0.5 ? -1 : 1),
     state: 'spawn', t: 0, st: 0, cd: rand(T.cd[0], T.cd[1]) * 0.6, interrupt: 0, hitFlash: 0, shieldFlash: 0,
-    phase: rand(0, TAU), strafe: rand(0.15, 0.35) * (type === 'boss' ? 0.3 : 1), alive: true,
-    x: 0, y: 0, z: 0, sx: 0, sy: 0, sz: 0, sr: 0, on: false, cx: 0, cy: 0, phase2: false, volley: 0,
+    phase: rand(0, TAU), strafe: rand(0.15, 0.35) * (T.boss ? 0.3 : 1), alive: true,
+    x: 0, y: 0, z: 0, sx: 0, sy: 0, sz: 0, sr: 0, on: false, cx: 0, cy: 0, phase2: false, volley: 0, stun: 0, blinkT: 2.5, open: true, ...opts.x,
   };
+  if (T.item) { e.drift = a > view.yaw ? -0.17 : 0.17; e.strafe = 0; }
   posOf(e);
   G.enemies.push(e);
-  G.portals.push({ x: e.x, y: e.y, z: e.z, t: 0, life: 0.9, size: T.size * 2.2, big: type === 'boss' });
+  G.portals.push({ x: e.x, y: e.y, z: e.z, t: 0, life: 0.9, size: T.size * 2.2, big: !!T.boss });
   Sfx.spawn();
-  if (type === 'boss') {
+  if (T.item) alertText(T.name + ' — 쏴서 열어라!', '#7dff2e');
+  if (T.boss && !opts.x) {
     G.boss = e;
+    D.bossName.textContent = T.title[0]; D.bossTag.textContent = T.title[1];
+    D.bossState.textContent = T.twin ? '한쪽만 눈을 떴다' : T.nodes ? '고리핵 작동 중' : '방벽 작동 중';
     D.bossBar.classList.remove('hidden');
-    setMission('방벽을 부수고 코어를 쏴라!', true);
+    setMission(T.twin ? '눈을 뜬 쪽만 쏴라!' : T.nodes ? '고리핵을 전부 부숴라!' : '방벽을 부수고 코어를 쏴라!', true);
+    if (T.twin) { e.side = 1; e.anchor = e.a; e.mate = spawn(type, { a, p, x: { mate: e, side: -1, anchor: a, open: false } }); }
+    if (T.nodes) growNodes(e);
   }
   return e;
 }
+// ABYSSUS: a ring of nodes around the core. While one of them lives the core stays shut
+function growNodes(b) {
+  const n = b.T.nodes + (b.phase2 ? 1 : 0);
+  for (let i = 0; i < n; i++) spawn('node', { a: b.a, p: b.p, d: b.d, x: { host: b, slot: i / n * TAU } });
+  b.open = false; b.openT = 0;
+}
+const nodesOf = b => G.enemies.filter(o => o.alive && o.host === b);
+const bossOpen = e => !e.T.boss || (e.shield <= 0 && e.open);
+const guardOf = e => e.T.aura || e.T.boss || e.T.item || e.host ? null : G.enemies.find(o => o.alive && o.T.aura && o.state !== 'spawn');
 function posOf(e) {
   const d = dirOf(e.a, e.p);
   e.x = d.x * e.d; e.y = d.y * e.d; e.z = d.z * e.d;
@@ -246,7 +322,7 @@ function sparks(p, rgb = '255,210,140', n = 14, sp = 14) {
 }
 function explosion(e, big = false) {
   const s = e.T.size;
-  const col = e.type === 'crystal' ? '120,220,255' : e.type === 'boss' ? '255,240,220' : '255,120,140';
+  const col = e.T.edge || '255,120,140';
   burst(e.x, e.y, e.z, big ? 220 : 60, { kind: 'spark', speed: [s * 3, s * 16], life: [0.3, big ? 1.8 : 0.9], size: [0.05, 0.14], rgb: '255,220,160', drag: 1.6, grav: -6 });
   burst(e.x, e.y, e.z, big ? 60 : 14, { kind: 'shard', speed: [s * 2, s * 8], life: [0.5, big ? 2.2 : 1.1], size: [s * 0.15, s * 0.32], rgb: col, drag: 1.2, grav: -4 });
   burst(e.x, e.y, e.z, big ? 40 : 10, { kind: 'smoke', speed: [s * 0.4, s * 2], life: [0.8, big ? 3 : 1.6], size: [s * 0.6, s * 1.3], rgb: '60,40,40', drag: 1.5, up: 0.8 });
@@ -280,13 +356,18 @@ function fire(k = 1) {
   const od = G.odActive;
   const person = G.kind !== 'pve';
   const WP = weapon();
+  const late = G.fireCd > -0.05 ? Math.min(0, G.fireCd) : 0;   // carried over, so a slow phone fires just as fast as a quick one
   G.fireCd = person ? (od ? WP.cdOd : WP.cd) : (od ? WP.pveCdOd : WP.pveCd);
+  if (WP.spinT) G.fireCd = lerp(WP.cdSlow, G.fireCd, G.spin);
+  G.fireCd += late;
   G.shots++;
   const spread = (G.aimBlend > 0.6 ? WP.adsSpread : (person ? WP.spread : WP.spread * 1.8) + G.recoil * (person ? 3 : 5)) * (od ? 0.5 : 1);
   const an = rand(0, TAU), rr = Math.sqrt(Math.random()) * spread;
   const tx = W / 2 + Math.cos(an) * rr, ty = H / 2 + Math.sin(an) * rr;
   if (WP.fx === 'pellet') { firePellets(WP, od, person); return; }
   if (WP.fx === 'missile') { launchMissile(WP, od, person, tx, ty); return; }
+  if (WP.fx === 'orb') { launchOrb(WP, od, person); return; }
+  if (WP.fx === 'disc') { launchDisc(WP, od, person); return; }
   if (person) { personShot(tx, ty, od, k); return; }
 
   shotFx(od, k);
@@ -303,7 +384,7 @@ function fire(k = 1) {
     return;
   }
   const h = pveTargetsAt(tx, ty, (od ? 1.6 : 1.12) * (G.aimBlend > 0.6 ? 1.12 : 1), false)[0];
-  if (h) { if (h.bolt) killBolt(h.o); else hitEnemy(h.o, tx, ty, (od ? 3 : 1) * WP.pveDmg); }
+  if (h) { if (h.bolt) killBolt(h.o); else hitEnemy(h.o, tx, ty, (od ? 3 : 1) * WP.pveDmg, WP.fx === 'slug'); }
   pushTracer(m.x, m.y, tx, ty, od, !!h, k);
 }
 
@@ -345,12 +426,15 @@ const SHOT = {
   rail: { life: 0.26, shake: 2.3, punch: 1.15, speed: 1, flash: 0.22, stop: 0.035 },
   pellet: { life: 0.16, shake: 2.4, punch: 0.9, speed: 0.7, flash: 0.1, stop: 0.022 },
   missile: { life: 0.2, shake: 1.6, punch: 0.45, speed: 0.25, flash: 0.04, stop: 0 },
+  slug: { life: 0.07, shake: 1.3, punch: 0.16, speed: 0, flash: 0, stop: 0 },
+  orb: { life: 0.34, shake: 2, punch: 0.8, speed: 0.4, flash: 0.1, stop: 0.02 },
+  disc: { life: 0.18, shake: 1.7, punch: 0.6, speed: 0.5, flash: 0.04, stop: 0.012 },
   magnum: { life: 0.24, shake: 3.4, punch: 1.5, speed: 1.1, flash: 0.24, stop: 0.05 },
 };
 function shotFx(od, k = 1) {
   const WP = weapon();
   const kick = WP.kick * (WP.fx === 'rail' ? lerp(0.45, 1.25, k) : 1);
-  G.recoil = Math.min(WP.fx === 'pulse' ? 1.4 : 2, G.recoil + (od ? 1 : 0.75) * kick);
+  G.recoil = Math.min(WP.fx === 'pulse' ? 1.4 : WP.fx === 'slug' ? 1.1 : 2, G.recoil + (od ? 1 : 0.75) * kick);
   G.gunFlash = 1; G.lastShot = G.t;
   G.shotN++; G.shotK = k;
   const rgb = od ? [255, 60, 80] : WP.rgb, F = SHOT[WP.fx] || SHOT.pulse, q = WP.fx === 'rail' ? 0.25 + 0.75 * k : 1;
@@ -366,6 +450,9 @@ function shotFx(od, k = 1) {
     case 'rail': boom(wx, wy, k > 0.6 ? '쿠콰앙!!' : '파앙!', lerp(36, 66, k), { col: '#2fa8ff', life: 0.7 }); break;
     case 'pellet': boom(wx, wy, '쾅!', 76, { col: '#ff8a00', hot: '#ffd91a' }); break;
     case 'missile': boom(wx, wy, '슈웅!', 46, { col: '#fff', hot: '#ffb21a', vx: 120, vy: -90 }); break;
+    case 'slug': if (G.shotN % 9 === 1) boom(wx + rand(-24, 24), wy + rand(-26, 26), ['두두두!', '드르르륵!', '투다다다!'][(G.shotN / 9 | 0) % 3], 44, { col: od ? '#ff3b62' : '#ff8a00', hot: '#ffd91a', life: 0.42, jit: 4 }); break;
+    case 'orb': boom(wx, wy, '구우웅…', 54, { col: '#b46bff', hot: '#fff', life: 0.8 }); break;
+    case 'disc': boom(wx, wy, '쉬이잉!', 50, { col: '#19d8d0', hot: '#fff', vx: 90, vy: -70 }); break;
     case 'magnum': boom(W * 0.27, H * 0.75, '타앙!!', 92, { col: '#ff7a00', hot: '#ffd91a', life: 0.8, jit: 3 }); break;
     default: if (G.shotN % 3 === 1) boom(wx + rand(-20, 20), wy + rand(-24, 24), od ? '투콰!' : ['탕!', '타탕!', '투둥!'][(G.shotN / 3 | 0) % 3], 34, { col: od ? '#ff3b62' : '#5dff7a', life: 0.32 });
   }
@@ -374,6 +461,9 @@ function shotFx(od, k = 1) {
     case 'rail': Sfx.rail(k, od); vib(k > 0.6 ? [Math.round(20 + 35 * k), 20, 20] : 15); break;
     case 'pellet': Sfx.scatter(od); Sfx.pump(0.24); vib([od ? 40 : 30, 150, 12, 60, 12]); break;
     case 'missile': Sfx.launch(); vib(18); break;
+    case 'slug': Sfx.gat(od, G.shotN); if (G.shotN % 2) vib(7); break;
+    case 'orb': Sfx.orb(); vib([14, 30, 26]); break;
+    case 'disc': Sfx.discThrow(); vib([22, 20, 8]); break;
     case 'magnum': Sfx.magnum(); vib([55, 25, 20, 40, 12]); break;
     default: Sfx.shot(od, G.shotN); vib(od ? 12 : 6);
   }
@@ -384,12 +474,12 @@ function useAmmo(od) {
   if (od) return;
   const WP = weapon();
   G.ammo = Math.max(0, G.ammo - 1);
-  if (G.ammo === 0) G.autoRl = WP.fx === 'lance' || WP.fx === 'rail' ? 0.35 : 0.18;   // let the last shot land, then reload by itself
-  else if (G.ammo <= Math.ceil(WP.mag * 0.25) && (WP.fx !== 'arc' || G.ammo % 3 === 0)) Sfx.lowAmmo();
+  if (G.ammo === 0) G.autoRl = WP.fx === 'lance' || WP.fx === 'rail' ? 0.35 : WP.fx === 'orb' || WP.fx === 'disc' ? 0.55 : 0.18;   // let the last shot land, then reload by itself
+  else if (G.ammo <= Math.ceil(WP.mag * 0.25) && ((WP.fx !== 'arc' && WP.fx !== 'slug') || G.ammo % 4 === 0)) Sfx.lowAmmo();
 }
 
 // ---- trigger handling per weapon type
-let chargeSnd = null, arcSnd = null;
+let chargeSnd = null, arcSnd = null, spinSnd = null;
 function dryFire() { if (G.rl < 0 && G.autoRl <= 0) { Sfx.dry(); G.fireCd = 0.25; startReload(); } }
 function updateTrigger(dt) {
   if (G.duel) { duelTrigger(); return; }
@@ -423,6 +513,14 @@ function updateTrigger(dt) {
     }
     return;
   }
+  if (WP.spinT) {
+    // barrels wind up while the trigger is held and coast down afterwards
+    const on = input.fire && canShoot() && !reloadBusy() && loaded, was = G.spin;
+    G.spin = clamp(G.spin + dt * (on ? 1 / WP.spinT * (G.odActive ? 2 : 1) : -1.6), 0, 1);
+    if (G.spin > 0 && !spinSnd) spinSnd = Sfx.gatSpin(); if (spinSnd) spinSnd.set(G.spin);
+    if (!G.spin && was) stopSpin();
+    if (on && G.spin < 0.16) return;
+  }
   if (input.fire && ready) {
     if (loaded) {
       if (G.rl >= 0) G.rl = -1;          // fire cancels the last bit of the settle animation
@@ -432,7 +530,8 @@ function updateTrigger(dt) {
 }
 function stopCharge() { G.charge = 0; G.chargeFull = false; if (chargeSnd) { chargeSnd.stop(); chargeSnd = null; } }
 function stopArc() { G.arc.on = false; G.arc.tgt = null; G.arc.chain = []; if (arcSnd) { arcSnd.stop(); arcSnd = null; } }
-function stopWeaponLoops() { stopCharge(); stopArc(); }
+function stopSpin() { G.spin = 0; if (spinSnd) { spinSnd.stop(); spinSnd = null; } }
+function stopWeaponLoops() { stopCharge(); stopArc(); stopSpin(); }
 
 // ---- SG-04: pellets
 function firePellets(WP, od, person) {
@@ -672,6 +771,101 @@ function missileImpact(ms, WP, person) {
     }
   } else blastFx(unproject(x, y, 18), 1.2, ms.od);
 }
+// ---- GV-3: a slow singularity. It drifts to wherever the crosshair is and bursts there
+function launchOrb(WP, od, person) {
+  shotFx(od);
+  const m = gun.out.muzzle;
+  G.orbs.push({ x0: m.x, y0: m.y, x: m.x, y: m.y, t: 0, life: WP.flight, od, seed: rand(0, 9) });
+  if (!person) view.pitch += 0.004;
+}
+// how far a point is from somebody's body (0 = on it), in pixels
+function bodyGap(p, x, y) {
+  if (hitPerson(x, y)?.p === p) return 0;
+  let d = Math.hypot(x - p.head.x, y - p.head.y) - p.head.r;
+  const t = p.torso; for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0]]) d = Math.min(d, segDist(x, y, t[a], t[b]));
+  for (const [a, b] of p.limbs) d = Math.min(d, segDist(x, y, p.pts[a], p.pts[b]) - p.limbW);
+  return Math.max(0, d);
+}
+const nearestBody = (x, y, R) => { let b = null, bd = R; for (const p of G.persons) { const d = bodyGap(p, x, y); if (d < bd && seen(p)) { bd = d; b = p; } } return b && { p: b, d: bd }; };
+function updateOrbs(dt) {
+  const WP = WPN.gravity, person = G.kind !== 'pve', cx = W / 2, cy = H / 2;
+  for (const o of G.orbs) {
+    o.t += dt; const k = Math.min(1, o.t / o.life), e = k * k * (3 - 2 * k);
+    o.x = lerp(o.x0, cx, e) + Math.sin(k * PI) * W * 0.05; o.y = lerp(o.y0, cy, e) - Math.sin(k * PI) * H * 0.05;
+    if (k < 1) continue;
+    o.done = true;
+    const R = Math.min(W, H) * WP.radius; let depth = 18;
+    if (person) {
+      depth = 5; const n = nearestBody(cx, cy, R);
+      if (n) personDamage({ p: n.p, head: false }, Math.round(lerp(WP.body, WP.edge, n.d / R)) * (o.od ? 2 : 1), n.d ? n.p.cx : cx, n.d ? n.p.cy : cy, { big: n.d < R * 0.25, blast: true, tag: n.d ? '' : '정중앙!' });
+    } else { let bd = R * 1.6; for (const e2 of G.enemies) { if (!e2.alive || !e2.on || e2.state === 'spawn') continue; const d = Math.hypot(e2.sx - cx, e2.sy - cy) - e2.sr; if (d < bd) { bd = d; depth = e2.d; } } }
+    const w = unproject(cx, cy, depth);
+    G.wells.push({ ...w, a: Math.atan2(w.x, w.z), p: Math.atan2(w.y, Math.hypot(w.x, w.z)), d: depth, t: 0, life: person ? 0.75 : 1.5, tick: 0, od: o.od, person, seed: o.seed });
+    Sfx.well(person ? 0.7 : 1.4); boom(cx - W * 0.2, cy - H * 0.13, '콰직—!', 60, { col: '#b46bff', hot: '#fff', life: 0.8, jit: 4 });
+    G.shake = Math.max(G.shake, 10); G.punch = Math.max(G.punch, 0.5); vib([20, 20, 50]);
+  }
+  G.orbs = G.orbs.filter(o => !o.done);
+  for (const w of G.wells) {
+    w.t += dt; if (w.person) continue;
+    const R = w.d * 0.34, near = e => Math.hypot(e.x - w.x, e.y - w.y, e.z - w.z) < R + e.T.size * 0.6;
+    // everything small is dragged in and cannot attack; shots flying past are swallowed
+    for (const e of G.enemies) if (e.alive && !e.T.boss && e.state !== 'spawn' && near(e)) {
+      e.a += wrapA(w.a - e.a) * Math.min(1, dt * 4); e.baseP += (w.p - e.baseP) * Math.min(1, dt * 4); e.d = damp(e.d, w.d, 4, dt); e.stun = 0.3;
+    }
+    for (const b of G.bolts) if (b.alive && Math.hypot(b.x - w.x, b.y - w.y, b.z - w.z) < R * 0.7) killBolt(b);
+    const m = w.od ? 3 : 1, end = w.t >= w.life; w.tick -= dt;
+    if (w.tick <= 0 || end) {
+      w.tick = 0.16;
+      for (const e of G.enemies) if (e.alive && e.state !== 'spawn' && near(e)) hitEnemy(e, e.sx + rand(-0.6, 0.6) * e.sr, e.sy + rand(-0.6, 0.6) * e.sr, (end ? WP.pveDmg : 0.4) * m, !end);
+      if (end) { blastFx(w, 2.4, w.od); Sfx.explode(0.8); G.shake = Math.max(G.shake, 14); }
+    }
+  }
+  G.wells = G.wells.filter(w => w.t < w.life);
+}
+// ---- RB-5: a saw blade. out -> (cut) -> loop -> second cut on a person, or hop from alien to alien -> back to the gun
+function launchDisc(WP, od, person) {
+  shotFx(od);
+  const m = gun.out.muzzle, side = G.shotN % 2 ? 1 : -1;
+  G.discs.push({ x: m.x, y: m.y, ax: m.x, ay: m.y, t: 0, life: WP.flight, ph: 'out', n: 0, od, side, rot: 0, trail: [], cut: new Set() });
+  if (!person) view.pitch += 0.003;
+}
+function updateDiscs(dt) {
+  if (!G.discs.length) return;
+  const WP = WPN.disc, person = G.kind !== 'pve', cx = W / 2, cy = H / 2, m = gun.out.muzzle;
+  const leg = (d, ph, life, tgt) => { d.ph = ph; d.ax = d.x; d.ay = d.y; d.t = 0; d.life = life; d.tgt = tgt || null; };
+  const cutFx = d => { impactFx(d.x, d.y, 'disc', d.od, 1); Sfx.discHit(d.n); G.shake = Math.max(G.shake, 7); G.punch = Math.max(G.punch, 0.25); };
+  for (const d of G.discs) {
+    d.t += dt; d.rot += dt * 26 * d.side; const k = Math.min(1, d.t / d.life);
+    let tx = cx, ty = cy, bow = 0;
+    if (d.ph === 'home') { tx = m.x; ty = m.y; bow = 0.1; }
+    else if (d.ph === 'loop') { const p = d.tgt && G.persons.find(q => q.id === d.tgt.id); if (p) { d.tgt = p; tx = p.cx; ty = p.cy; } const a = k * TAU * d.side - PI / 2, R = Math.min(W, H) * 0.3 * Math.sin(k * PI); d.x = lerp(d.ax, tx, k) + Math.cos(a) * R; d.y = lerp(d.ay, ty, k) + Math.sin(a) * R * 0.55; }
+    else if (d.ph === 'hop' && d.tgt) { tx = d.tgt.sx; ty = d.tgt.sy; bow = 0.16; }
+    if (d.ph !== 'loop') { const b = Math.sin(k * PI) * bow * W * d.side; d.x = lerp(d.ax, tx, k) + b * 0.4; d.y = lerp(d.ay, ty, k) - Math.abs(b); }
+    d.trail.push(d.x, d.y); if (d.trail.length > 20) d.trail.splice(0, 2);
+    if (k < 1) continue;
+    if (d.ph === 'home') { d.done = true; if (canShoot()) Sfx.discCatch(); continue; }
+    if (person) {
+      if (d.ph === 'out') {
+        let h = hitPerson(d.x, d.y); if (!h) { const n = nearestBody(d.x, d.y, 12); if (n) h = { p: n.p, head: false }; }
+        if (h && seen(h.p)) { d.n++; cutFx(d); personDamage(h, (h.head ? WP.head : WP.body) * (d.od ? 2 : 1), d.x, d.y, {}); leg(d, 'loop', WP.flight * 1.5, h.p); } else leg(d, 'home', 0.3);
+      } else {
+        const n = nearestBody(cx, cy, Math.min(W, H) * WP.lockR);
+        if (n) { d.n++; cutFx(d); personDamage({ p: n.p, head: false }, WP.back * (d.od ? 2 : 1), d.x, d.y, { tag: '되돌아 베기!' }); }
+        leg(d, 'home', 0.3);
+      }
+      continue;
+    }
+    let o = null;
+    if (d.ph === 'out') { const t = pveTargetsAt(d.x, d.y, d.od ? 1.6 : 1.3, false)[0]; o = t && t.o; } else if (d.tgt && d.tgt.alive && d.tgt.on) o = d.tgt;
+    if (o) { d.n++; d.last = o; cutFx(d); if (o.T) { d.cut.add(o); hitEnemy(o, d.x, d.y, WP.pveDmg * (d.od ? 3 : 1) * 0.9 ** (d.n - 1)); } else killBolt(o); }
+    // next victim: nearest one not cut yet; a lone alien is cut twice
+    let nx = null, nd = Math.min(W, H) * 0.75;
+    if (d.n && d.n < WP.bounce) for (const q of [...G.bolts, ...G.enemies]) { if (!q.alive || !q.on || q.state === 'spawn' || d.cut.has(q)) continue; const l = Math.hypot(q.sx - d.x, q.sy - d.y); if (l < nd) { nd = l; nx = q; } }
+    if (!nx && d.n === 1 && d.last && d.last.T && d.last.alive) nx = d.last;
+    if (nx) leg(d, 'hop', nx === d.last ? 0.3 : 0.15, nx); else leg(d, 'home', 0.3);
+  }
+  G.discs = G.discs.filter(d => !d.done);
+}
 function blastFx(p, s, od) {
   burst(p.x, p.y, p.z, 26, { kind: 'spark', speed: [s * 3, s * 12], life: [0.2, 0.6], size: [0.04, 0.1], rgb: '255,210,140', drag: 2, grav: -6 });
   burst(p.x, p.y, p.z, 8, { kind: 'smoke', speed: [s * 0.5, s * 2], life: [0.6, 1.2], size: [s * 0.8, s * 1.6], rgb: '70,60,60', drag: 1.5, up: 0.4 });
@@ -698,6 +892,9 @@ const CUES = {
   rail: [[0.05, () => { Sfx.servo(true); Sfx.steam(0.4); }], [0.54, () => Sfx.crackle(0.3)], [0.6, () => Sfx.riser(0.26)], [0.68, () => Sfx.servo(false)]],
   shotgun: [[0.46, () => Sfx.whoosh(1)], [0.58, () => Sfx.whoosh(0.7)], [0.72, () => { Sfx.clank(0); vib(12); }], [0.76, () => Sfx.clank(1)]],
   arc: [[0.02, () => Sfx.whoosh(0.5)], [0.54, () => Sfx.crackle(0.35)], [0.6, () => Sfx.riser(0.28)], [0.68, () => { Sfx.crackle(0.25); vib([6, 20, 6, 20, 6]); }]],
+  gatling: [[0.04, () => { Sfx.servo(true); Sfx.steam(0.5); }], [0.5, () => Sfx.whoosh(0.7)], [0.6, () => Sfx.ratchet(0.34)], [0.66, () => { Sfx.riser(0.34); vib([6, 14, 6, 12, 6, 10, 6, 8, 6]); }]],
+  gravity: [[0.03, () => { Sfx.servo(true); Sfx.whoosh(0.5); }], [0.5, () => Sfx.riser(0.2)], [0.6, () => { Sfx.crackle(0.3); vib([8, 24, 12, 18, 18]); }], [0.72, () => Sfx.servo(false)]],
+  disc: [[0.05, () => Sfx.whoosh(0.6)], [0.5, () => Sfx.whoosh(0.8)], [0.6, () => { Sfx.ratchet(0.2); vib([5, 12, 5, 12, 5]); }], [0.7, () => Sfx.discThrow()]],
   swarm: [[0.05, () => Sfx.servo(true)], ...[0, 1, 2, 3, 4, 5].map(i => [0.515 + i * 0.045, () => { Sfx.ram(i); vib(9); G.shake = Math.max(G.shake, 3); }])],
 };
 function updateReload(dt) {
@@ -729,9 +926,16 @@ const reloadBusy = () => G.rl >= 0 && G.rl < RL.ready;
 function hitEnemy(e, sx, sy, dmg, soft = false) {
   const T = e.T;
   const dd = Math.hypot(sx - e.sx, sy - e.sy) / Math.max(1, e.sr);
+  if (T.item) { if (e.alive) openSupply(e); return; }
   const crit = e.shield <= 0 && dd < 0.38;
-  const d = dmg * (crit ? 2 : 1);
+  let d = dmg * (crit ? 2 : 1);
   const wp = unproject(sx, sy, Math.max(2, e.sz - T.size * 0.7));
+  const shut = T.boss && e.shield <= 0 && !e.open, gd = shut ? null : guardOf(e);
+  if (shut || gd) {
+    e.shieldFlash = 1; if (!(G.realT - (e.denyT ?? -9) < 0.5)) { e.denyT = G.realT; addText(wp.x, wp.y + 0.4, wp.z, shut ? (T.twin ? '눈 감았다! 반대쪽!' : '고리핵부터!') : '수호체부터!', '#ffd91a', 20, 0.8); Sfx.shield(); G.rings.push({ x: wp.x, y: wp.y, z: wp.z, r0: 0.1, r1: T.size * 1.2, t: 0, life: 0.4, rgb: '255,196,20', w: 3, hex: true, rot: rand(0, TAU) }); }
+    if (shut) { G.hits++; sparks(wp, '255,200,90', soft ? 2 : 6, 8); return; }
+    d *= 0.2;
+  }
   G.hits++; if (!soft || Math.random() < 0.3) addCombo();
   G.score += Math.round(10 * (1 + G.combo * 0.1) * (soft ? 0.5 : 1));
   gainOd(soft ? 0.7 : 2.2);
@@ -748,17 +952,18 @@ function hitEnemy(e, sx, sy, dmg, soft = false) {
       Sfx.shieldBreak(); boom(e.sx, e.sy, '쨍그랑!!', 58, { col: '#ffc21a', hot: '#fff', life: 0.7 });
       G.shake = Math.max(G.shake, 10); G.flash = 0.25; G.flashRGB = [255, 150, 40];
       addText(e.x, e.y + T.size * 1.6, e.z, '방벽 파괴!', '#ffb21a', 22, 1.1);
-      if (e.type === 'boss') { alertText('코어 노출! 쏴라!', '#ff2050'); D.bossState.textContent = '코어 노출 — 지금 쏴라!'; }
+      if (T.boss) { alertText('코어 노출! 쏴라!', '#ff2050'); D.bossState.textContent = '코어 노출 — 지금 쏴라!'; }
       gainOd(8);
     }
   } else {
-    e.hp -= d; e.hitFlash = 1;
+    e.hp -= d; e.hitFlash = 1; if (e.mate) e.mate.hp = e.hp;
     sparks(wp, soft ? '170,180,255' : crit ? '255,230,120' : '200,240,255', soft ? 4 : crit ? 18 : 10, crit ? 16 : 12);
     if (!soft || Math.random() < 0.4) addText(wp.x + rand(-0.4, 0.4), wp.y + 0.3, wp.z, (crit ? '치명타 ' : '') + Math.round(d * 37), crit ? '#ffcf3a' : soft ? '#b8c0ff' : '#ffffff', soft ? 12 : crit ? 22 : 15, 0.5);
     if (!soft) Sfx.hit(crit);
     G.hitMarker = 0.14; G.hitCrit = crit;
     if (crit) vib(8);
     if (e.hp <= 0) { kill(e); return; }
+    if (T.blink && e.state !== 'spawn' && (!soft || Math.random() < 0.12)) blink(e);
   }
   if (e.state === 'charge') {
     e.interrupt += d;
@@ -770,28 +975,56 @@ function hitEnemy(e, sx, sy, dmg, soft = false) {
   }
 }
 
+// a phantom slips away to another spot
+function blink(e) {
+  G.portals.push({ x: e.x, y: e.y, z: e.z, t: 0, life: 0.4, size: e.T.size * 1.2 });
+  e.a += rand(0.35, 0.75) * (Math.random() < 0.5 ? -1 : 1); e.baseP = clamp(e.baseP + rand(-0.2, 0.2), -0.1, 0.35); e.blinkT = rand(2.6, 4.2);
+  posOf(e); G.portals.push({ x: e.x, y: e.y, z: e.z, t: 0, life: 0.4, size: e.T.size * 1.2 });
+  if (e.state === 'charge') { e.state = 'hover'; e.st = 0; e.cd = rand(0.8, 1.6); }
+  if (e.on) boom(e.sx, e.sy - e.sr, '슉!', 34, { col: '#c9a0ff', life: 0.4 }); Sfx.whoosh(0.8);
+}
+function openSupply(e) {
+  e.alive = false; const k = e.T.item, c = e.T.rgb.join(',');
+  burst(e.x, e.y, e.z, 26, { kind: 'hex', speed: [3, 12], life: [0.4, 0.9], size: [0.15, 0.3], rgb: c, drag: 1.6 });
+  G.rings.push({ x: e.x, y: e.y, z: e.z, r0: 0.4, r1: 7, t: 0, life: 0.5, rgb: c, w: 6 }); G.flash = Math.max(G.flash, 0.3); G.flashRGB = e.T.rgb;
+  Sfx.lockOn(); Sfx.ui(1800); vib([15, 25, 30]);
+  if (k === 'heal') { G.hp = Math.min(100, G.hp + 30); alertText('체력 +30!', '#7dff2e'); }
+  else if (k === 'limit') { if (G.odActive) { G.odT = Math.min(G.odMax, G.odT + 3); } else gainOd(60); alertText('한계 돌파 게이지 충전!', '#ff2050'); }
+  else {
+    alertText('전멸 폭탄!!', '#3ce8ff'); Sfx.bigExplode(); G.shake = 30; G.flash = 0.9; G.hitstop = 0.12; G.bolts.length = 0; boom(W * 0.5, H * 0.32, '콰아아앙!!', 86, { col: '#3ce8ff', hot: '#fff', life: 1.1, jit: 4 });
+    for (const o of [...G.enemies]) if (o.alive && !o.T.item && o.state !== 'spawn') { if (o.T.boss) { if (bossOpen(o)) hitEnemy(o, o.sx + o.sr, o.sy, 12); } else { o.hp -= 9; o.shield = 0; if (o.hp <= 0) kill(o); else o.hitFlash = 1; } }
+  }
+}
 function kill(e) {
+  if (!e.alive) return;
   e.alive = false;
-  const big = e.type === 'boss';
+  const big = !!e.T.boss;
   const gain = Math.round(e.T.score * (1 + G.combo * 0.05));
   G.score += gain; G.kills++;
-  gainOd(big ? 0 : 12);
+  gainOd(big ? 0 : e.type === 'mite' ? 4 : 12);
   explosion(e, big); boom(e.sx, e.sy - e.sr * 0.6, big ? '콰아아앙!!!' : '콰앙!', big ? 90 : 52, { col: '#ff3a1a', hot: '#ffd91a', life: big ? 1.6 : 0.7, jit: 3 });
   addText(e.x, e.y + e.T.size, e.z, big ? '목표 격파!!' : '격파!', big ? '#ff2050' : '#ff7a00', big ? 34 : 22, 1.4);
   addText(e.x, e.y + e.T.size - 1.6, e.z, '+' + gain, '#ffffff', big ? 26 : 18, 1.4);
+  if (e.type === 'splitter') { boom(e.sx, e.sy + e.sr, '쩌억!', 46, { col: '#7dff2e' }); for (let i = 0; i < 3; i++) spawn('mite', { a: e.a + (i - 1) * 0.16, p: clamp(e.p + rand(-0.08, 0.14), -0.1, 0.4), d: e.d }); }
+  if (e.T.aura) { alertText('수호체 격파! 보호막 해제!', '#ffd91a'); G.hitstop = 0.06; }
+  if (e.host && e.host.alive && !nodesOf(e.host).length) {
+    e.host.open = true; e.host.openT = 10; alertText('코어 노출! 쏴라!', '#ff2050'); D.bossState.textContent = '코어 노출 — 지금 쏴라!'; Sfx.shieldBreak(); G.flash = 0.4; G.flashRGB = [190, 140, 255]; G.shake = 18;
+  }
   if (big) {
     Sfx.bigExplode(); G.slowmo = 2.2; G.hitstop = 0.15; vib([80, 40, 160]);
     for (const o of G.enemies) if (o !== e && o.alive) { o.alive = false; explosion(o); }
     G.bolts.length = 0;
     D.bossBar.classList.add('hidden');
-    G.endAt = 3.6; G.endWin = true; G.ended = true;
+    if (CHAPTERS[G.ch].endless) { G.boss = null; G.waveQueue.length = 0; G.slowmo = 1.2; }
+    else { G.endAt = 3.6; G.endWin = true; G.ended = true; }
   } else {
-    Sfx.explode(e.type === 'crystal' ? 1 : 0.5); G.hitstop = 0.045; vib(25);
+    Sfx.explode(e.T.size > 2 ? 1 : 0.5); G.hitstop = 0.045; vib(25);
   }
 }
 
 function hurt(dmg, srcX, srcY) {
   if (G.ended) return;
+  if (G.kind === 'pve') dmg = Math.round(dmg * G.dif.dmg);
   G.hp = Math.max(0, G.hp - dmg);
   G.hurtFlash = 1; G.shake = Math.max(G.shake, 10 + dmg); G.combo = 0; G.comboT = 0;
   D.combo.classList.remove('on');
@@ -833,39 +1066,63 @@ function updateEnemy(e, dt) {
   e.shieldFlash = Math.max(0, e.shieldFlash - dt * 4);
   e.rx += e.spinX * dt * (e.state === 'charge' ? 3 : 1);
   e.ry += e.spinY * dt * (e.state === 'charge' ? 4 : 1) * (e.phase2 ? 2 : 1);
-  e.d = damp(e.d, e.targetD, T.approach, dt);
-  e.a += Math.sin(e.t * 0.9 + e.phase) * e.strafe * dt * (e.state === 'charge' ? 0.2 : 1);
+  if (e.stun > 0) { e.stun -= dt; e.st = 0; if (e.state !== 'hover') { e.state = 'hover'; e.cd = 1; } posOf(e); return; }      // caught in a singularity
+  if (T.item) { e.a += e.drift * dt; e.d = damp(e.d, e.targetD, T.approach, dt); e.p = e.baseP + Math.sin(e.t * 1.6) * 0.05; posOf(e); if (e.state === 'spawn' && e.st > 0.5) e.state = 'hover'; if (e.t > 12) { e.alive = false; if (e.on) boom(e.sx, e.sy, '놓쳤다…', 30, { col: '#fff', life: 0.6 }); } return; }
+  if (e.host) {
+    // node riding the ring of its boss
+    const b = e.host, q = e.slot + b.t * (b.phase2 ? 0.75 : 0.45); e.d = b.d - 3; e.a = b.a + Math.cos(q) * 0.33; e.baseP = b.p + Math.sin(q) * 0.24;
+  } else if (e.state !== 'rush') e.d = damp(e.d, e.targetD, T.approach, dt);
+  if (T.twin) { const q = e.t * 0.55; e.a = e.anchor + Math.cos(q) * 0.3 * e.side; e.baseP = 0.17 + Math.sin(q * 1.3) * 0.12 * e.side; }
+  else if (!e.host) e.a += Math.sin(e.t * 0.9 + e.phase) * e.strafe * dt * (e.state === 'charge' ? 0.2 : 1);
   e.p = e.baseP + Math.sin(e.t * 0.7 + e.phase) * 0.06;
   posOf(e);
 
   if (e.state === 'spawn') { if (e.st > 0.9) { e.state = 'hover'; e.st = 0; } return; }
-  if (e.state === 'hover') {
+  if (T.blink) { e.blinkT -= dt; if (e.blinkT <= 0) blink(e); }
+  if (e.state === 'rush') {
+    // homing dive, faster and faster
+    e.d -= (4 + e.st * 4.5) * dt; e.baseP = damp(e.baseP, 0.02, 1.5, dt);
+    if (e.st % 0.4 < dt) Sfx.lockTick(Math.min(5, e.st / 0.4 | 0));
+    if (e.d < 2.4) { e.alive = false; explosion(e); Sfx.explode(1); project(e.x, e.y, e.z); hurt(T.dmg, PJ.x, PJ.y); G.flash = 0.6; G.flashRGB = [255, 120, 20]; }
+    return;
+  }
+  if (e.state === 'hover' && T.attack !== 'none') {
     e.cd -= dt;
-    if (e.cd <= 0 && e.d < e.targetD + 6) {
+    if (e.cd <= 0 && e.d < e.targetD + 6 && T.attack === 'rush') { e.state = 'rush'; e.st = 0; if (e.on) boom(e.sx, e.sy - e.sr, '돌진!!', 40, { col: '#ff7a00', hot: '#ffd91a', life: 0.6 }); Sfx.charge(0.8); }
+    else if (e.cd <= 0 && e.d < e.targetD + 6) {
       e.state = 'charge'; e.st = 0; e.interrupt = 0;
       if (T.attack !== 'bolt' || Math.random() < 0.3) Sfx.charge(T.charge);
-      if (e.type === 'boss') { e.volley = Math.random() < (e.phase2 ? 0.55 : 0.4) ? 1 : 0; }
+      if (T.boss) { e.volley = T.twin && !e.open ? 1 : Math.random() < (e.phase2 ? 0.55 : 0.4) ? 1 : 0; }
     }
   } else if (e.state === 'charge') {
-    const ct = e.type === 'boss' ? (e.volley ? 1.4 : T.charge * (e.phase2 ? 0.8 : 1)) : T.charge;
+    const ct = T.boss ? (e.volley ? 1.4 : T.charge * (e.phase2 ? 0.8 : 1)) : T.charge;
     if (e.st >= ct) {
       e.state = 'hover'; e.st = 0; e.cd = rand(T.cd[0], T.cd[1]) * (e.phase2 ? 0.75 : 1);
-      if (T.attack === 'bolt') shootBolt(e, 1);
+      if (T.attack === 'bolt') { shootBolt(e, 1); if (T.twice) setTimeout(() => e.alive && G.mode === 'play' && shootBolt(e, 1, 1), 220); }
       else if (T.attack === 'beam') enemyBeam(e, T.dmg);
-      else if (e.volley) { for (let i = 0; i < (e.phase2 ? 7 : 5); i++) setTimeout(() => e.alive && shootBolt(e, 0.85, i), i * 140); }
+      else if (e.volley) { for (let i = 0; i < (T.twin ? 3 : 5) + (e.phase2 ? 2 : 0); i++) setTimeout(() => e.alive && G.mode === 'play' && shootBolt(e, 0.85, i), i * 140); }
       else enemyBeam(e, T.dmg);
     }
   }
-  if (e.type === 'boss') {
+  if (T.twin && G.boss === e) {
+    // the eyes swap sides
+    e.swapT = (e.swapT ?? 5) - dt;
+    if (e.swapT <= 0) { e.swapT = e.phase2 ? 3 : 4.4; e.open = !e.open; e.mate.open = !e.open; const o = e.open ? e : e.mate; if (o.on) boom(o.sx, o.sy - o.sr * 1.4, '번쩍!', 46, { col: '#ff1f45', hot: '#fff', life: 0.6 }); Sfx.interrupt(); }
+  }
+  if (T.nodes && e.open) {
+    e.openT -= dt; if (e.openT <= 0) { growNodes(e); alertText('고리핵 재생!', '#c9a0ff'); D.bossState.textContent = '고리핵 작동 중'; Sfx.alarm(2); }
+  }
+  if (T.boss) {
     if (!e.phase2 && e.shield <= 0 && e.hp < e.maxHp * 0.5) {
-      e.phase2 = true; alertText('폭주한다!!', '#ff2050'); Sfx.alarm(3); G.shake = 20;
+      e.phase2 = true; if (e.mate) e.mate.phase2 = true; alertText('폭주한다!!', '#ff2050'); Sfx.alarm(3); G.shake = 20;
       D.bossState.textContent = '폭주 상태';
     }
+    if (e.mate && G.boss !== e) return;
     e.summonT = (e.summonT ?? 6) - dt;
     if (e.summonT <= 0) {
       e.summonT = e.phase2 ? 6 : 8.5;
-      const n = G.enemies.filter(o => o.alive && o.type === 'drone').length;
-      for (let i = n; i < (e.phase2 ? 4 : 3); i++) spawn('drone', { a: e.a + rand(-0.6, 0.6), d: e.d });
+      const add = T.twin ? 'bomber' : T.nodes ? (e.phase2 ? 'bomber' : 'phantom') : 'drone', most = add === 'drone' ? 3 : 2, n = G.enemies.filter(o => o.alive && o.type === add).length;
+      for (let i = n; i < most + (e.phase2 ? 1 : 0); i++) spawn(add, { a: e.a + rand(-0.6, 0.6), d: e.d });
     }
   }
 }
@@ -876,7 +1133,7 @@ function shootBolt(e, speedMul = 1, idx = 0) {
   const sp = rand(9, 12) * speedMul;
   // aim a little off-axis so bolts curve in from different directions
   const off = (idx % 2 ? 1 : -1) * idx * 0.04;
-  G.bolts.push({ x: ox, y: oy, z: oz, vx: -ox / l * sp + off * sp, vy: -oy / l * sp, vz: -oz / l * sp, t: 0, alive: true, size: 0.55, sx: 0, sy: 0, sz: 0, sr: 0, on: false, dmg: e.type === 'boss' ? 8 : e.T.dmg, trail: [] });
+  G.bolts.push({ x: ox, y: oy, z: oz, vx: -ox / l * sp + off * sp, vy: -oy / l * sp, vz: -oz / l * sp, t: 0, alive: true, size: 0.55, sx: 0, sy: 0, sz: 0, sr: 0, on: false, dmg: e.T.boss ? 8 : e.T.dmg, trail: [] });
   Sfx.enemyShot(); if (e.on) boom(e.sx, e.sy + e.sr * 1.6, '피융!', 24, { col: '#ff5a1a', life: 0.35 });
 }
 function enemyBeam(e, dmg) {
@@ -940,9 +1197,9 @@ function update(dt) {
   G.rlFlash = Math.max(0, G.rlFlash - dt * 1.4);
   updateLock(dt);
   updateTrigger(dt);
-  updateMissiles(dt);
+  updateMissiles(dt); updateOrbs(dt); updateDiscs(dt);
   G.recoil = damp(G.recoil, 0, 16, dt);
-  G.gunFlash = Math.max(0, G.gunFlash - dt * (weapon().fx === 'pulse' || weapon().fx === 'arc' ? 20 : 9));
+  G.gunFlash = Math.max(0, G.gunFlash - dt * (['pulse', 'arc', 'slug'].includes(weapon().fx) ? 20 : 9));
   G.punch = damp(G.punch, 0, 11, dt); G.speed = Math.max(0, G.speed - dt * 4.5);
   if (G.mz) { G.mz.t += dt; if (G.mz.t >= G.mz.life) G.mz = null; }
   if (G.ifx.length) { for (const f of G.ifx) f.t += dt; G.ifx = G.ifx.filter(f => f.t < f.life); }
@@ -959,10 +1216,12 @@ function update(dt) {
   // ---- waves
   else if (G.waveActive && !G.ended) {
     G.waveT += wdt;
-    while (G.waveQueue.length && G.waveQueue[0].t <= G.waveT) spawn(G.waveQueue.shift().type);
-    if (!G.waveQueue.length && !G.enemies.some(e => e.alive)) {
-      G.waveActive = false;
-      if (G.wave < WAVES.length - 1) {
+    const alive = G.enemies.filter(e => e.alive && !e.T.item).length;
+    while (G.waveQueue.length && G.waveQueue[0].t <= G.waveT && (alive < 9 || TYPES[G.waveQueue[0].type].item)) spawn(G.waveQueue.shift().type);
+    if (!G.waveQueue.some(q => !TYPES[q.type].item) && !G.enemies.some(e => e.alive && !e.T.item) && G.waveT > 1) {
+      G.waveActive = false; G.waveQueue.length = 0;
+      const C = CHAPTERS[G.ch]; if (C.endless) { const b = pveBest(); if (G.wave + 1 > b.e) { b.e = G.wave + 1; localStorage.setItem('yg-pve', JSON.stringify(b)); } }
+      if (C.endless || G.wave < C.waves.length - 1) {
         G.betweenT = 1.6;
         alertText('전원 격파!!', '#8cff3a');
         G.hp = Math.min(100, G.hp + 15);
@@ -1093,7 +1352,7 @@ function updateHud() {
   } else if (G.boss) {
     const b = G.boss;
     D.bossHp.style.width = Math.max(0, b.hp / b.maxHp * 100) + '%';
-    D.bossShield.style.width = Math.max(0, b.shield / b.maxShield * 100) + '%';
+    D.bossShield.style.width = (b.maxShield ? Math.max(0, b.shield / b.maxShield * 100) : 0) + '%';
   }
 }
 
@@ -1129,7 +1388,7 @@ function render(dt) {
   drawPillars();
   drawEnemyBeams();
   drawTracers();
-  drawMissiles();
+  drawMissiles(); drawOrbs(); drawDiscs();
   drawImpacts();
   drawTexts();
   ctx.restore();
@@ -1144,7 +1403,7 @@ function render(dt) {
   gun.draw(ctx, W, H, {
     aim: G.aimBlend, recoil: G.recoil, swayX: G.sway.x, swayY: G.sway.y,
     od: G.odActive, flash: G.gunFlash, flashRGB: G.odActive ? [255, 60, 60] : weapon().rgb, t: G.realT,
-    holster: G.duel ? G.holster : 0, twirl: G.duel ? G.twirl : 0, charge: G.charge, arc: G.arc.on ? (G.arc.tgt ? 1 : 0.5) : 0, since: G.t - G.lastShot, shot: G.shotN, shotK: G.shotK,
+    holster: G.duel ? G.holster : 0, twirl: G.duel ? G.twirl : 0, charge: G.charge, spin: G.spin, arc: G.arc.on ? (G.arc.tgt ? 1 : 0.5) : 0, since: G.t - G.lastShot, shot: G.shotN, shotK: G.shotK,
     ready: clamp(1 - G.fireCd / (G.odActive ? weapon().cdOd : weapon().cd), 0, 1),
     ammo: G.ammo, mag: weapon().mag, rl: G.rl, env: G.sim ? bg : cam, dt: Math.min(0.05, dt), q: Q.L, busy: toonNew,
   });
@@ -1351,12 +1610,27 @@ function drawEnemies() {
 }
 
 // alien solids: flat facets, ink edges, screentone in the shade and one staring eye
+// supply capsule: a crate under a little parachute
+function drawSupply(e) {
+  const T = e.T, c = `rgb(${T.rgb})`, r = e.sr * 1.15, x = e.sx, y = e.sy, sw = Math.sin(e.t * 2.4) * 0.12, tick = K.twos(G.realT);
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; K.burstPath(ctx, x, y, r * 2.2, { n: 16, inner: 0.78, seed: tick, jag: 0.2 }); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fill();
+  ctx.translate(x, y); ctx.rotate(sw);
+  ctx.beginPath(); for (const q of [-1, -0.35, 0.35, 1]) { ctx.moveTo(q * r * 0.7, -r * 0.7); ctx.lineTo(q * r * 1.5, -r * 2.1); } ctx.strokeStyle = K.INK; ctx.lineWidth = Math.max(1.6, r * 0.07); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, -r * 2.1, r * 1.6, PI, 0); for (let i = 3; i >= 0; i--) ctx.quadraticCurveTo((-1.6 + i * 0.8 + 0.4) * r, -r * 2.5, (-1.6 + i * 0.8) * r, -r * 2.1); ctx.closePath(); K.inkFill(ctx, c, Math.max(2, r * 0.1));
+  ctx.beginPath(); ctx.ellipse(0, -r * 2.5, r * 0.5, r * 1.1, 0, PI, 0); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.beginPath(); ctx.rect(-r * 0.85, -r * 0.75, r * 1.7, r * 1.6); K.inkFill(ctx, '#fff7e2', Math.max(2.4, r * 0.14)); ctx.fillStyle = c; ctx.fillRect(-r * 0.85, r * 0.45, r * 1.7, r * 0.4);
+  ctx.beginPath(); const s = r * 0.42;
+  if (T.item === 'heal') { ctx.rect(-s * 0.35, -s * 1.35, s * 0.7, s * 2); ctx.rect(-s, -s * 0.7, s * 2, s * 0.7); } else if (T.item === 'limit') { ctx.moveTo(s * 0.3, -s * 1.5); ctx.lineTo(-s * 0.9, 0); ctx.lineTo(-s * 0.05, 0); ctx.lineTo(-s * 0.4, s); ctx.lineTo(s * 0.9, -s * 0.5); ctx.lineTo(s * 0.05, -s * 0.5); ctx.closePath(); } else { ctx.arc(0, -s * 0.2, s * 0.85, 0, TAU); ctx.rect(s * 0.3, -s * 1.5, s * 0.35, s * 0.7); }
+  ctx.fillStyle = c; ctx.fill(); ctx.restore();
+  K.tag(ctx, T.name, x, y + r * 1.4 + 8, { size: 13, col: K.INK, bg: tick % 6 < 3 ? '#7dff2e' : '#fff', edge: K.INK, align: 'center' });
+}
 function drawEnemy(e) {
+  if (e.T.item) { drawSupply(e); return; }
   const T = e.T, M = MODELS[T.model], tick = K.twos(G.realT);
   const spawnK = e.state === 'spawn' ? clamp(e.st / 0.9, 0, 1) : 1;
   const sz = T.size * (e.state === 'spawn' ? easeOutBack(spawnK) : 1) * (1 + e.hitFlash * 0.1);
   const crx = Math.cos(e.rx), srx = Math.sin(e.rx), cry = Math.cos(e.ry), sry = Math.sin(e.ry);
-  const charging = e.state === 'charge';
+  const charging = e.state === 'charge' || e.state === 'rush';
   VP.length = 0;
   const wv = [];
   for (const v of M.v) {
@@ -1368,7 +1642,11 @@ function drawEnemy(e) {
   }
   if (VP.some(p => !p.ok)) return;
   ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  const boss = e.type === 'boss', rgb = T.rgb.join(','), sr = e.sr;
+  const boss = !!T.boss, rgb = T.rgb.join(','), sr = e.sr, gd = guardOf(e);
+  if (T.blink && !charging) ctx.globalAlpha = 0.34 + 0.6 * e.hitFlash;
+  // a guard's tether, and nodes strung to their core
+  const tie = gd || (e.host && e.host.alive ? e.host : null);
+  if (tie && project(tie.x, tie.y, tie.z)) { const X = PJ.x, Y = PJ.y; ctx.setLineDash([12, 8]); ctx.lineDashOffset = -G.realT * 60; ctx.beginPath(); ctx.moveTo(X, Y); ctx.quadraticCurveTo((X + e.sx) / 2, (Y + e.sy) / 2 + 26, e.sx, e.sy); ctx.strokeStyle = K.INK; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = gd ? '#ffc21a' : '#3ce8ff'; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]); }
 
   // about to shoot: ragged red burst behind the body, growing with the charge
   if (charging) {
@@ -1385,7 +1663,7 @@ function drawEnemy(e) {
     }
     ink(e.phase2 ? '#ff1f45' : k === 1 ? '#ffa31a' : '#c9b4ff', Math.max(2.5, sr * 0.07), Math.max(1.6, sr * 0.025));
   };
-  if (boss) for (let k = 0; k < 3; k++) ringPath(k, false);
+  if (T.rings) for (let k = 0; k < 3; k++) ringPath(k, false);
 
   const faces = M.f.map(f => {
     const a = wv[f[0]], b = wv[f[1]], c = wv[f[2]];
@@ -1398,7 +1676,7 @@ function drawEnemy(e) {
   }).sort((a, b) => b.z - a.z);
   const path = f => { ctx.moveTo(VP[f[0]].x, VP[f[0]].y); for (let i = 1; i < f.length; i++) ctx.lineTo(VP[f[i]].x, VP[f[i]].y); ctx.closePath(); };
   ctx.beginPath(); for (const F of faces) path(F.f); ctx.strokeStyle = K.INK; ctx.lineWidth = Math.max(5, sr * 0.14); ctx.stroke();
-  const flash = e.hitFlash > 0.45, dark = [];
+  const flash = e.hitFlash > 0.45 || (e.state === 'rush' && e.st * (2 + e.st * 2) % 1 < 0.4);
   for (const F of faces) {
     ctx.beginPath(); path(F.f);
     ctx.fillStyle = flash ? '#fff' : F.lit > 0.55 ? flatC(rgb, 0.5) : F.lit > 0.05 ? flatC(rgb) : flatC(rgb, -0.5);
@@ -1406,10 +1684,10 @@ function drawEnemy(e) {
     ctx.strokeStyle = K.INK; ctx.lineWidth = Math.max(1.6, sr * 0.035); ctx.stroke();
   }
   // the eye: looks straight at you, slit narrows while it charges
-  const er = sr * (boss ? 0.36 : 0.34) * (charging ? 1.25 + 0.1 * (tick % 2) : 1), exposed = !boss || e.shield <= 0;
+  const er = sr * (boss ? 0.36 : 0.34) * (charging ? 1.25 + 0.1 * (tick % 2) : 1), exposed = bossOpen(e);
   if (er > 3) {
-    ctx.beginPath(); ctx.ellipse(e.sx, e.sy, er * 1.25, er * (flash ? 0.2 : 0.86), 0, 0, TAU); K.inkFill(ctx, exposed ? '#fff' : '#8a7f9c', Math.max(1.5, er * 0.12));
-    if (!flash) {
+    ctx.beginPath(); ctx.ellipse(e.sx, e.sy, er * 1.25, er * (flash || (boss && !e.open) ? 0.16 : 0.86), 0, 0, TAU); K.inkFill(ctx, exposed ? '#fff' : '#8a7f9c', Math.max(1.5, er * 0.12));
+    if (!flash && (!boss || e.open)) {
       ctx.beginPath(); ctx.arc(e.sx, e.sy, er * 0.66, 0, TAU); K.inkFill(ctx, charging ? '#ffd91a' : exposed ? '#ff1f45' : '#ffb21a', Math.max(1, er * 0.05));
       ctx.beginPath(); ctx.ellipse(e.sx, e.sy, er * (charging ? 0.1 : 0.2), er * 0.56, 0, 0, TAU); ctx.fillStyle = K.INK; ctx.fill();
       ctx.beginPath(); ctx.arc(e.sx - er * 0.28, e.sy - er * 0.28, er * 0.17, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
@@ -1417,8 +1695,10 @@ function drawEnemy(e) {
       ctx.beginPath(); ctx.moveTo(e.sx - er * 1.35, e.sy - er * 0.75); ctx.lineTo(e.sx, e.sy - er * 0.4); ctx.lineTo(e.sx + er * 1.35, e.sy - er * 0.75); ctx.strokeStyle = K.INK; ctx.lineWidth = Math.max(2, er * 0.22); ctx.stroke();
     }
   }
-  if (boss) for (let k = 0; k < 3; k++) ringPath(k, true);
+  if (T.rings) for (let k = 0; k < 3; k++) ringPath(k, true);
 
+  if (gd) { hexagon(e.sx, e.sy, sr * 1.45, -e.t * 0.4); ink('#ffc21a', 2.2 + e.shieldFlash * 4, 1.6); }
+  if (T.twin && e.open) { K.tag(ctx, '여기다!', e.sx, e.sy - sr * 1.75, { size: 16, col: '#fff', bg: tick % 2 ? '#ff1f45' : K.INK, edge: K.INK, align: 'center' }); }
   // phase barrier: ink hexagon, honeycomb where it is hit
   if (e.shield > 0) {
     const r = sr * (boss ? 1.55 : 1.5), f = e.shieldFlash;
@@ -1441,7 +1721,7 @@ function drawEnemy(e) {
     const bw = Math.max(44, sr * 1.7), bx = e.sx - bw / 2, by = e.sy - sr * 1.75 - 12;
     K.gauge(ctx, bx, by, bw, 6, e.hp / e.maxHp, '#ff2a4a', 3);
     if (e.maxShield && e.shield > 0) K.gauge(ctx, bx, by - 9, bw, 4, e.shield / e.maxShield, '#ffc21a', 2);
-    K.tag(ctx, charging ? '쏜다!!' : T.name, e.sx, by - (e.maxShield && e.shield > 0 ? 22 : 13), { size: charging ? 15 : 11, col: charging ? '#fff' : K.INK, bg: charging ? '#ff1f45' : K.PAPER, edge: K.INK, align: 'center', slant: 3 });
+    K.tag(ctx, e.state === 'rush' ? '자폭!!' : charging ? '쏜다!!' : T.name, e.sx, by - (e.maxShield && e.shield > 0 ? 22 : 13), { size: charging ? 15 : 11, col: charging ? '#fff' : K.INK, bg: charging ? '#ff1f45' : K.PAPER, edge: K.INK, align: 'center', slant: 3 });
   }
   ctx.restore();
 }
@@ -1585,6 +1865,8 @@ function drawTracers() {
       beam(t.x0, t.y0, t.x1, t.y1, 30 * a * u, 10 * a * u, '20,220,160', 3);
       ctx.beginPath(); for (let i = 0; i <= 40; i++) { const w = i / 40, amp = (1 - w * 0.65) * 19 * (0.5 + k) * u, j = Math.sin(w * 24 - t.t * 40) * amp; ctx[i ? 'lineTo' : 'moveTo'](t.x0 + dx * w + nx * j, t.y0 + dy * w + ny * j); }
       if (a > 0.12) ink('#c8ffe9', 3.2 * a * u, 1.6);
+    } else if (t.fx === 'slug') {
+      beam(x0, y0, x1, y1, 1, 13 * (1 - k * 0.6) * u, '255,130,20', 2);
     } else {
       // EM pulse: a dart with hexes strung behind it
       beam(x0, y0, x1, y1, 1, 12 * (1 - k * 0.6) * u, '60,230,110', 2);
@@ -1663,6 +1945,44 @@ function drawMissiles() {
   ctx.restore();
 }
 
+// GV-3: black ball with a torn violet halo, and the hole it leaves behind
+function blackHole(x, y, r, tick, k = 1) {
+  K.glow(ctx, x, y, r * 2.4, '180,90,255', 0.8 * k);
+  K.burstPath(ctx, x, y, r * 1.75, { n: 15, inner: 0.62, seed: tick, jag: 0.5 }); K.inkFill(ctx, '#7b3fd1', 2.6);
+  K.burstPath(ctx, x, y, r * 1.35, { n: 12, inner: 0.72, seed: tick + 5, jag: 0.4 }); ctx.fillStyle = '#e3c4ff'; ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = K.INK; ctx.fill();
+  ctx.save(); ctx.translate(x, y); ctx.rotate(-0.35); ctx.beginPath(); ctx.ellipse(0, 0, r * 1.9, r * 0.46, 0, 0.12 * PI, 0.88 * PI); ink('#fff', Math.max(2.4, r * 0.16), 1.8); ctx.restore();
+  ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.4, r * 0.14, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+}
+function drawOrbs() {
+  if (!G.orbs.length && !G.wells.length) return;
+  const u = UU(), tick = K.twos(G.realT); ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const w of G.wells) {
+    if (!project(w.x, w.y, w.z)) continue;
+    const x = PJ.x, y = PJ.y, k = w.t / w.life, R = Math.min(W, H) * 0.2 * (k < 0.85 ? easeOutBack(Math.min(1, k * 5)) : Math.max(0.02, (1 - k) / 0.15));
+    // ink spirals and debris falling in
+    for (let i = 0; i < 5; i++) { ctx.beginPath(); for (let j = 0; j <= 14; j++) { const q = j / 14, a = i / 5 * TAU + q * 2.6 - G.realT * 7, l = R * (1.75 - q * 1.35); ctx[j ? 'lineTo' : 'moveTo'](x + Math.cos(a) * l, y + Math.sin(a) * l * 0.8); } ink(i % 2 ? '#fff' : '#b46bff', 4 * u, 2); }
+    ctx.beginPath(); for (let i = 0; i < 16; i++) { const q = (K.hash(i + w.seed) + G.realT * 1.6) % 1, a = K.hash(i * 3) * TAU + q * 2, l = R * (2.4 - q * 1.9); K.taperPath(ctx, x + Math.cos(a) * l, y + Math.sin(a) * l, x + Math.cos(a) * (l + 26 * u), y + Math.sin(a) * (l + 26 * u), 1, 7 * u * q); } K.inkFill(ctx, '#e3c4ff', 1.6);
+    blackHole(x, y, R * 0.42, tick);
+  }
+  for (const o of G.orbs) { const k = Math.min(1, o.t / o.life); blackHole(o.x, o.y, (26 - 10 * k) * u * Math.min(1, k * 6 + 0.3), tick + (o.seed | 0)); }
+  ctx.restore();
+}
+// RB-5: toothed blade with an ink swoosh
+function drawDiscs() {
+  if (!G.discs.length) return;
+  const u = UU(); ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const d of G.discs) {
+    const n = d.trail.length / 2, c = d.od ? '#ff3b62' : '#19d8d0', s = (d.ph === 'home' ? lerp(17, 30, Math.min(1, d.t / d.life)) : d.ph === 'out' ? lerp(32, 18, Math.min(1, d.t / d.life)) : 20) * u;
+    if (n > 2) { ctx.beginPath(); for (let i = 1; i < n; i++) { const q = i / n; K.taperPath(ctx, d.trail[i * 2 - 2], d.trail[i * 2 - 1], d.trail[i * 2], d.trail[i * 2 + 1], s * 0.8 * (i - 1) / n, s * 0.8 * q); } K.inkFill(ctx, c, 2.2); }
+    ctx.save(); ctx.translate(d.x, d.y); ctx.scale(1, 0.62); ctx.rotate(d.rot); ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * s * 0.78, Math.sin(a) * s * 0.78); ctx.lineTo(Math.cos(a + 0.12) * s * 1.18, Math.sin(a + 0.12) * s * 1.18); } ctx.closePath(); K.inkFill(ctx, '#f4fbff', 2.6);
+    ctx.beginPath(); ctx.arc(0, 0, s * 0.52, 0, TAU); K.inkFill(ctx, c, 1.8); for (let i = 0; i < 3; i++) { ctx.rotate(TAU / 3); ctx.beginPath(); ctx.arc(s * 0.3, 0, s * 0.1, 0, TAU); ctx.fillStyle = K.INK; ctx.fill(); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 // weapon-specific reticle parts: rail charge ring, arc / missile lock cone
 function drawWeaponReticle(cx, cy) {
   const WP = weapon(), u = UU(), tick = K.twos(G.realT), fs = q => Math.round(q * Math.max(1, u * 0.9));
@@ -1675,6 +1995,16 @@ function drawWeaponReticle(cx, cy) {
       ctx.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + K.hash(tick + i), r0 = (58 + 26 * K.hash(tick * 3 + i)) * u; K.taperPath(ctx, cx + Math.cos(a) * r0, cy + Math.sin(a) * r0, cx + Math.cos(a) * (r0 + 24 * k * u), cy + Math.sin(a) * (r0 + 24 * k * u), 0.4, 5 * k * u); } K.inkFill(ctx, c, 1.4);
       K.tag(ctx, k >= 1 ? '가득 찼다 — 놓아!' : `충전 ${Math.round(k * 100)}%`, cx, cy - 58 * u, { size: fs(k >= 1 ? 17 : 13), col: k >= 1 ? K.INK : '#fff', bg: k >= 1 ? (tick % 2 ? '#ffd91a' : '#fff') : K.INK, edge: k >= 1 ? K.INK : c, align: 'center' });
     } else if (G.rl < 0 && G.ammo > 0) K.tag(ctx, '꾹 눌러 충전', cx, cy - 46 * u, { size: fs(12), col: '#fff', bg: K.INK, edge: c, align: 'center' });
+  } else if (WP.fx === 'slug') {
+    // spin-up gauge: six barrels turning around the crosshair
+    if (G.spin > 0.02) {
+      const k = G.spin, c = k >= 1 ? '#ff1f45' : '#ffb21a'; ctx.beginPath(); ctx.arc(cx, cy, 34 * u, -PI / 2, -PI / 2 + TAU * k); ink(c, 5, 1.8);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + G.realT * (2 + 16 * k); ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 34 * u, cy + Math.sin(a) * 34 * u, 4.6 * u, 0, TAU); K.inkFill(ctx, '#fff', 1.8); }
+    } else if (G.rl < 0 && G.ammo > 0) K.tag(ctx, '꾹 누르면 회전', cx, cy - 46 * u, { size: fs(12), col: '#fff', bg: K.INK, edge: '#ffb21a', align: 'center' });
+  } else if (WP.fx === 'orb' || WP.fx === 'disc') {
+    const R = Math.min(W, H) * (WP.fx === 'orb' ? WP.radius : WP.lockR), c = G.odActive ? '#ff3b62' : WP.fx === 'orb' ? '#c9a0ff' : '#19d8d0', live = G.orbs.length || G.discs.length;
+    ctx.setLineDash([10, 9]); ctx.lineDashOffset = -G.realT * 14; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.strokeStyle = K.INK; ctx.lineWidth = live ? 6 : 4; ctx.stroke(); ctx.strokeStyle = c; ctx.lineWidth = live ? 3.4 : 2; ctx.stroke(); ctx.setLineDash([]);
+    if (live) K.tag(ctx, WP.fx === 'orb' ? '끝까지 겨눠!' : '계속 겨눠! 돌아온다!', cx, cy + R + 18 * u, { size: fs(13), col: K.INK, bg: c, edge: K.INK, align: 'center' });
   } else if (WP.mode === 'arc' || WP.fx === 'missile') {
     const R = Math.min(W, H) * WP.lockR, c = G.odActive ? '#ff3b62' : WP.fx === 'missile' ? '#ff9a2e' : '#8f9bff';
     ctx.setLineDash([10, 9]); ctx.lineDashOffset = -G.realT * 14; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU);
@@ -1725,9 +2055,10 @@ function drawIndicators() {
     if (!front) { dx = PJ.x; dy = -PJ.y; if (Math.abs(dx) < 1e-3 && Math.abs(dy) < 1e-3) dx = 1; }
     const ang = Math.atan2(dy, dx), hw = W / 2 - mx, hh = H / 2 - my;
     const sc = Math.min(hw / Math.abs(Math.cos(ang) || 1e-6), hh / Math.abs(Math.sin(ang) || 1e-6));
-    const x = W / 2 + Math.cos(ang) * sc, y = H / 2 + Math.sin(ang) * sc, charging = e.state === 'charge', s = (e.type === 'boss' ? 1.7 : charging ? 1.5 : 1.1) * (tick % 2 ? 1.08 : 1);
+    const x = W / 2 + Math.cos(ang) * sc, y = H / 2 + Math.sin(ang) * sc, charging = e.state === 'charge' || e.state === 'rush', s = (e.T.boss ? 1.7 : charging ? 1.5 : 1.1) * (tick % 2 ? 1.08 : 1);
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(16 * s, 0); ctx.lineTo(-9 * s, -13 * s); ctx.lineTo(-3 * s, 0); ctx.lineTo(-9 * s, 13 * s); ctx.closePath();
-    K.inkFill(ctx, charging ? '#ff1f45' : e.type === 'boss' ? '#c9b4ff' : '#ffb21a', 3); ctx.restore();
+    K.inkFill(ctx, charging ? '#ff1f45' : e.T.item ? '#7dff2e' : e.T.boss ? '#c9b4ff' : '#ffb21a', 3); ctx.restore();
+    if (e.T.item) K.tag(ctx, '보급!', x - Math.cos(ang) * 38, y - Math.sin(ang) * 32, { size: 13, col: K.INK, bg: '#7dff2e', edge: K.INK, align: 'center' });
     if (charging) K.tag(ctx, '위험!', x - Math.cos(ang) * 38, y - Math.sin(ang) * 32, { size: 14, col: '#fff', bg: '#ff1f45', edge: K.INK, align: 'center' });
   }
   ctx.restore();
@@ -1845,7 +2176,7 @@ function drawMuzzle() {
   const z = G.mz;
   if (!z) return;
   const m = gun.out.muzzle, od = z.od, u = UU(), p = z.t / z.life, k = 1 - p, tick = z.n * 7 + Math.floor(z.t * 24);
-  const c = { pulse: '60,230,110', lance: '20,220,160', rail: '40,150,255', pellet: '255,140,10', magnum: '255,110,10', missile: '255,120,20' }[z.fx], rgb = od ? '255,31,69' : c || z.rgb.join(',');
+  const c = { pulse: '60,230,110', lance: '20,220,160', rail: '40,150,255', pellet: '255,140,10', magnum: '255,110,10', missile: '255,120,20', slug: '255,120,20', orb: '160,80,255', disc: '30,215,210' }[z.fx], rgb = od ? '255,31,69' : c || z.rgb.join(',');
   const dir = Math.atan2(H / 2 - m.y, W / 2 - m.x), D = Math.hypot(H / 2 - m.y, W / 2 - m.x), pop = (0.7 + 0.5 * easeOutQ(Math.min(1, p * 4))) * Math.min(1, k * 1.9), B = (od ? 1.3 : 1) * u;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   // rings travelling from the muzzle to the target, shrinking with distance
@@ -1859,8 +2190,11 @@ function drawMuzzle() {
   const slivers = (n, r0, r1, w, col) => { ctx.beginPath(); for (let i = 0; i < n; i++) { const a = (i + K.hash(tick + i)) / n * TAU, s = 0.6 + 0.6 * K.hash(tick + i * 3); K.taperPath(ctx, m.x + Math.cos(a) * r0 * B * (0.6 + p), m.y + Math.sin(a) * r0 * B * (0.6 + p), m.x + Math.cos(a) * r1 * B * s * (0.6 + p), m.y + Math.sin(a) * r1 * B * s * (0.6 + p), w * k * u, 0.4); } K.inkFill(ctx, col, 1.8); };
   const q = z.fx === 'rail' ? 0.4 + 0.6 * z.k : 1, st = (r, o) => K.burst(ctx, m.x, m.y, r * B * pop * q, rgb, { seed: tick, dir, stretch: 1.7, ...o });
   // the light it throws: printed dots
-  const R0 = { pulse: 70, lance: 150, rail: 170 * q, pellet: 160, magnum: 200, missile: 110 }[z.fx] || 70; glowAt(m.x, m.y, R0 * u * 1.35 * (0.8 + p * 0.5), rgb, k * 0.9);
+  const R0 = { pulse: 70, lance: 150, rail: 170 * q, pellet: 160, magnum: 200, missile: 110, slug: 90, orb: 150, disc: 100 }[z.fx] || 70; glowAt(m.x, m.y, R0 * u * 1.35 * (0.8 + p * 0.5), rgb, k * 0.9);
   if (z.fx === 'pulse') { st(58, { n: 8, inner: 0.36, stretch: 1.9, rot: (z.n % 2) * PI / 8 }); rings(1, 30, 2.2, 6); }
+  else if (z.fx === 'slug') { slivers(5, 40, 100, 9, '#ffd91a'); st(74, { n: 9, inner: 0.36, stretch: 2.1, rot: (z.n % 3) * PI / 9, hot: '#ffd91a' }); }
+  else if (z.fx === 'orb') { slivers(12, 150, 60, 9, '#e3c4ff'); st(84, { n: 12, inner: 0.5, stretch: 1.2 }); rings(3, 76, 1.6, 9); }
+  else if (z.fx === 'disc') { slivers(12, 50, 130, 9, '#fff'); st(60, { n: 9, inner: 0.4, stretch: 2.2 }); rings(1, 60, 1.9, 7); }
   else if (z.fx === 'lance') { slivers(10, 60, 150, 11, '#fff'); st(92, { n: 10, inner: 0.34, stretch: 2.5 }); rings(2, 68, 1.7, 9); }
   else if (z.fx === 'rail') {
     slivers(12, 60, 170 * q, 12, '#fff'); st(98, { n: 11, inner: 0.4, stretch: 2.3 });
@@ -1883,10 +2217,10 @@ function drawMuzzle() {
 // what a hit looks like on the target, per weapon (screen space; `delay` lets the tracer arrive first)
 function impactFx(x, y, fx, od, k = 1, delay = 0) {
   if (G.ifx.length > 26) G.ifx.shift();
-  const life = { pulse: 0.24, lance: 0.5, rail: 0.65, pellet: 0.3, missile: 0.75, arc: 0.18, magnum: 0.6 }[fx] || 0.25;
-  const n = { pulse: 7, lance: 14, rail: 18, pellet: 5, missile: 18, arc: 4, magnum: 20 }[fx] || 8;
-  const sp = { pulse: 170, lance: 420, rail: 560, pellet: 190, missile: 460, arc: 160, magnum: 540 }[fx] || 170;
-  G.ifx.push({ x, y, fx, k, t: -delay, life, rgb: od ? '255,31,69' : { lance: '20,220,160', rail: '40,150,255', pellet: '255,150,10', missile: '255,100,10', arc: '110,120,255', magnum: '255,120,10' }[fx] || '60,230,110',
+  const life = { pulse: 0.24, lance: 0.5, rail: 0.65, pellet: 0.3, missile: 0.75, arc: 0.18, magnum: 0.6, slug: 0.18, disc: 0.42 }[fx] || 0.25;
+  const n = { pulse: 7, lance: 14, rail: 18, pellet: 5, missile: 18, arc: 4, magnum: 20, slug: 4, disc: 14 }[fx] || 8;
+  const sp = { pulse: 170, lance: 420, rail: 560, pellet: 190, missile: 460, arc: 160, magnum: 540, slug: 200, disc: 430 }[fx] || 170;
+  G.ifx.push({ x, y, fx, k, t: -delay, life, rgb: od ? '255,31,69' : { lance: '20,220,160', rail: '40,150,255', pellet: '255,150,10', missile: '255,100,10', arc: '110,120,255', magnum: '255,120,10', slug: '255,140,20', disc: '30,215,210' }[fx] || '60,230,110',
     rot: rand(0, TAU), bits: Array.from({ length: n }, () => [rand(0, TAU), sp * rand(0.3, 1), rand(0.6, 1)]) });
 }
 function drawImpacts() {
@@ -1896,7 +2230,7 @@ function drawImpacts() {
   for (const f of G.ifx) {
     if (f.t < 0) continue;
     const p = f.t / f.life, k = 1 - p, e = easeOutQ(p), { x, y, rgb: c, fx } = f, q = fx === 'rail' ? 0.4 + 0.6 * f.k : 1, big = fx === 'rail' || fx === 'missile' || fx === 'lance' || fx === 'magnum';
-    const R = { pulse: 26, lance: 74, rail: 105, pellet: 17, missile: 92, arc: 20, magnum: 100 }[fx] * u * q, tick = Math.floor(f.rot * 50) + Math.floor(f.t * 14);
+    const R = { pulse: 26, lance: 74, rail: 105, pellet: 17, missile: 92, arc: 20, magnum: 100, slug: 21, disc: 58 }[fx] * u * q, tick = Math.floor(f.rot * 50) + Math.floor(f.t * 14);
     if (fx === 'missile') {
       // comic explosion: rolling smoke, fire inside it, then only smoke
       K.puffs(ctx, K.cloud(ctx, x, y - 24 * u * p, R * (0.75 + 0.5 * e), f.rot, Math.max(0, p - 0.35) * 1.5, 9), '#fff4e2', '#a896b4', 2.6);
@@ -1989,24 +2323,35 @@ function drawCut() {
 // weapons. mode: how the trigger works (auto = hold to repeat, charge = hold then release, arc = continuous)
 // fx: how a shot looks / resolves (pulse, lance, rail, pellet, arc, missile)
 const WPN = {
-  rifle: { name: 'HX-02', kr: '돌격소총', mode: 'auto', fx: 'pulse', body: 25, head: 50, cd: 0.15, cdOd: 0.09, pveCd: 0.105, pveCdOd: 0.07, mag: 30, reload: 1.35,
+  // Balance: with the same shaky hands every weapon needs about 6-7 seconds for 500 HP at 2-6 m. The numbers differ in
+  // where a weapon shines (shotgun close, sniper far) and in what it asks for (aim, timing, tracking), not in total strength.
+  rifle: { name: 'HX-02', kr: '돌격소총', mode: 'auto', fx: 'pulse', body: 21, head: 42, cd: 0.15, cdOd: 0.09, pveCd: 0.105, pveCdOd: 0.07, mag: 30, reload: 1.35,
     spread: 5, adsSpread: 1.5, zoom: 1.6, pveZoom: 1.75, pveDmg: 1, kick: 1, tracer: 0.09, rgb: [140, 255, 170] },
   sniper: { name: 'LX-09', kr: '저격소총', mode: 'auto', fx: 'lance', scope: true, body: 90, head: 180, cd: 0.95, cdOd: 0.55, pveCd: 0.7, pveCdOd: 0.4, mag: 5, reload: 1.6,
-    spread: 16, adsSpread: 0, zoom: 2.5, pveZoom: 2.8, pveDmg: 6, kick: 1.9, tracer: 0.38, rgb: [140, 255, 200] },
+    spread: 16, adsSpread: 0, zoom: 2.5, pveZoom: 2.8, pveDmg: 7.5, kick: 1.9, tracer: 0.38, rgb: [140, 255, 200] },
   // hold to charge the rails, release to fire; damage grows with the charge and the slug pierces everything on the line
-  rail: { name: 'VR-11', kr: '레일건', mode: 'charge', fx: 'rail', body: 30, head: 60, bodyMax: 115, headMax: 220, chargeT: 1.0,
-    cd: 0.35, cdOd: 0.2, pveCd: 0.3, pveCdOd: 0.18, mag: 4, reload: 1.7, spread: 2, adsSpread: 0, zoom: 1.9, pveZoom: 2.1,
+  rail: { name: 'VR-11', kr: '레일건', mode: 'charge', fx: 'rail', body: 35, head: 70, bodyMax: 130, headMax: 245, chargeT: 0.95,
+    cd: 0.3, cdOd: 0.18, pveCd: 0.3, pveCdOd: 0.18, mag: 4, reload: 1.6, spread: 2, adsSpread: 0, zoom: 1.9, pveZoom: 2.1,
     pveDmg: 2, pveDmgMax: 9, kick: 2, tracer: 0.5, rgb: [90, 200, 255] },
   // 8 hex pellets in a cone: devastating up close
-  shotgun: { name: 'SG-04', kr: '산탄총', mode: 'auto', fx: 'pellet', pellets: 8, body: 9, head: 15, cd: 0.62, cdOd: 0.38, pveCd: 0.55, pveCdOd: 0.33,
-    mag: 6, reload: 1.5, spread: 34, adsSpread: 20, zoom: 1.3, pveZoom: 1.4, pveDmg: 0.9, kick: 1.8, tracer: 0.1, rgb: [255, 190, 70] },
+  shotgun: { name: 'SG-04', kr: '산탄총', mode: 'auto', fx: 'pellet', pellets: 8, body: 12, head: 17, cd: 0.62, cdOd: 0.38, pveCd: 0.55, pveCdOd: 0.33,
+    mag: 6, reload: 1.5, spread: 58, adsSpread: 44, zoom: 1.3, pveZoom: 1.4, pveDmg: 0.8, kick: 1.8, tracer: 0.1, rgb: [255, 190, 70] },
   // lightning that finds the target by itself (anything near the crosshair) and chains to neighbours
-  arc: { name: 'AC-7', kr: '번개 방사기', mode: 'arc', fx: 'arc', tick: 0.1, body: 7, head: 10, mag: 50, reload: 1.5, lockR: 0.24, chain: 2,
-    cd: 0.1, cdOd: 0.06, pveCd: 0.1, pveCdOd: 0.06, spread: 0, adsSpread: 0, zoom: 1.3, pveZoom: 1.4, pveDmg: 0.7, kick: 0.12, tracer: 0, rgb: [160, 170, 255] },
+  arc: { name: 'AC-7', kr: '번개 방사기', mode: 'arc', fx: 'arc', tick: 0.1, body: 9, head: 12, mag: 50, reload: 1.4, lockR: 0.17, chain: 2,
+    cd: 0.1, cdOd: 0.06, pveCd: 0.1, pveCdOd: 0.06, spread: 0, adsSpread: 0, zoom: 1.3, pveZoom: 1.4, pveDmg: 0.75, kick: 0.12, tracer: 0, rgb: [160, 170, 255] },
   // micro-missiles: hold a target in the circle for lockT seconds and they home in; without a lock they fly straight.
   // stepping out of the shooter's view shakes them off
-  swarm: { name: 'MX-6', kr: '유도 미사일', mode: 'auto', fx: 'missile', body: 36, head: 36, cd: 0.38, cdOd: 0.22, pveCd: 0.32, pveCdOd: 0.2,
-    mag: 6, reload: 1.8, flight: 0.6, lockR: 0.22, lockT: 0.7, spread: 4, adsSpread: 2, zoom: 1.4, pveZoom: 1.6, pveDmg: 4.5, kick: 1.1, tracer: 0, rgb: [255, 150, 70] },
+  swarm: { name: 'MX-6', kr: '유도 미사일', mode: 'auto', fx: 'missile', body: 50, head: 50, cd: 0.38, cdOd: 0.22, pveCd: 0.32, pveCdOd: 0.2,
+    mag: 6, reload: 1.7, flight: 0.6, lockR: 0.2, lockT: 0.7, spread: 4, adsSpread: 2, zoom: 1.4, pveZoom: 1.6, pveDmg: 4, kick: 1.1, tracer: 0, rgb: [255, 150, 70] },
+  // rotary cannon: the barrels need spinT seconds to come up to speed (cdSlow -> cd) and spin down again when released
+  gatling: { name: 'TY-20', kr: '회전포', mode: 'auto', fx: 'slug', body: 12, head: 20, cd: 0.068, cdOd: 0.05, cdSlow: 0.3, spinT: 1.1, pveCd: 0.062, pveCdOd: 0.045, mag: 90, reload: 2.3,
+    spread: 17, adsSpread: 11, zoom: 1.25, pveZoom: 1.35, pveDmg: 0.7, kick: 0.62, tracer: 0.075, rgb: [255, 90, 60] },
+  // slow singularity that bursts wherever the crosshair is when it arrives; the nearer the centre the harder it hits
+  gravity: { name: 'GV-3', kr: '중력포', mode: 'auto', fx: 'orb', body: 110, head: 110, edge: 40, radius: 0.2, flight: 0.75, cd: 1.05, cdOd: 0.6, pveCd: 1, pveCdOd: 0.6,
+    mag: 3, reload: 1.8, spread: 0, adsSpread: 0, zoom: 1.4, pveZoom: 1.5, pveDmg: 8, kick: 1.5, tracer: 0, rgb: [190, 110, 255] },
+  // saw blade: cuts on the way out and again on the way back if you keep the target near the crosshair; ricochets between aliens
+  disc: { name: 'RB-5', kr: '톱날 발사기', mode: 'auto', fx: 'disc', body: 42, head: 75, back: 42, flight: 0.24, bounce: 4, lockR: 0.16, cd: 0.62, cdOd: 0.36, pveCd: 0.55, pveCdOd: 0.32,
+    mag: 6, reload: 1.6, spread: 0, adsSpread: 0, zoom: 1.5, pveZoom: 1.6, pveDmg: 2.8, kick: 1.2, tracer: 0, rgb: [70, 235, 235] },
 };
 const WPN_IDS = Object.keys(WPN);
 const wpnOf = w => (Object.prototype.hasOwnProperty.call(WPN, w) ? WPN[w] : WPN.rifle);
@@ -2156,7 +2501,7 @@ function personShot(tx, ty, od, k = 1) {
   pushTracer(m.x, m.y, tx, ty, od, !!h, k);
   if (!h) return;
   const base = WP.fx === 'rail' ? (h.head ? lerp(WP.head, WP.headMax, k) : lerp(WP.body, WP.bodyMax, k)) : (h.head ? WP.head : WP.body);
-  personDamage(h, Math.round(base * (od ? 2 : 1)), tx, ty, { big: WP.fx === 'rail' && k > 0.9 });
+  personDamage(h, Math.round(base * (od ? 2 : 1)), tx, ty, { big: WP.fx === 'rail' && k > 0.9, quiet: WP.fx === 'slug', rgb: WP.fx === 'slug' ? '255,170,80' : null });
 }
 // apply one damage event to a tracked person (o.quiet: rapid arc ticks, o.tag: extra label, o.blast: missile)
 function personDamage(h, dmg, tx, ty, o = {}) {
@@ -2169,7 +2514,7 @@ function personDamage(h, dmg, tx, ty, o = {}) {
   gainOd((h.head ? 5 : 3) * (o.quiet ? 0.3 : 1));
   G.hitMarker = 0.14; G.hitCrit = h.head;
   if (o.quiet) {
-    sparks(wp, '180,190,255', 4, 2.5);
+    sparks(wp, o.rgb || '180,190,255', 4, 2.5);
     if (Math.random() < 0.45) addText(wp.x + rand(-0.15, 0.15), wp.y + 0.2, wp.z, String(dmg), h.head ? '#ffcf3a' : '#c8d0ff', 15, 0.45, 0.6);
     vib(4);
   } else {
@@ -2275,7 +2620,7 @@ function personUpdate(dt) {
 function resetCombat() {
   G.sfx = []; G.cut = null;
   Object.assign(G, {
-    ammo: weapon().mag, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0, combo: 0, comboT: 0, missiles: [], lastShot: -9, lock: newLock(), shotN: 0, shotK: 1, mz: null, ifx: [], punch: 0, speed: 0,
+    ammo: weapon().mag, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0, combo: 0, comboT: 0, missiles: [], orbs: [], wells: [], discs: [], spin: 0, lastShot: -9, lock: newLock(), shotN: 0, shotK: 1, mz: null, ifx: [], punch: 0, speed: 0,
     enemies: [], bolts: [], parts: [], rings: [], pillars: [], texts: [], tracers: [], ebeams: [], cracks: [], portals: [], steam: [],
     shake: 0, flash: 0, hurtFlash: 0, hitstop: 0, slowmo: 0, timeScale: 1, boss: null, ended: false, endAt: 0,
     persons: [], personLock: null, lockId: 0, menuOpen: false, syncT: 0, lastHit: null, rebootT: 0, overDone: false,
@@ -2902,6 +3247,7 @@ function showResult(o) {
     row.append(l, b); box.append(row);
   }
   $('#rRetryTxt').textContent = o.retry;
+  const nx = $('#rNext'); nx.classList.toggle('hidden', !o.next); $('#rNextTxt').textContent = o.next || ''; $('#rRetry').classList.toggle('sub', !!o.next);
   D.result.classList.remove('hidden');
 }
 
@@ -2915,7 +3261,7 @@ function frame(now) {
   const dt = clamp(raw, 0, 0.05); last = now;       // never negative: `last` may be newer than this frame's timestamp
   G.realT += dt;
   if (G.mode === 'play') update(dt);
-  else if (G.charge > 0 || G.arc.on) stopWeaponLoops();
+  else if (G.charge > 0 || G.arc.on || G.spin > 0) stopWeaponLoops();
   render(dt);
 }
 requestAnimationFrame(frame);
@@ -3088,13 +3434,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 function newGame() {
   G.kind = 'pve'; setModeClasses('pve');
-  resetCombat();
+  resetCombat(); G.oldBest = pveBest().e;
   Object.assign(G, {
     t: 0, hp: 100, maxHp: 100, score: 0, maxCombo: 0, shots: 0, hits: 0, kills: 0,
     od: 0, odT: 0, betweenT: 0, waveActive: false, rstate: null,
   });
   view.yaw = 0; view.pitch = 0.05;
-  D.bossName.textContent = '제7 이형체'; D.bossTag.textContent = '오르비스'; D.bossState.textContent = '방벽 작동 중';
   showPlayHud();
   D.bossBar.classList.add('hidden');
   Sfx.stopMusic(); Sfx.startMusic(); Sfx.setIntensity(0);
@@ -3106,18 +3451,27 @@ function endGame(win) {
   G.mode = 'result';
   Sfx.stopMusic();
   const acc = G.shots ? G.hits / G.shots : 0;
-  const timeBonus = win ? Math.max(0, Math.round((240 - G.t) * 40)) : 0;
+  const C = CHAPTERS[G.ch], par = C.par || 200;
+  if (C.endless) { endEndless(); return; }
+  const timeBonus = win ? Math.max(0, Math.round((par + 40 - G.t) * 40)) : 0;
   const hpBonus = win ? Math.round(G.hp * 60) : 0;
   const total = G.score + timeBonus + hpBonus;
-  const pts = (win ? 50 : 0) + acc * 30 + Math.min(20, G.maxCombo / 3) + (win ? G.hp / 5 : 0) + (win ? clamp((200 - G.t) / 5, 0, 20) : 0);
+  const pts = (win ? 50 : 0) + acc * 30 + Math.min(20, G.maxCombo / 3) + (win ? G.hp / 5 : 0) + (win ? clamp((par - G.t) / 5, 0, 20) : 0);
   const rank = !win ? (pts > 40 ? 'C' : 'D') : pts >= 105 ? 'S' : pts >= 90 ? 'A' : pts >= 75 ? 'B' : 'C';
+  if (win) { const b = pveBest(), O = 'DCBAS'; if (O.indexOf(rank) > O.indexOf(b.r[G.ch] || '')) { b.r[G.ch] = rank; localStorage.setItem('yg-pve', JSON.stringify(b)); } }
   showResult({
-    head: win ? '작전 성공!!' : '쓰러졌다…', fail: !win, rank,
+    next: win ? (G.ch + 1 < ENDLESS ? `${G.ch + 2}장 「${CHAPTERS[G.ch + 1].name}」으로` : '「무한 습격」 도전') : '',
+    head: win ? `${G.ch + 1}장 돌파!!` : '쓰러졌다…', fail: !win, rank,
     sub: win ? '이형체 섬멸 확인. 거실의 평화는 지켜졌다.' : '싱크로 단절. …거실은 함락되었다.',
     stats: [['점수', total.toLocaleString() + (win ? `  (+${(timeBonus + hpBonus).toLocaleString()} 보너스)` : '')], ['시간', fmtTime(G.t)], ['격파', G.kills], ['명중률', (acc * 100).toFixed(1) + '%'], ['최대 콤보', G.maxCombo]],
     retry: '재출격',
   });
   if (win) Sfx.ui(1200);
+}
+function endEndless() {
+  const n = G.wave, acc = G.shots ? G.hits / G.shots : 0, best = pveBest().e, rec = n > 0 && n >= best && n > (G.oldBest || 0);
+  showResult({ head: rec ? '신기록!!' : '여기까지…', fail: !rec, rank: n >= 20 ? 'S' : n >= 14 ? 'A' : n >= 9 ? 'B' : n >= 5 ? 'C' : 'D', sub: `${n}파까지 막아냈다! 최고 기록 ${Math.max(best, n)}파`,
+    stats: [['점수', G.score.toLocaleString()], ['버틴 시간', fmtTime(G.t)], ['격파', G.kills], ['명중률', (acc * 100).toFixed(1) + '%'], ['최대 콤보', G.maxCombo]], retry: '재도전' });
 }
 const fmtTime = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}.${String(Math.floor((t % 1) * 100)).padStart(2, '0')}`;
 
@@ -3155,7 +3509,7 @@ function goTitle() {
   Sfx.stopMusic();
   for (const el of [D.result, D.pauseScr, D.lobby, D.hud, D.warning]) el.classList.add('hidden');
   body.classList.remove('od', 'danger', 'person', 'versus', 'solo', 'duel', 'hunt');
-  D.title.classList.remove('hidden'); G.mode = 'title'; G.menuOpen = false;
+  D.title.classList.remove('hidden'); G.mode = 'title'; G.menuOpen = false; syncChapters();
   stopCamera(); drawHero();
 }
 
@@ -3343,7 +3697,16 @@ $('#btnDuel').addEventListener('click', () => begin('duel'));
 $('#btnHunt').addEventListener('click', () => begin('hunt'));
 syncHuntBest();
 $('#btnSolo').addEventListener('click', () => begin('solo'));
-$('#btnPve').addEventListener('click', () => begin('pve'));
+// training: pick a chapter first (the tap on a chapter is what asks iOS for the motion sensor)
+function syncChapters() {
+  const b = pveBest(); document.querySelectorAll('.chap').forEach(el => { const i = Number(el.dataset.ch), m = el.querySelector('.c-rank'), v = i === ENDLESS ? (b.e ? b.e + '파' : '') : b.r[i] || ''; m.textContent = v || (i === ENDLESS ? '기록 없음' : '도전!'); m.classList.toggle('got', !!v); });
+  const done = b.r.filter(Boolean).length; $('#pveSub').textContent = b.e ? `혼자 · 무한 최고 ${b.e}파` : done ? `혼자 · ${done}/3장 돌파` : '혼자 · 3개 장 + 무한';
+}
+syncChapters();
+$('#btnPve').addEventListener('click', () => { Sfx.init(); Sfx.ui(1200); syncChapters(); $('#chapters').classList.remove('hidden'); });
+$('#cClose').addEventListener('click', () => { Sfx.ui(800); $('#chapters').classList.add('hidden'); });
+document.querySelectorAll('.chap').forEach(el => el.addEventListener('click', () => { G.ch = Number(el.dataset.ch); $('#chapters').classList.add('hidden'); begin('pve'); }));
+$('#rNext').addEventListener('click', () => { Sfx.init(); G.ch = Math.min(ENDLESS, G.ch + 1); newGame(); });
 $('#pResume').addEventListener('click', resume);
 $('#pRecenter').addEventListener('click', () => {
   const live = G.enemies.find(e => e.alive), y = live ? live.a : view.yaw;
