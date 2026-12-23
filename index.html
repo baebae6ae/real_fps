@@ -315,6 +315,20 @@
   </div>
 </div>
 
+<!-- ============ SENTRY ============ -->
+<div id="turret" class="hidden">
+  <canvas></canvas>
+  <button class="icon-btn tr-x" data-k="exit" aria-label="나가기"><svg><use href="#i-back"/></svg></button>
+  <div class="tr-set">
+    <b>폰을 세워 두세요</b>
+    <ol><li>화면이 <em>사람들 쪽</em>을 보게 세워요.</li><li>4~6걸음 떨어진 곳이 <em>출발선</em>이에요.</li><li>“무궁화 꽃이 피었습니다”가 나올 때만 움직여요.</li><li>먼저 와서 <em>화면을 살짝 만지면</em> 승리!</li></ol>
+    <div class="seg"><button data-lv="easy"><b>살살</b><small>아이와 함께</small></button><button data-lv="mid"><b>보통</b><small>추천</small></button><button data-lv="hard"><b>매섭게</b><small>숨도 참기</small></button></div>
+    <button class="cta" data-k="go"><b>시작!</b><small>9초 뒤에 출발해요</small></button>
+  </div>
+  <div class="tr-end hidden"><b></b><small></small><div><button class="cta" data-k="go"><b>한 판 더!</b></button><button class="ghost-btn" data-k="set">설정</button><button class="ghost-btn" data-k="exit">나가기</button></div></div>
+</div>
+<div id="passbox" class="hidden"><div class="pb-in"><small id="paN">1번째 넘기기</small><b>폰을 넘기세요!</b><p>방금 맞은 사람이 새 폭탄 주인이에요</p><button id="paGot" class="cta"><b>받았다!</b></button><span>안 누르면 <em id="paT">5</em>초 뒤에 다시 타들어가요</span></div></div>
+
 <!-- ============ MEDALS ============ -->
 <div id="medals" class="screen guide partyscr hidden">
   <div class="bg-fx cover"><i class="rays"></i><i class="dots"></i></div>
@@ -411,7 +425,20 @@
         </ol>
       </section>
       <section>
-        <h3><span>06</span>잘 되게 하는 팁</h3>
+        <h3><span>06</span>파티 게임 · 여럿이 놀 때</h3>
+        <ol class="steps">
+          <li><b>파티 대회</b> (폰 여러 대): 한 명이 <b>대회 열기</b>를 누르고, 친구들은 화면의 <b>QR을 폰 카메라로</b> 찍어 들어와요. 두 명이 붙는 동안 나머지는 생중계를 보며 승자를 맞혀요.</li>
+          <li><b>멈춰! 포탑</b> (폰 1대): 폰을 세워 두면 포탑이 “무궁화 꽃이 피었습니다”를 외쳐요. 눈을 떴을 때 움직이면 걸려요.</li>
+          <li><b>폭탄 돌리기</b> (폰 1대): 친구를 맞히고 폰을 넘겨요. 언제 터질지는 아무도 몰라요.</li>
+        </ol>
+        <p class="note"><b>돌발 규칙</b>은 1:1 대전 방에서 방장이 켜요. 라운드마다 뽑힌 규칙이 두 사람에게 똑같이 걸려요.</p>
+      </section>
+      <section>
+        <h3><span>07</span>만화책 · 메달 · 오늘의 작전</h3>
+        <p>한 판이 끝나면 <b>만화책 보기</b>로 방금 장면이 담긴 만화 한 쪽을 볼 수 있어요. 메달을 모으면 총 색이 늘어나요 (세기는 그대로). <b>오늘의 작전</b>은 이형체 훈련 안에 있고, 그날은 모두 같은 총과 같은 규칙이에요.</p>
+      </section>
+      <section>
+        <h3><span>08</span>잘 되게 하는 팁</h3>
         <ul class="tips">
           <li>밝은 곳에서, 상대의 <b>상반신</b>이 화면에 들어오게 하세요.</li>
           <li>연결이 안 되면 두 폰을 <b>같은 Wi-Fi</b>에 연결해 보세요.</li>

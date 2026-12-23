@@ -22,7 +22,7 @@ function loadWorker() {
       if (m.ready) { clearTimeout(tm); worker = w; ok(w); }
       else if (m.failed) fail(new Error(m.failed));
       else if (m.kind) { ms[m.kind] = Math.round(m.speed); try { localStorage.setItem('yg-pose', JSON.stringify(ms)); } catch (e) { /* private mode */ } }
-      else { busy = 0; gap = Math.min(180, Math.max(40, m.cost * 1.2)); if (m.poses) state = { t: m.t, poses: m.poses, vw: size[0], vh: size[1] }; }
+      else { busy = 0; gap = Math.min(180, Math.max(40, m.cost * 1.2)); if (m.poses) state = { t: m.t, poses: m.poses, vw: size[0], vh: size[1] }; else if (m.boxes) state = { t: m.t, poses: [], boxes: m.boxes, vw: size[0], vh: size[1] }; }
     };
     w.postMessage({ init: { wasm: WASM, pose: MODEL, find: FINDER, bundle: BUNDLE, people: url('./people.js'), first } });
   });
@@ -40,34 +40,34 @@ export function loadPose(here = false) {
 }
 
 let size = [0, 0], still = null;
-async function send(video, now) {
+async function send(video, now, crowd) {
   const w = worker, vw = video.videoWidth, vh = video.videoHeight, k = Math.min(1, 540 / Math.min(vw, vh));
   let bmp = null;
   try {
     if (small && k < 1) { try { bmp = await createImageBitmap(video, { resizeWidth: Math.round(vw * k), resizeHeight: Math.round(vh * k), resizeQuality: 'low' }); } catch (e) { small = false; } }
     if (!bmp) bmp = await createImageBitmap(video);
     if (w !== worker) { bmp.close(); return; }
-    size = [vw, vh]; w.postMessage({ bmp, t: now }, [bmp]);
+    size = [vw, vh]; w.postMessage({ bmp, t: now, crowd }, [bmp]);
   } catch (e) { busy = 0; }
 }
 
-// call every frame; runs the detector at most ~25 times per second
-export function detectPose(video, now) {
+// call every frame; runs the detector at most ~25 times per second. crowd: only boxes, for everybody in the picture
+export function detectPose(video, now, crowd = false) {
   if (!(worker || people) || !video || video.readyState < 2 || !video.videoWidth) return state;
   if (worker && busy) { if (now - busy > 6000) busy = 0; return state; }
   if (now - lastRun < gap || video.currentTime === lastVideoTime) return state;
   lastRun = now; lastVideoTime = video.currentTime;
-  if (worker) { busy = now; send(video, now); return state; }
+  if (worker) { busy = now; send(video, now, crowd); return state; }
   try {
     const t0 = performance.now();
     const vw = video.videoWidth, vh = video.videoHeight, k = Math.min(1, 540 / Math.min(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
     still ||= document.createElement('canvas'); if (still.width !== w || still.height !== h) { still.width = w; still.height = h; }
     still.getContext('2d', { alpha: false }).drawImage(video, 0, 0, w, h);
-    const poses = people.step(still, w, h, now);
+    const boxes = crowd ? people.crowd(still, w, h) : undefined, poses = crowd ? [] : people.step(still, w, h, now);
     // slower phones: detect less often so the game itself stays smooth
     const cost = performance.now() - t0;
     gap = Math.min(180, Math.max(40, cost * 2));
-    state = { t: now, poses, vw, vh };
+    state = { t: now, poses, boxes, vw, vh };
   } catch (e) { /* skip a frame */ }
   return state;
 }

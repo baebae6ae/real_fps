@@ -80,5 +80,7 @@ export async function createPeople(lib, files, { pose, find, delegate = 'CPU', c
     }
     return out.map(l => l.map(a => ({ x: a.x / W, y: a.y / H, visibility: a.visibility })));
   }
-  return { step, close() { body.close(); finder.close(); } };
+  // only where people are, all of them (멈춰! 포탑): much cheaper, no body points
+  const crowd = (img, W, H) => finder.detect(img).detections.filter(d => d.categories[0].score >= WEAK).map(d => ({ x: d.boundingBox.originX / W, y: d.boundingBox.originY / H, w: d.boundingBox.width / W, h: d.boundingBox.height / H }));
+  return { step, crowd, close() { body.close(); finder.close(); } };
 }

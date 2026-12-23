@@ -8,6 +8,7 @@ import { Q } from './quality.js';
 import * as K from './comic.js';
 import { createIssue } from './issue.js';
 import { createMedals } from './medals.js';
+import { createTurret } from './turret.js';
 import { createParty } from './party.js';
 import { drawRule, readRule, showDraw, hideDraw, drawDark, drawBomb } from './rules.js';
 
@@ -1365,7 +1366,7 @@ function updateHud() {
     }
     if (G.kind === 'solo') setTxt(D.vbMeVal, 'vdmg', 'DMG ' + G.dmgTotal.toLocaleString());
     const sec = Math.ceil(Math.max(0, G.left));
-    setTxt(D.vbTime, 'vt', R && R.bomb ? '?!' : !G.duel ? String(sec) : DU.ph === 'draw' ? ((performance.now() - DU.goT) / 1000).toFixed(1) : 'VS');
+    setTxt(D.vbTime, 'vt', (R && R.bomb) || (G.pass && G.kind === 'solo') ? '?!' : !G.duel ? String(sec) : DU.ph === 'draw' ? ((performance.now() - DU.goT) / 1000).toFixed(1) : 'VS');
     D.vbTime.classList.toggle('hurry', G.rstate === 'fight' && !G.duel && sec <= 10);
     const fhp = Math.max(0, Math.ceil(G.foe.hp));
     if (hudCache.fhp !== fhp || hudCache.fmax !== G.foe.max) {
@@ -1403,7 +1404,7 @@ function render(dt) {
   toonNew = false;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  if (G.mode === 'title' || G.mode === 'boot' || G.mode === 'party') { if (G.sim) drawSimBg(); return; }
+  if (G.mode === 'title' || G.mode === 'boot' || G.mode === 'party' || G.mode === 'turret') { if (G.sim) drawSimBg(); return; }
   updateView();
 
   // camera video follows zoom + shake
@@ -2456,6 +2457,7 @@ function ruleUpdate(dt) {
   }
 }
 function drawRuleOver() {
+  if (G.pass && G.kind === 'solo' && G.rstate === 'fight' && !(G.pass.wait > 0)) drawBomb(ctx, W * 0.5, H * 0.3, 34 * UU(), clamp(G.pass.t / G.pass.fuse, 0, 1) ** 2, G.realT);
   if (!R || G.kind !== 'versus' || !R.bomb || G.rstate !== 'fight') return;
   const mine = bombMine(), u = UU(), foe = G.persons[0];
   if (mine) { drawBomb(ctx, W * 0.5, H * 0.3, 34 * u, R.heat || 0, G.realT); K.tag(ctx, '맞혀서 넘겨라!', W * 0.5, H * 0.3 + 62 * u, { size: Math.round(16 * u), col: '#fff', bg: '#ff1f45', edge: K.INK, align: 'center' }); }
@@ -2639,7 +2641,7 @@ function personDamage(h, dmg, tx, ty, o = {}) {
   G.dmgTotal += dmg; G.score += Math.round(dmg * (1 + G.combo * 0.03));
   if (G.kind === 'solo') {
     G.foe.hp = Math.max(0, G.foe.hp - dmg);
-    if (G.foe.hp <= 0) { G.kos++; G.rebootT = 1.8; personKO(tx, ty); alertText('표적 다운!', '#ff2050'); if (G.arc.on) G.arc.tgt = null; }
+    if (G.foe.hp <= 0 && G.pass) { G.kos++; personKO(tx, ty); passKO(); } else if (G.foe.hp <= 0) { G.kos++; G.rebootT = 1.8; personKO(tx, ty); alertText('표적 다운!', '#ff2050'); if (G.arc.on) G.arc.tgt = null; }
   } else {
     G.foe.hp = Math.max(0, G.foe.hp - dmg); // optimistic; the victim's phone is authoritative
     net.send({ t: 'hit', dmg, head: h.head });
@@ -2712,6 +2714,7 @@ function personUpdate(dt) {
   } else if (G.rstate === 'fight') {
     G.left -= dt; ruleUpdate(dt);
     if (G.kind === 'solo') {
+      if (G.pass) passUpdate(dt);
       if (G.rebootT > 0) { G.rebootT -= dt; if (G.rebootT <= 0) { G.foe.hp = G.foe.max; alertText('표적 부활!', '#3ce8ff'); Sfx.spawn(); } }
       if (G.left <= 0) { G.left = 0; G.rstate = 'over'; G.rT = 2.2; input.fire = false; alertText('시간 끝!', '#ff7a00'); Sfx.alarm(1); }
     } else if (G.left <= 0 && net.isHost) {
@@ -2719,7 +2722,7 @@ function personUpdate(dt) {
       hostRoundEnd(G.hp > G.foe.hp ? me() : G.hp < G.foe.hp ? other() : 'draw', 'time');
     }
     const seen = G.persons.length > 0;
-    if (!(R && R.bomb)) setMission(seen ? (G.kind === 'versus' ? '상대 발견 — 쏴라!' : '표적 발견 — 쏴라!') : (G.kind === 'versus' ? '상대를 화면에 담으세요' : '사람을 화면에 담으세요'), !seen);
+    if (G.pass && G.kind === 'solo') setMission(seen ? '쏴라! 맞은 사람이 다음 주인!' : '넘길 사람을 찾아라!', !seen); else if (!(R && R.bomb)) setMission(seen ? (G.kind === 'versus' ? '상대 발견 — 쏴라!' : '표적 발견 — 쏴라!') : (G.kind === 'versus' ? '상대를 화면에 담으세요' : '사람을 화면에 담으세요'), !seen);
   } else if (G.rstate === 'over') {
     G.rT -= dt;
     if (G.rT <= 0 && !G.overDone) {
@@ -2768,6 +2771,31 @@ function setModeClasses(kind) {
   body.classList.toggle('hunt', kind === 'versus' && !!G.hunt);
 }
 
+// 폭탄 돌리기: hit somebody hard enough and hand them the phone. The fuse is hidden; whoever holds the phone when it blows loses
+const PASS = { hp: 130, fuse: [26, 58], hold: 5 };
+function beginPass() {
+  G.pass = { fuse: rand(...PASS.fuse), t: 0, n: 0, wait: 0, tick: 0, over: 0 }; medals.add('bomb1'); Sfx.loadLines(['bombgo', 'passed', 'hurry', 'boom']); keepAwake(true);
+  D.vbMeTag.textContent = '폭탄 주인'; D.vbFoeTag.textContent = '넘길 사람'; D.vbRound.textContent = '폭탄 돌리기'; G.hp = G.maxHp = PV.hp; G.foe.hp = G.foe.max = PASS.hp; G.foe.name = '아무나!';
+  passGun(); showCard({ small: '폭탄 돌리기', big: '넘겨라!', sub: '맞히고, 그 사람에게 폰을 준다' }); Sfx.say('bombgo', { delay: 0.5 });
+}
+// a different gun for every holder keeps it fair and silly
+function passGun() { let id; do id = WPN_IDS[Math.random() * WPN_IDS.length | 0]; while (id === G.rwid); G.rwid = id; G.rw = wpnOf(id); gun.setKind(id); G.ammo = G.rw.mag; G.rl = -1; G.autoRl = 0; G.fireCd = 0.3; G.lock = newLock(); }
+function setPassBox(on) { $('#passbox').classList.toggle('hidden', !on); }
+function passKO() {
+  const p = G.pass; p.n++; p.wait = PASS.hold; input.fire = false; D.fire.classList.remove('on'); stopWeaponLoops(); G.rebootT = 0; $('#paN').textContent = `${p.n}번째 넘기기`; note('pass', G.lastHit || {}); Sfx.say('passed'); setTimeout(() => { if (G.pass === p && p.wait > 0) setPassBox(true); }, 450);
+}
+function passGot() { const p = G.pass; if (!p || p.over || !(p.wait > 0)) return; p.wait = 0; setPassBox(false); G.foe.hp = G.foe.max; G.persons.length = 0; passGun(); alertText(G.rw.kr + '!', '#ffd91a'); Sfx.ui(1700); }
+function passUpdate(dt) {
+  const p = G.pass; if (p.over) return; G.left = 99;
+  if (p.wait > 0) { p.wait -= dt; $('#paT').textContent = Math.ceil(p.wait); if (p.wait <= 0) { p.wait = 0.001; passGot(); } return; }       // the fuse rests while the phone changes hands, but not for ever
+  p.t += dt; const k = p.t / p.fuse; p.tick -= dt; if (p.tick <= 0) { p.tick = lerp(0.95, 0.14, clamp(k, 0, 1) ** 1.8) * rand(0.8, 1.2); Sfx.ui(k > 0.75 ? 1350 : 900); }
+  if (k > 0.72 && !p.hurry) { p.hurry = true; Sfx.say('hurry'); }
+  if (k >= 1) { p.over = 1; input.fire = false; G.rstate = 'over'; G.rT = 2.6; Sfx.bigExplode(); setTimeout(() => Sfx.say('boom'), 350); G.flash = 1; G.flashRGB = [255, 120, 20]; G.shake = 40; for (let i = 0; i < 4; i++) addCrack(rand(W * 0.15, W * 0.85), rand(H * 0.15, H * 0.7)); boom(W / 2, H * 0.42, '콰아아앙!!!', 100, { col: '#ff7a00', hot: '#ffd91a', life: 2, jit: 4 }); vib([200, 60, 300]); setMission('폭탄이 터졌다!', true); }
+}
+function endPass() {
+  const p = G.pass; G.mode = 'result'; Sfx.stopMusic(); setPassBox(false);
+  showResult({ head: '펑!!', sub: '지금 이 폰을 들고 있는 사람이 걸렸다!', fail: true, rank: '폭발', stats: [['넘긴 횟수', p.n + '번'], ['버틴 시간', fmtTime(p.t)], ['명중률', (G.shots ? G.hits / G.shots * 100 : 0).toFixed(1) + '%']], retry: '한 판 더!' });
+}
 function beginSolo() {
   issue.reset();
   G.kind = 'solo'; setModeClasses('solo');
@@ -2781,6 +2809,7 @@ function beginSolo() {
   showCard({ small: '원폰 모드', big: '표적 사격', sub: `${PV.soloTime}초 안에 최대 데미지를` });
   setMission('표적을 화면에 담으세요');
   Sfx.stopMusic(); Sfx.startMusic(); Sfx.setIntensity(1);
+  if (G.pass) beginPass();
 }
 
 // host: start round n on both phones, with a freshly drawn rule when surprise rules are on
@@ -3340,6 +3369,7 @@ function onNetError(e) {
 }
 
 function endSolo() {
+  if (G.pass) { endPass(); return; }
   G.mode = 'result';
   Sfx.stopMusic();
   const acc = G.shots ? G.hits / G.shots : 0;
@@ -3407,10 +3437,10 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // ================================================================ flow
-async function startCamera() {
+async function startCamera(facing = 'environment') {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('no getUserMedia');
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
+    video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false,
   });
   cam.srcObject = stream;
   await cam.play().catch(() => {});
@@ -3649,6 +3679,8 @@ function activateOd() {
 function goTitle() {
   if (G.party) partyLeave();
   party.quit();
+  if (G.mode === 'turret') { turret.stop(); keepAwake(false); body.classList.remove('turret'); }
+  if (G.pass) { G.pass = null; setPassBox(false); keepAwake(false); }
   if (G.kind === 'versus') { net.send({ t: 'bye' }); setTimeout(() => net.close(), 150); }
   G.kind = null; setRule(null);
   if (G.duel) { duelStop(); keepAwake(false); G.duel = G.hunt = false; gun.setKind(G.weapon); }
@@ -3852,7 +3884,7 @@ $('#btnVersus').addEventListener('click', () => begin('versus'));
 $('#btnDuel').addEventListener('click', () => begin('duel'));
 $('#btnHunt').addEventListener('click', () => begin('hunt'));
 syncHuntBest();
-$('#btnSolo').addEventListener('click', () => begin('solo'));
+$('#btnSolo').addEventListener('click', () => { G.pass = null; begin('solo'); });
 // training: pick a chapter first (the tap on a chapter is what asks iOS for the motion sensor)
 function syncChapters() {
   const b = pveBest(); document.querySelectorAll('.chap[data-ch]').forEach(el => { const i = Number(el.dataset.ch), m = el.querySelector('.c-rank'), v = i === DAILY ? (dailyBest().best ? dailyBest().best.toLocaleString() + '점' : '') : i === ENDLESS ? (b.e ? b.e + '파' : '') : b.r[i] || ''; m.textContent = v || (i === DAILY ? '오늘 도전!' : i === ENDLESS ? '기록 없음' : '도전!'); m.classList.toggle('got', !!v); });
@@ -3964,8 +3996,19 @@ $('#mClose').addEventListener('click', () => { Sfx.ui(800); $('#pmenu').classLis
 $('#pmCup').addEventListener('click', () => { Sfx.ui(1300); $('#pmenu').classList.add('hidden'); party.sheet(); });
 if (/[?&]p=\d{4}(&|$)/.test(location.search)) party.sheet();          // came in through a room's QR code
 
+// ---------------- one phone, many players: the sentry game (turret.js) and the bomb that is handed round (a variant of 원폰 모드)
+const turret = createTurret({ Sfx, cam, toon, detect: (v, n) => detectPose(v, n, true), quality: () => Q.L, medal: id => medals.add(id), title: goTitle });
+$('#pmTurret').addEventListener('click', async () => {
+  Sfx.init(); Sfx.ui(1200); titleMsg(''); $('#pmenu').classList.add('hidden'); G.duel = G.hunt = false; G.sim = false; body.classList.remove('sim'); G.gyroOn = null;
+  try { await startCamera('user'); } catch (e) { titleMsg('앞면 카메라를 켤 수 없어요. 카메라 권한을 허용했는지, https 주소로 접속했는지 확인해 주세요.'); return; }
+  D.title.classList.add('hidden'); if (!(await boot('solo'))) { goTitle(); return; }
+  G.mode = 'turret'; body.classList.add('turret'); keepAwake(true); turret.start();
+});
+$('#pmBomb').addEventListener('click', () => { $('#pmenu').classList.add('hidden'); G.pass = {}; begin('solo'); });
+$('#paGot').addEventListener('click', passGot);
+
 // debug hook for automated checks
-window.__party = party;
+window.__party = party; window.__turret = turret;
 window.__G = G;
 window.__view = view;
 window.__duel = { get s() { return DU; }, get h() { return HU; }, get o() { return outlaw; }, D: DUEL, ori };

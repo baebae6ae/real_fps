@@ -16,6 +16,7 @@ self.onmessage = async e => {
     return;
   }
   let poses = null; const t0 = performance.now();
+  if (m.crowd) { let boxes = null; try { boxes = people.crowd(m.bmp, m.bmp.width, m.bmp.height); } catch (err) { /* skip this picture */ } m.bmp.close(); self.postMessage({ t: m.t, boxes, cost: performance.now() - t0 }); return; }
   try { poses = people.step(m.bmp, m.bmp.width, m.bmp.height, m.t); } catch (err) { /* skip this picture */ }
   const cost = performance.now() - t0; m.bmp.close();
   self.postMessage({ t: m.t, poses, cost });
