@@ -10,7 +10,7 @@ const LOAD = { pos: [0.035, -0.045, -0.27], rot: [0.6, -0.25, -0.35] }, CLOSE = 
 
 export function createRoulette(A) {
   const { Sfx, cam, toon, gun } = A, root = document.querySelector('#roul'), cv = root.querySelector('canvas'), c = cv.getContext('2d'), $ = q => root.querySelector(q);
-  let run = 0, raf = 0, W = 0, H = 0, D = 1, ph = '', t0 = 0, last = 0, tm = [], n = 1, folk = [], ids = 0, seenAt = 0, slots = [], turn = 0, target = null, trig = null, lost = 0, aim = { x: 0, y: 0 }, L = null, S = null, pops = [], shake = 0, flash = 0, kick = 0, shots = [], hit = null, drama = 1, rounds = 0, still = null;
+  let run = 0, raf = 0, W = 0, H = 0, D = 1, ph = '', t0 = 0, last = 0, tm = [], n = 1, folk = [], ids = 0, seenAt = 0, looked = 0, slots = [], turn = 0, target = null, trig = null, lost = 0, aim = { x: 0, y: 0 }, L = null, S = null, pops = [], shake = 0, flash = 0, kick = 0, shots = [], hit = null, drama = 1, rounds = 0, still = null;
   try { n = clamp(Number(localStorage.getItem('yg-roulette')) || 1, 1, 3); } catch (e) { /* private mode */ }
   const now = () => performance.now(), later = (f, s) => { const r = run; tm.push(setTimeout(() => { if (r === run) f(); }, s * 1000)); }, U = () => Math.min(W, H) / 390, el = () => still ?? (now() - t0) / 1000;
   function size() { D = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * D; cv.height = H * D; }
@@ -160,10 +160,13 @@ export function createRoulette(A) {
   function loop(m) {
     raf = requestAnimationFrame(loop); const dt = clamp((m - last) / 1000, 0, 0.1); if (dt < 0.012) return; last = m; if (W !== innerWidth || H !== innerHeight) size();
     if (toon.on) toon.render(cam, W, H, dt, '', A.quality());
-    const st = window.__fakeFolk ? { t: m, boxes: window.__fakeFolk } : A.detect(cam, m); if (st.boxes && st.t !== seenAt) { seenAt = st.t; watch(st.boxes, m); }
+    const st = window.__fakeFolk ? { t: m, boxes: window.__fakeFolk } : A.detect(cam, m); if (st.boxes && st.t !== seenAt) { seenAt = st.t; looked = m; watch(st.boxes, m); }
     if (ph === 'turn') { const p = near(); if (p) { target = p; lost = m; } else if (target && !byId(target.id)) { target = null; lost = m; } }
     if (trig !== !!ready()) { trig = !!ready(); $('.rl-pull').classList.toggle('hidden', !trig); }
-    if (ph === 'dread') { const p = target.id ? byId(target.id) : target; if (!p || (p.id && m - p.at > 1100)) runaway(); else if (el() > drama) pull(); }
+    if (ph === 'dread') {
+      // gone from newer pictures = ran away. Missing only at the last moment: hold the shot until that is clear. A slow phone that has no newer picture yet is not running
+      const p = target.id ? byId(target.id) : target; if (!p || (p.id && looked - p.at > 900)) runaway(); else if (el() > drama && (!p.id || looked - p.at < 100 || el() > drama + 3)) pull();
+    }
     // where the barrel points: at the face under the sight
     const q = ph === 'load' ? near() : target; let to = { x: W / 2, y: H * 0.4 }; if (q && ph !== 'face') to = spot(q); else if (hit) to = hit; const k = 1 - Math.exp(-dt * 12); if (!aim.x) aim = { x: to.x, y: to.y }; aim.x += (to.x - aim.x) * k; aim.y += (to.y - aim.y) * k;
     draw(dt, m / 1000);
