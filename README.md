@@ -13,7 +13,7 @@
 | **1:1 대전** | 폰 2대 | 서로 카메라로 상대를 쏩니다. 체력 500, 3판 2선승, 라운드당 90초 |
 | **결투** | 폰 2대 | 폰을 내리고 기다리다가 신호가 울리면 먼저 뽑아 쏘는 리볼버 한 방 승부. 5판 3선승 |
 | **혼자 결투** | 폰 1대 | 혼자서 총잡이 로봇과 결투. 점점 빨라지는 현상범 10명을 한 번도 지지 않고 꺾기 |
-| **원폰 모드** | 폰 1대 | 친구를 표적으로 60초 동안 데미지를 최대한 넣는 타임어택 |
+| **원폰 모드** | 폰 1대 | 친구를 표적으로 시간 제한 없이 쏘는 사격. 끝낼 때는 일시정지 → 끝내고 결과 보기 (등급은 분당 데미지 기준) |
 | **이형체 훈련** | 폰 1대 (PC 가능) | 혼자 하는 AR 슈팅. 3개 장(각 3웨이브 + 보스)과 끝없는 **무한 습격**. 자이로나 스틱으로 시점 이동. 날마다 바뀌는 **오늘의 작전**도 있음 |
 | **파티 대회** | 폰 2~8대 | 한 방에 모여 왕좌전이나 토너먼트. 두 명이 붙는 동안 나머지는 생중계를 보며 승자 예측과 응원 |
 | **멈춰! 포탑** | 폰 1대, 여럿 | 폰을 세워 두고 하는 "무궁화 꽃이 피었습니다". 움직이면 포탑이 쏨 |
@@ -51,7 +51,7 @@
 | 중력포 | 붕괴: 원이 커지다가 1.6초에 한 번에 | 멀리 |
 | 톱날 발사기 | 톱날: 어깨 높이로 옆으로 왕복 | 숙이기 |
 
-- 1:1 대전, 파티 대회(결투 제외), 원폰 모드, 이형체 훈련에서 씁니다. 훈련에서는 웨이브마다 2개로 채워지고 보급 상자에서 1개씩 더 얻습니다(최대 4개).
+- 1:1 대전, 파티 대회(결투 제외), 원폰 모드, 이형체 훈련에서 씁니다. 훈련에서는 웨이브마다 2개로 채워지고 보급 상자에서 1개씩 더 얻습니다(최대 4개). 원폰 모드에서는 표적이 부활할 때마다 2개로 채워집니다.
 - 결투, 혼자 결투, 멈춰! 포탑, 폭탄 돌리기, 그리고 돌발 규칙 "머리만!"과 "폭탄 돌리기"에는 없습니다.
 - 떨어진 자리는 폰의 방향 센서로 고정합니다. 센서 권한을 거부하면 화면의 그 자리에 고정됩니다. 피했는지 애매하면 피한 것으로 칩니다.
 - 뛰어서 피하게 되니 **주변 2m를 비우고** 하세요.
@@ -171,7 +171,7 @@ js/toonmat.js         총과 로봇의 셀 셰이딩 재질과 외곽선
 js/audio.js           효과음·BGM (WebAudio로 실시간 합성)
 js/quality.js         프레임 속도에 맞춰 화질을 자동 조절
 js/pose.js            사람 인식 켜기와 결과 전달
-js/people.js          사람 찾기: 물체 인식으로 사람인지 확인한 뒤 그 부분만 확대해 몸을 읽음
+js/people.js          사람 찾기: 물체 인식(EfficientDet-Lite0)으로 사람인지 확인한 뒤 그 부분만 확대해 몸을 읽음(MoveNet Lightning)
 js/pose-worker.js     사람 인식을 게임과 다른 스레드에서 실행
 js/net.js             1:1 P2P 연결 (PeerJS / WebRTC)
 js/party.js           파티 대회 (방장 폰이 중심인 방, 대진, 생중계, 예측, 응원)
@@ -180,7 +180,7 @@ js/turret.js          멈춰! 포탑 (움직임 판정, 포탑 그림)
 js/issue.js           오늘의 만화책 (장면 모으기, 만화 한 쪽 만들기)
 js/medals.js          메달과 총 도색
 js/qr.js              방 QR 코드 만들기
-lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, three.js r170, 포즈 모델, 사람 찾기 모델(EfficientDet-Lite0)
+lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, three.js r170, TensorFlow.js 4.22.0(core·converter·wasm을 `lib/tf/tf.min.mjs` 하나로 묶음), 몸 읽기 모델(MoveNet Lightning), 사람 찾기 모델(EfficientDet-Lite0)
 ```
 
 ## 주의
@@ -191,7 +191,7 @@ lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, three.js r17
 
 ## 라이선스 고지
 
-- MediaPipe Tasks Vision / Pose Landmarker 모델 / EfficientDet-Lite0 모델: Apache License 2.0 (Google)
+- MediaPipe Tasks Vision / TensorFlow.js / MoveNet Lightning 모델 / EfficientDet-Lite0 모델: Apache License 2.0 (Google, `lib/tf/LICENSE`)
 - PeerJS: MIT License (`lib/peerjs.LICENSE`)
 - three.js: MIT License (`lib/three/LICENSE`)
 - 글꼴 Bangers, Black Han Sans, Noto Sans KR, Oswald: SIL Open Font License 1.1 (Google Fonts에서 불러옴)

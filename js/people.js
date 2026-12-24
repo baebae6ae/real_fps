@@ -1,51 +1,67 @@
 // Finds people in a camera picture in two steps: an object detector says where a person really is (furniture and
-// clutter do not pass), then the body model looks at an enlarged cut-out of that spot for head, torso and limbs.
+// clutter do not pass), then a body model (MoveNet) reads head, torso and limbs from an enlarged cut-out of that spot.
+// MoveNet looks for the body as a whole, so it keeps working when a phone hides the face, in the dark and in a blur.
 // Works the same in the worker and, on older browsers, on the page.
-const CUT = 288;                              // size of the enlarged cut-out given to the body model
-const WEAK = 0.3, SURE = 0.55, KEEP = 0.24;   // detector score: maybe a person (a clear body has to show as well), surely one, still one
-const CHECK = 380, MAX = 3;                   // ms between checks that everyone is still a person; people followed at once
+const EYE = 320, CUT = 192;                    // input sizes of the two models
+const WEAK = 0.3, SURE = 0.5, KEEP = 0.15;     // detector score: maybe a person (a clear body has to show as well), surely one, still one
+const MAX = 3;                                 // people followed at once
+// the body model's 17 points in the numbering the game uses
+const MAP = [0, 2, 5, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const mid4 = l => [(l[11].x + l[12].x + l[23].x + l[24].x) / 4, (l[11].y + l[12].y + l[23].y + l[24].y) / 4];
 
-export async function createPeople(lib, files, { pose, find, delegate = 'CPU', canvas }) {
-  const body = await lib.PoseLandmarker.createFromOptions(files, {
-    canvas: canvas(), baseOptions: { modelAssetPath: pose, delegate }, runningMode: 'IMAGE', numPoses: 1,
-    minPoseDetectionConfidence: 0.3, minPosePresenceConfidence: 0.3, minTrackingConfidence: 0.3,
+export async function createPeople({ bundle, wasm, find, tf: tfjs, tfWasm, move }, canvas) {
+  const [lib, tf] = await Promise.all([import(bundle), import(tfjs)]), files = await lib.FilesetResolver.forVisionTasks(wasm);
+  tf.setWasmPaths(tfWasm); await tf.setBackend('wasm'); await tf.ready();
+  const finder = await lib.ObjectDetector.createFromOptions(files, {
+    canvas: canvas(), baseOptions: { modelAssetPath: find, delegate: 'CPU' }, runningMode: 'IMAGE', scoreThreshold: KEEP, categoryAllowlist: ['person'], maxResults: 8,
   });
-  let finder;
-  try {
-    finder = await lib.ObjectDetector.createFromOptions(files, {
-      canvas: canvas(), baseOptions: { modelAssetPath: find, delegate: 'CPU' }, runningMode: 'IMAGE', scoreThreshold: KEEP, categoryAllowlist: ['person'], maxResults: 6,
-    });
-  } catch (e) { body.close(); throw e; }
-  // how sure: 0 maybe, 1 a body was seen there once, 2 a person
-  const cut = canvas(CUT), cx = cut.getContext('2d', { alpha: false });
-  let list = [], turn = 0, checked = -1e9;
+  const body = await tf.loadGraphModel(move);
+  const eye = canvas(EYE), ex = eye.getContext('2d', { alpha: false }), cut = canvas(CUT), cx = cut.getContext('2d', { alpha: false, willReadFrequently: true }), rgb = new Int32Array(CUT * CUT * 3);
+  let list = [], turn = 0, checked = -1e9, zoom = false, ids = 0;
+  const info = { score: 0, body: 0, found: 0, looks: 0 };
 
+  // the part of the picture given to the detector keeps its proportions: squeezing a tall phone picture into a square makes people unrecognisable
+  function boxesIn(img, X, Y, w, h) {
+    const k = EYE / Math.max(w, h), dx = (EYE - w * k) / 2, dy = (EYE - h * k) / 2;
+    ex.fillStyle = '#777'; ex.fillRect(0, 0, EYE, EYE); ex.drawImage(img, X, Y, w, h, dx, dy, w * k, h * k); info.looks++;
+    return finder.detect(eye).detections.map(d => ({ x: X + (d.boundingBox.originX - dx) / k, y: Y + (d.boundingBox.originY - dy) / k, w: d.boundingBox.width / k, h: d.boundingBox.height / k, s: d.categories[0].score }))
+      .filter(b => b.h > h * 0.05 && b.w > w * 0.02 && b.h > b.w * 0.4).sort((a, b) => b.s - a.s);
+  }
   const overlap = (a, b) => { const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y); return w > 0 && h > 0 ? w * h / Math.min(a.w * a.h, b.w * b.h) : 0; };
   function look(img, W, H, t) {
     checked = t;
-    const boxes = finder.detect(img).detections.map(d => ({ x: d.boundingBox.originX, y: d.boundingBox.originY, w: d.boundingBox.width, h: d.boundingBox.height, s: d.categories[0].score }))
-      .filter(b => b.h > H * 0.05 && b.w > W * 0.02 && b.h > b.w * 0.45).sort((a, b) => b.s - a.s);
+    // every second look goes closer: into the middle where the player aims, or around somebody small in the distance
+    const S = Math.min(W, H) * 0.72, p0 = list[0], c = p0 && !p0.miss && p0.box.h < S * 0.55 ? [p0.box.x + p0.box.w / 2, p0.box.y + p0.box.h / 2] : !p0 || p0.miss ? [W / 2, H * 0.47] : null;
+    zoom = !!c && !zoom;
+    const X = zoom ? clamp(c[0] - S / 2, 0, W - S) : 0, Y = zoom ? clamp(c[1] - S / 2, 0, H - S) : 0, w = zoom ? S : W, h = zoom ? S : H, boxes = boxesIn(img, X, Y, w, h);
+    const inside = b => !zoom || b.x > X - 2 && b.y > Y - 2 && b.x + b.w < X + w + 2 && b.y + b.h < Y + h + 2;
+    info.score = boxes[0] ? boxes[0].s : 0;
     const used = new Set();
     for (const p of list) {
-      let best = null, k = 0.3; for (const b of boxes) if (!used.has(b)) { const o = overlap(p.box, b); if (o > k) { k = o; best = b; } }
-      if (best) { used.add(best); p.box = best; p.miss = 0; } else p.miss++;
+      let best = null, k = 0.35; for (const b of boxes) if (!used.has(b)) { const o = overlap(p.box, b); if (o > k) { k = o; best = b; } }
+      if (best) { used.add(best); p.box = best; p.miss = 0; p.seen = t; if (best.s >= SURE) p.sure = 2; } else if (inside(p.box)) p.miss++;
     }
-    for (const b of boxes) if (!used.has(b) && b.s >= WEAK && !list.some(p => !p.miss && overlap(p.box, b) > 0.8)) list.push({ box: b, sure: 0, miss: 0, at: 0, looked: 0, lm: null, blind: 0 });
-    for (const p of list) if (!p.miss && p.box.s >= SURE) p.sure = 2;
-    // two checks in a row without a person there: it is gone (or never was one)
-    list = list.filter(p => p.miss < (p.sure < 2 ? 1 : 2)).sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h).slice(0, MAX);
+    for (const b of boxes) if (!used.has(b) && b.s >= WEAK && !(zoom && list.length && b.h > h * 0.9) && !list.some(p => overlap(p.box, b) > 0.7)) list.push({ id: ++ids, box: b, sure: b.s >= SURE ? 2 : 0, miss: 0, seen: t, looked: 0, at: 0, vx: 0, vy: 0, sx: 0, sy: 0, lm: null, q: 0 });
+    // a body that still reads clearly outlives a few missed checks (blur, a turn); an unclear one does not
+    list = list.filter(p => t - p.seen < 60 || (!p.miss && t - p.seen < 900) || (p.sure > 1 && t - p.seen < (p.q > 0.4 ? 1500 : p.q > 0.25 ? 700 : 350))).sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h).slice(0, MAX);
   }
-  // body points inside one box; null when the cut-out shows no clear body
+  // body points around one box: { l: points, q: how clearly the torso shows }
   function read(img, p) {
-    const b = p.box, z = Math.max(b.w, b.h) * 1.4, X = b.x + b.w / 2 - z / 2, Y = b.y + b.h / 2 - z / 2;
+    const b = p.box, z = Math.max(b.w, b.h) * 1.2, X = b.x + b.w / 2 - z / 2, Y = b.y + b.h / 2 - z / 2;
     cx.fillStyle = '#000'; cx.fillRect(0, 0, CUT, CUT); cx.drawImage(img, X, Y, z, z, 0, 0, CUT, CUT);
-    const l = body.detect(cut).landmarks[0]; if (!l) return null;
-    const q = l.map(a => ({ x: X + a.x * z, y: Y + a.y * z, visibility: a.visibility ?? 1 })), [mx, my] = mid4(q);
-    return mx > b.x - b.w * 0.15 && mx < b.x + b.w * 1.15 && my > b.y - b.h * 0.1 && my < b.y + b.h * 1.1 ? q : null;
+    const d = cx.getImageData(0, 0, CUT, CUT).data; for (let i = 0, j = 0; j < rgb.length; i += 4) { rgb[j++] = d[i]; rgb[j++] = d[i + 1]; rgb[j++] = d[i + 2]; }
+    const o = tf.tidy(() => body.execute(tf.tensor(rgb, [1, CUT, CUT, 3], 'int32')).dataSync()), l = Array.from({ length: 33 }, () => ({ x: b.x + b.w / 2, y: b.y, visibility: 0 }));
+    for (let i = 0; i < 17; i++) l[MAP[i]] = { x: X + o[i * 3 + 1] * z, y: Y + o[i * 3] * z, visibility: clamp(o[i * 3 + 2] * 1.7, 0, 1) };
+    const v = i => l[i].visibility / 1.7, up = (v(11) + v(12)) / 2, low = (v(23) + v(24)) / 2, sx = (l[11].x + l[12].x) / 2, sy = (l[11].y + l[12].y) / 2, sw = Math.max(Math.abs(l[11].x - l[12].x), b.w * 0.3);
+    // hips below the edge of the picture: put them where they must be
+    if (up > 0.2 && low < 0.12) for (const [i, s] of [[23, 11], [24, 12]]) l[i] = { x: sx + (l[s].x - sx) * 0.7, y: sy + sw * 1.35, visibility: 0.3 };
+    // head hidden: just above the shoulders
+    if (up > 0.2 && Math.max(v(0), v(7), v(8)) < 0.08) { const hy = Math.max(b.y + sw * 0.25, sy - sw * 0.75); l[0] = { x: sx, y: hy, visibility: 0.4 }; l[7] = { x: sx + sw * 0.17, y: hy, visibility: 0.4 }; l[8] = { x: sx - sw * 0.17, y: hy, visibility: 0.4 }; }
+    const [mx, my] = mid4(l), fits = mx > b.x - b.w * 0.1 && mx < b.x + b.w * 1.1 && my > b.y && my < b.y + b.h * 1.15;
+    return { l, q: fits ? low < 0.12 ? up * 0.9 : (up + low) / 2 : 0 };
   }
-  // too small or too blurred for the body model: a plain standing figure that fills the box
+  // the detector is sure but the body does not read: a plain standing figure that fills the box
   function guess(b, H) {
     const c = b.x + b.w / 2, h = b.y + b.h > H * 0.97 ? Math.max(b.h, b.w * 2.3) : b.h, w = Math.min(b.w, h * 0.36), l = Array.from({ length: 33 }, () => ({ x: c, y: b.y + h * 0.08, visibility: 0.2 }));
     const set = (i, x, y, v = 0.6) => { l[i] = { x: c + x * w, y: b.y + y * h, visibility: v }; };
@@ -55,32 +71,40 @@ export async function createPeople(lib, files, { pose, find, delegate = 'CPU', c
   }
   function follow(p, l, t) {
     if (p.lm && t - p.at < 500) {
-      const [ax, ay] = mid4(p.lm), [bx, by] = mid4(l); p.box = { ...p.box, x: p.box.x + clamp(bx - ax, -p.box.w, p.box.w), y: p.box.y + clamp(by - ay, -p.box.h, p.box.h) };
+      const [ax, ay] = mid4(p.lm), [bx, by] = mid4(l), dt = Math.max(30, t - p.at); p.vx = p.vx * 0.3 + (bx - ax) / dt * 0.7; p.vy = p.vy * 0.3 + (by - ay) / dt * 0.7;
+      if (p.seen !== t) p.box = { ...p.box, x: p.box.x + clamp(bx - ax - clamp(p.sx, -p.box.w * 0.6, p.box.w * 0.6), -p.box.w, p.box.w), y: p.box.y + clamp(by - ay - clamp(p.sy, -p.box.h * 0.3, p.box.h * 0.3), -p.box.h, p.box.h) };
       // calm the shiver of single pictures, keep up with real movement
       const size = Math.max(p.box.h * 0.5, p.box.w);
-      l = l.map((a, i) => { const o = p.lm[i], k = clamp(0.45 + Math.hypot(a.x - o.x, a.y - o.y) / size * 9, 0, 1); return { x: o.x + (a.x - o.x) * k, y: o.y + (a.y - o.y) * k, visibility: a.visibility }; });
-    }
+      l = l.map((a, i) => { const o = p.lm[i], k = clamp(0.4 + Math.hypot(a.x - o.x, a.y - o.y) / size * 9, 0, 1); return { x: o.x + (a.x - o.x) * k, y: o.y + (a.y - o.y) * k, visibility: a.visibility }; });
+    } else p.vx = p.vy = 0;
     p.lm = l; p.at = t; return l;
   }
-  // one camera picture -> the people measured in it (0..1 of the picture). People not measured this time are simply left out
-  function step(img, W, H, t) {
-    const t0 = performance.now(), out = [], due = !list.length || t - checked > CHECK || list.some(p => p.sure < 2 || p.miss || p.blind > 1);
-    if (due) look(img, W, H, t);
-    if (list.length) {
-      // the one nearest the middle of the picture (being aimed at) gets two turns out of three
-      const far = q => Math.hypot(q.box.x + q.box.w / 2 - W / 2, q.box.y + q.box.h / 2 - H / 2), near = [...list].sort((a, b) => far(a) - far(b));
-      const others = near.slice(1).sort((a, b) => a.looked - b.looked), order = others.length && ++turn % 3 === 0 ? [others[0], near[0]] : [near[0], ...others.slice(0, 1)];
-      for (const p of order) {
-        if (p !== order[0] && performance.now() - t0 > 28) break;               // quick phones manage two in one go
-        const l = read(img, p); p.looked = t;
-        if (l) { p.blind = 0; if (p.sure < 2) p.sure++; if (p.sure > 1) out.push(follow(p, l, t)); }
-        else if (p.sure < 2) list.splice(list.indexOf(p), 1);                  // looked a bit like a person, but there is no body
-        else if (!p.miss) { p.blind++; if (p.blind > 1 || !p.lm) out.push(follow(p, guess(p.box, H), t)); }
-      }
+  function readAll(img, W, H, t) {
+    const out = [], t0 = performance.now(); info.lost = false;
+    // look where a moving person will be by now, not where they were
+    for (const p of list) if (p.lm && p.at < t && t - p.at < 300) { const k = Math.min(t - p.at, 200) * 0.8; p.box = { ...p.box, x: p.box.x + clamp(p.vx * k, -p.box.w * 0.6, p.box.w * 0.6), y: p.box.y + clamp(p.vy * k, -p.box.h * 0.3, p.box.h * 0.3) }; p.sx = p.vx * k; p.sy = p.vy * k; } else p.sx = p.sy = 0;
+    // the one nearest the middle of the picture (being aimed at) is read every time, the others take turns
+    const far = q => Math.hypot(q.box.x + q.box.w / 2 - W / 2, q.box.y + q.box.h / 2 - H / 2), near = [...list].sort((a, b) => (a.miss > 0) - (b.miss > 0) || far(a) - far(b));
+    for (const p of near.slice(0, 1).concat(near.slice(1).sort((a, b) => a.looked - b.looked))) {
+      if (p !== near[0] && performance.now() - t0 > 30) break;
+      const { l, q } = read(img, p); p.looked = t; p.q = q;
+      if (q > 0.2) { if (p.sure < 2 && q > 0.3) p.sure++; if (p.sure > 1) out.push(follow(p, l, t)); }
+      else if (p === near[0] && checked !== t) { info.lost = true; return []; }
+      else if (p.sure < 2) list.splice(list.indexOf(p), 1);                    // looked a bit like a person, but there is no body
+      else if (!p.miss && p.box.s >= WEAK && t - p.seen < 600) out.push(follow(p, guess(p.box, H), t));
     }
+    info.body = near[0] ? near[0].q : 0; info.found = out.length;
     return out.map(l => l.map(a => ({ x: a.x / W, y: a.y / H, visibility: a.visibility })));
   }
+  // one camera picture -> the people measured in it (0..1 of the picture). `later` = a check by the detector is due and can wait until the answer is out
+  const due = t => t - checked > (list.every(p => p.sure > 1 && !p.miss && p.q > 0.3) ? 450 : 170);
+  function step(img, W, H, t) { if (!list.length) look(img, W, H, t); let r = list.length ? readAll(img, W, H, t) : [];
+    // the one being aimed at slipped out of its spot: search again at once instead of at the next check
+    if (info.lost) { look(img, W, H, t); r = list.length ? readAll(img, W, H, t) : []; }
+    return r; }
+  function check(img, W, H, t) { if (list.length && due(t)) look(img, W, H, t); }
   // only where people are, all of them (멈춰! 포탑): much cheaper, no body points
-  const crowd = (img, W, H) => finder.detect(img).detections.filter(d => d.categories[0].score >= WEAK).map(d => ({ x: d.boundingBox.originX / W, y: d.boundingBox.originY / H, w: d.boundingBox.width / W, h: d.boundingBox.height / H }));
-  return { step, crowd, close() { body.close(); finder.close(); } };
+  const crowd = (img, W, H) => boxesIn(img, 0, 0, W, H).filter(b => b.s >= WEAK).map(b => ({ x: b.x / W, y: b.y / H, w: b.w / W, h: b.h / H }));
+  try { ex.fillRect(0, 0, EYE, EYE); finder.detect(eye); tf.tidy(() => body.execute(tf.tensor(rgb, [1, CUT, CUT, 3], 'int32')).dataSync()); } catch (e) { /* only a warm-up: the first run is the slow one */ }
+  return { step, check, crowd, info };
 }

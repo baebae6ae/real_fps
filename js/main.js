@@ -1438,8 +1438,8 @@ function updateHud() {
     }
     if (G.kind === 'solo') setTxt(D.vbMeVal, 'vdmg', 'DMG ' + G.dmgTotal.toLocaleString());
     const sec = Math.ceil(Math.max(0, G.left));
-    setTxt(D.vbTime, 'vt', (R && R.bomb) || (G.pass && G.kind === 'solo') ? '?!' : !G.duel ? String(sec) : DU.ph === 'draw' ? ((performance.now() - DU.goT) / 1000).toFixed(1) : 'VS');
-    D.vbTime.classList.toggle('hurry', G.rstate === 'fight' && !G.duel && sec <= 10);
+    setTxt(D.vbTime, 'vt', (R && R.bomb) || (G.pass && G.kind === 'solo') ? '?!' : G.kind === 'solo' ? `${Math.floor(G.left / 60)}:${String(Math.floor(G.left % 60)).padStart(2, '0')}` : !G.duel ? String(sec) : DU.ph === 'draw' ? ((performance.now() - DU.goT) / 1000).toFixed(1) : 'VS');
+    D.vbTime.classList.toggle('hurry', G.rstate === 'fight' && !G.duel && G.kind !== 'solo' && sec <= 10);
     const fhp = Math.max(0, Math.ceil(G.foe.hp));
     if (hudCache.fhp !== fhp || hudCache.fmax !== G.foe.max) {
       hudCache.fhp = fhp; hudCache.fmax = G.foe.max; const fh = fhp / G.foe.max * 100;
@@ -2536,7 +2536,7 @@ function drawRuleOver() {
   if (mine) { drawBomb(ctx, W * 0.5, H * 0.3, 34 * u, R.heat || 0, G.realT); K.tag(ctx, '맞혀서 넘겨라!', W * 0.5, H * 0.3 + 62 * u, { size: Math.round(16 * u), col: '#fff', bg: '#ff1f45', edge: K.INK, align: 'center' }); }
   else if (foe) drawBomb(ctx, foe.cx, foe.cy, clamp(foe.sw * 0.36, 14, 70), R.heat || 0, G.realT);
 }
-const PV = { hp: 500, roundTime: 90, soloTime: 60, barrierDur: 2.5, barrierCd: 12, odDur: 6, winsNeeded: 2 };
+const PV = { hp: 500, roundTime: 90, barrierDur: 2.5, barrierCd: 12, odDur: 6, winsNeeded: 2 };
 const net = new Net({ open: onNetOpen, data: onNetData, close: onNetClose, error: onNetError });
 const me = () => (net.isHost ? 'host' : 'guest');
 const other = () => (net.isHost ? 'guest' : 'host');
@@ -2780,16 +2780,15 @@ function personUpdate(dt) {
     if (cur !== prev && cur > 0 && cur <= 3) { alertText(String(cur), '#ffffff'); Sfx.ui(880); }
     if (G.rT <= 0) {
       G.rstate = 'fight';
-      G.left = G.kind === 'solo' ? PV.soloTime : PV.roundTime;
+      G.left = freeSolo() ? 0 : PV.roundTime;
       alertText('싸워라!!', '#ff7a00'); Sfx.ui(1760); Sfx.explode(0.3);
       ruleFight();
     }
   } else if (G.rstate === 'fight') {
-    G.left -= dt; ruleUpdate(dt);
+    G.left += freeSolo() ? dt : -dt; ruleUpdate(dt);
     if (G.kind === 'solo') {
       if (G.pass) passUpdate(dt);
-      if (G.rebootT > 0) { G.rebootT -= dt; if (G.rebootT <= 0) { G.foe.hp = G.foe.max; alertText('표적 부활!', '#3ce8ff'); Sfx.spawn(); } }
-      if (G.left <= 0) { G.left = 0; G.rstate = 'over'; G.rT = 2.2; input.fire = false; alertText('시간 끝!', '#ff7a00'); Sfx.alarm(1); }
+      if (G.rebootT > 0) { G.rebootT -= dt; if (G.rebootT <= 0) { G.foe.hp = G.foe.max; G.nadeN = Math.max(G.nadeN, NADE_N); alertText('표적 부활!', '#3ce8ff'); Sfx.spawn(); } }
     } else if (G.left <= 0 && net.isHost) {
       G.left = 0;
       hostRoundEnd(G.hp > G.foe.hp ? me() : G.hp < G.foe.hp ? other() : 'draw', 'time');
@@ -2800,7 +2799,7 @@ function personUpdate(dt) {
     G.rT -= dt;
     if (G.rT <= 0 && !G.overDone) {
       G.overDone = true;
-      if (G.kind === 'solo') endSolo();
+      if (G.kind === 'solo') endPass();
       else if (G.wins.me >= PV.winsNeeded || G.wins.foe >= PV.winsNeeded) endVersus();
       else if (net.isHost) hostStart(G.roundNo + 1);
     }
@@ -2870,6 +2869,8 @@ function endPass() {
   const p = G.pass; G.mode = 'result'; Sfx.stopMusic(); setPassBox(false);
   showResult({ head: '펑!!', sub: '지금 이 폰을 들고 있는 사람이 걸렸다!', fail: true, rank: '폭발', stats: [['넘긴 횟수', p.n + '번'], ['버틴 시간', fmtTime(p.t)], ['명중률', (G.shots ? G.hits / G.shots * 100 : 0).toFixed(1) + '%']], retry: '한 판 더!' });
 }
+// 원폰 모드 has no time limit: the clock counts up until the player ends it from the pause menu
+const freeSolo = () => G.kind === 'solo' && !G.pass;
 function beginSolo() {
   issue.reset();
   G.kind = 'solo'; setModeClasses('solo');
@@ -2877,10 +2878,10 @@ function beginSolo() {
   Object.assign(G, { shots: 0, hits: 0, heads: 0, dmgTotal: 0, kos: 0, score: 0, maxCombo: 0, od: 0, t: 0 });
   G.hp = G.maxHp = PV.hp;
   G.foe = { name: '표적', hp: PV.hp, max: PV.hp, od: false, barrier: false };
-  G.rstate = 'countdown'; G.rT = 3.4; G.left = PV.soloTime; G.roundNo = 1;
-  D.vbMeTag.textContent = '사수'; D.vbFoeTag.textContent = '표적'; D.vbRound.textContent = '표적 사격 · 60초';
+  G.rstate = 'countdown'; G.rT = 3.4; G.left = 0; G.roundNo = 1;
+  D.vbMeTag.textContent = '사수'; D.vbFoeTag.textContent = '표적'; D.vbRound.textContent = '표적 사격';
   showPlayHud();
-  showCard({ small: '원폰 모드', big: '표적 사격', sub: `${PV.soloTime}초 안에 최대 데미지를` });
+  showCard({ small: '원폰 모드', big: '표적 사격', sub: '시간 제한 없음 · 끝낼 땐 일시정지' });
   setMission(G.pass ? '넘길 사람을 화면에 담으세요' : '주변을 넓게 비워주세요!', !G.pass);
   Sfx.stopMusic(); Sfx.startMusic(); Sfx.setIntensity(1);
   if (G.pass) beginPass();
@@ -3445,15 +3446,14 @@ function onNetError(e) {
 }
 
 function endSolo() {
-  if (G.pass) { endPass(); return; }
   G.mode = 'result';
   Sfx.stopMusic();
   const acc = G.shots ? G.hits / G.shots : 0;
-  const d = G.dmgTotal;
+  const d = Math.round(G.dmgTotal / Math.max(30, G.left) * 60);     // per minute, so a long game and a short one are graded alike
   const rank = d >= 3000 ? 'S' : d >= 2000 ? 'A' : d >= 1200 ? 'B' : d >= 500 ? 'C' : 'D';
   showResult({
-    head: '시간 끝!', sub: d >= 500 ? '표적 제압 완료. 거실의 평화는 지켜졌다.' : '표적 제압 실패. …다시 출격하라.', fail: d < 500, rank,
-    stats: [['총 데미지', d.toLocaleString()], ['K.O. · 격파', G.kos], ['헤드샷', G.heads], ['명중률', (acc * 100).toFixed(1) + '%'], ['최대 콤보', G.maxCombo]],
+    head: '사격 종료!', sub: d >= 500 ? '표적 제압 완료. 거실의 평화는 지켜졌다.' : '표적 제압 실패. …다시 출격하라.', fail: d < 500, rank,
+    stats: [['총 데미지', G.dmgTotal.toLocaleString()], ['플레이 시간', fmtTime(G.left).slice(0, -3)], ['분당 데미지', G.left < 30 ? '-' : d.toLocaleString()], ['K.O. · 격파', G.kos], ['헤드샷', G.heads], ['명중률', (acc * 100).toFixed(1) + '%'], ['최대 콤보', G.maxCombo]],
     retry: '재출격',
   });
 }
@@ -3728,7 +3728,7 @@ const fmtTime = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Ma
 function pause() {
   if (G.mode !== 'play' || G.menuOpen) return;
   input.fire = false; D.fire.classList.remove('on');
-  D.pauseScr.classList.remove('hidden');
+  D.pauseScr.classList.remove('hidden'); $('#pEnd').classList.toggle('hidden', !(freeSolo() && G.rstate === 'fight'));
   // a network match keeps running underneath the menu
   if (G.kind === 'versus' && !G.hunt) G.menuOpen = true; else G.mode = 'paused';
   if (G.hunt && DU.ph !== 'over') { duelStop(); D.poster.classList.add('hidden'); }
@@ -3983,6 +3983,7 @@ $('#cClose').addEventListener('click', () => { Sfx.ui(800); $('#chapters').class
 document.querySelectorAll('.chap[data-ch]').forEach(el => el.addEventListener('click', () => { G.ch = Number(el.dataset.ch); $('#chapters').classList.add('hidden'); begin('pve'); }));
 $('#rNext').addEventListener('click', () => { Sfx.init(); G.ch = Math.min(ENDLESS, G.ch + 1); newGame(); });
 $('#pResume').addEventListener('click', resume);
+$('#pEnd').addEventListener('click', () => { Sfx.ui(); endSolo(); });
 $('#pRecenter').addEventListener('click', () => {
   const live = G.enemies.find(e => e.alive), y = live ? live.a : view.yaw;
   if (oriLive()) { ori.yaw0 = wrapA(ori.yaw - y); ori.pOff = 0; } else { view.pitch = 0.05; view.yaw = y; }
