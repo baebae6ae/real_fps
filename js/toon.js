@@ -34,7 +34,7 @@ const MOODS = {
 };
 export function createToon(before) {
   const cv = document.createElement('canvas'); cv.id = 'toon'; before.after(cv);
-  const T = { cv, on: false, ok: false, slow: null, forced: false, render() {}, redraw() {}, set() { return false; } };
+  const T = { cv, on: false, ok: false, slow: null, forced: false, render() {}, redraw() {}, still() { return null; }, set() { return false; } };
   let gl; try { gl = cv.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }); } catch (e) { /* unsupported */ }
   if (!gl) return T;
   const prog = fs => {
@@ -60,6 +60,15 @@ export function createToon(before) {
     gl.viewport(0, 0, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(B.p); gl.bindTexture(gl.TEXTURE_2D, mid);
     gl.uniform2f(B.u.px, 1 / w, 1 / h); gl.uniform2f(B.u.res, w, h); gl.uniform1f(B.u.amt, cur.amt); gl.uniform1f(B.u.dim, cur.dim); cur.c.forEach((c, i) => gl.uniform3fv(B.u['c' + i], c)); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+  // one still picture (a canvas) through the same print, as a new canvas. The live picture is drawn again on the next frame
+  T.still = (src, W2, H2) => {
+    if (!T.ok || !T.on) return null; const out = document.createElement('canvas'); out.width = W2; out.height = H2;
+    try {
+      cv.width = w = W2; cv.height = h = H2; gl.bindTexture(gl.TEXTURE_2D, mid); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, mid, 0);
+      gl.bindTexture(gl.TEXTURE_2D, vid); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.viewport(0, 0, w, h); gl.useProgram(A.p); gl.uniform2f(A.u.sc, 1, 1); gl.uniform2f(A.u.px, 1 / w, 1 / h); gl.drawArrays(gl.TRIANGLES, 0, 3); paint(); out.getContext('2d').drawImage(cv, 0, 0);
+    } catch (e) { return null; } finally { w = h = 0; lastTime = -1; have = false; fresh = true; wait = 0; }
+    return out;
+  };
   T.redraw = () => { if (T.on && have) paint(); };
   T.render = (video, W, H, dt, mood = '', q = { toon: 420, fps: 60 }) => {
     if (!T.on || video.readyState < 2 || !video.videoWidth) return;

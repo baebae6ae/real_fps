@@ -1312,7 +1312,7 @@ function buildRevolver(M, T) {
     const a = PI / 2 + i * PI / 3, c = Math.cos(a), n = Math.sin(a), b = a + PI / 6;
     const fl = new THREE.CapsuleGeometry(0.0075, 0.026, 4, 10); fl.rotateX(PI / 2); fl.translate(Math.cos(b) * (CR + 0.002), Math.sin(b) * (CR + 0.002), -0.012); mesh(fl, M.black, cyl);
     const wn = new THREE.BoxGeometry(0.007, 0.003, 0.022); wn.rotateZ(a - PI / 2); wn.translate(c * CR, n * CR, 0.004); mesh(wn, M.cell, cyl);
-    const h = new THREE.CylinderGeometry(0.0088, 0.0088, 0.003, 14); h.rotateX(PI / 2); h.translate(c * 0.0185, n * 0.0185, -CL / 2 - 0.0006); mesh(h, M.black, cyl);
+    const h = new THREE.CylinderGeometry(0.0088, 0.0088, 0.003, 14); h.rotateX(PI / 2); h.translate(c * 0.0185, n * 0.0185, -CL / 2 - 0.0006); mesh(h, M.black, cyl); const h2 = h.clone(); h2.translate(0, 0, CL + 0.001); mesh(h2, M.black, cyl);
     const cap = part(cyl); caps.push(cap);
     const r = new THREE.CylinderGeometry(0.0098, 0.0098, 0.004, 14); r.rotateX(PI / 2); r.translate(c * 0.0185, n * 0.0185, CL / 2 + 0.002); mesh(r, M.brass, cap);
     const pr = new THREE.CylinderGeometry(0.0036, 0.0036, 0.002, 10); pr.rotateX(PI / 2); pr.translate(c * 0.0185, n * 0.0185, CL / 2 + 0.0045); mesh(pr, M.cellFull, cap);
@@ -1341,7 +1341,7 @@ function buildRevolver(M, T) {
     adsDepth: 0.4, ads: 'sight', mag, magDepth: 0.02, shadowR: 0.4,
     rlPose: { x: -0.05, y: 0.045, z: -0.04, rx: 0.34, ry: -0.42, rz: -0.3 },
     glow: [1, 0.62, 0.2], kick: [0.05, 0.3], flashI: 4.5, muzS: 1.5, title: 'RV-6 · SUNDOWN',
-    parts: [barrel, crane, cyl, hammer, ...caps], imp: [2.2, 11, 3.4], lockTxt: 'SIX ROUNDS',
+    works: { crane, cyl, hammer, caps, OPEN, CL, ring: 0.0185 }, parts: [barrel, crane, cyl, hammer, ...caps], imp: [2.2, 11, 3.4], lockTxt: 'SIX ROUNDS',
     rlT: { eject: 0.19, fetch: 0.3, seat: 0.53, rack: 0.7, ready: 0.93 }, grab: [0.56, 0.64],
     turn: 0, shotsN: 0,
     anim(s, st) {
@@ -1791,7 +1791,7 @@ export function createGun() {
 
   const out = { muzzle: { x: 0, y: 0, s: 1 }, kind: () => kind, scope: () => cur.ads === 'scope' };
   let lastScr = 0, size = [0, 0, 0], quality = 2, tickN = 0, crop = null, cropOf = null, age = 0;
-  const v3 = new THREE.Vector3();
+  const v3 = new THREE.Vector3(), ZERO3 = new THREE.Vector3();
 
   function paintScreen(s) {
     const c = scrCanvas.getContext('2d'), w = 256, h = 112;
@@ -2064,6 +2064,49 @@ export function createGun() {
     drawLabel(ctx, dt, u, ammo, mag, s.od ? [1, 0.3, 0.4] : cur.glow.map(v => Math.min(1, v * 1.05 + 0.05)));
   }
 
+  // the revolver as an actor (러시안룰렛): every moving part is posed from outside, in front of a fixed eye
+  // s: pos, rot (YXZ), look {x, y, k}: point the barrel at a spot of the screen, crane 0..1, cyl angle, hammer 0..1,
+  //    caps: loaded chambers, bullets: [{ i: chamber, off: [x, y, z] from it, rot }], hand: { p, r } or null, grip: show the right hand
+  let rounds = null;
+  function stage(ctx, Wd, Hd, s) {
+    if (kind !== 'revolver') setKind('revolver');
+    const q = s.q || { gun: 2, msaa: 4 }, dpr = Math.min(window.devicePixelRatio || 1, q.gun), W0 = cur.works, u = Math.min(Wd, Hd) / 400;
+    if (size[0] !== Wd || size[1] !== Hd || size[2] !== dpr) { size = [Wd, Hd, dpr]; renderer.setPixelRatio(dpr); renderer.setSize(Wd, Hd, false); cam.aspect = Wd / Hd; cam.updateProjectionMatrix(); }
+    const fov = s.fov || (Wd < Hd ? 58 : 46); if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    const shine = rounds ? null : M.brassLit.clone();
+    if (!rounds) rounds = Array.from({ length: 3 }, () => {
+      const b = new THREE.Group(), add = (r0, r1, h, z, m) => { const g = new THREE.CylinderGeometry(r1, r0, h, 18); g.rotateX(-PI / 2); g.translate(0, 0, z); const o = mesh(g, m, b); o.castShadow = o.receiveShadow = true; };
+      add(0.0102, 0.0102, 0.0035, 0.0018, M.brass); add(0.0032, 0.0032, 0.001, 0.0038, M.black); add(0.0084, 0.0084, 0.036, -0.018, shine); add(0.0088, 0.0088, 0.003, -0.033, M.black); add(0.0082, 0.0066, 0.01, -0.0395, M.ammo); add(0.0066, 0.0024, 0.009, -0.0488, M.ammo); return b;
+    });
+    ink.tint.set(1.04, 1.03, 1); const gl = cur.glow, pulse = 0.8 + 0.2 * Math.sin(performance.now() / 160); M.glow.color.setRGB(...gl.map(v => v * pulse)); M.glowHot.color.setRGB(...gl.map(v => lerp(v, 1, 0.6))); M.cell.color.setRGB(...gl); M.cellFull.color.setRGB(...gl);
+    cur.mag.visible = cur.spare.visible = false; cur.group.position.set(0, 0, 0); cur.group.rotation.set(0, 0, 0);
+    W0.crane.rotation.z = W0.OPEN * (s.crane || 0); W0.cyl.rotation.z = s.cyl || 0; W0.hammer.rotation.x = 0.75 * (s.hammer || 0); W0.caps.forEach((c, i) => { c.visible = !!s.caps[i]; });
+    // pose, with the barrel turned towards a spot of the screen
+    let [rx, ry, rz] = s.rot; const [px, py, pz] = s.pos;
+    if (s.look) { const t = Math.tan(cam.fov * PI / 360), D = 2.4, dx = (s.look.x / Wd * 2 - 1) * t * cam.aspect * D - px, dy = (1 - s.look.y / Hd * 2) * t * D - py - 0.05, dz = -D - pz, k = s.look.k ?? 1; rx = lerp(rx, Math.atan2(dy, Math.hypot(dx, dz)), k); ry = lerp(ry, Math.atan2(-dx, -dz), k); }
+    rig.position.set(px, py, pz); rig.rotation.set(rx, ry, rz, 'YXZ');
+    hands.R.visible = s.grip !== false; hands.R.position.copy(cur.grip.pos); hands.R.rotation.set(cur.grip.rot, 0, 0);
+    hands.L.visible = !!s.hand; if (s.hand) { hands.L.position.set(...s.hand.p); hands.L.rotation.set(...s.hand.r); }
+    // cartridges on their way into the chambers
+    rounds.forEach((b, n) => {
+      const o = (s.bullets || [])[n]; if (!o) { if (b.parent) b.parent.remove(b); return; } if (b.parent !== W0.cyl) W0.cyl.add(b);
+      const a = PI / 2 + o.i * PI / 3, back = -(W0.crane.rotation.z + W0.cyl.rotation.z), c = Math.cos(back), n0 = Math.sin(back), [x, y, z] = o.off;
+      b.position.set(Math.cos(a) * W0.ring + x * c - y * n0, Math.sin(a) * W0.ring + x * n0 + y * c, W0.CL / 2 + z); b.rotation.set(...(o.rot || [0, 0, 0])); b.scale.setScalar(o.k || 1);
+    });
+    cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); rig.updateMatrixWorld(true);
+    flashL.position.copy(cur.muzzle); cur.group.localToWorld(flashL.position); flashL.intensity = (s.flash || 0) * 0.22; flashL.color.setRGB(1, 0.7, 0.3); fxL.intensity = 0;
+    key.target.position.copy(rig.position).add(vA.set(0, 0, -0.16).applyQuaternion(rig.quaternion)); key.position.copy(key.target.position).addScaledVector(KEY_DIR, KEY_D); key.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true;
+    ink.render(scene, cam, { line: 2.3 * clamp(u, 0.85, 1.5), dpr, samples: q.msaa });
+    ctx.drawImage(renderer.domElement, 0, 0, Wd, Hd);
+    const at = (v, o) => { v3.copy(v); o.localToWorld(v3); v3.project(cam); return { x: (v3.x * 0.5 + 0.5) * Wd, y: (0.5 - v3.y * 0.5) * Hd }; }, c0 = at(ZERO3, W0.cyl), c1 = at(vA.set(0, 0.03, 0.033), W0.cyl), face = at(vA.set(0, 0, 0.034), W0.cyl);
+    return { muzzle: at(cur.muzzle, cur.group), cyl: c0, face, r: Math.hypot(c1.x - face.x, c1.y - face.y), shell: s.bullets && s.bullets.length ? at(vA.set(0.004, 0.006, -0.02), rounds[s.bullets.length - 1]) : null, hammer: at(W0.hammer.position, cur.group) };
+  }
+  // back to the game's own weapon, everything as it was
+  function unstage(k) {
+    if (rounds) for (const b of rounds) if (b.parent) b.parent.remove(b);
+    const w = weapons.revolver; w.works.crane.rotation.z = 0; w.works.caps.forEach(c => { c.visible = true; }); hands.R.visible = hands.L.visible = true; w.hull = null; size = [0, 0, 0]; lastScr = 0; crop = null; kind = ''; setKind(k);
+  }
+
   // a weapon on its own, without hands: cover art, weapon cards, guide. Seen from the decal side
   const pcam = new THREE.PerspectiveCamera(16, 1, 0.05, 30), box = new THREE.Box3(), b1 = new THREE.Box3();
   function portrait(k, w, h, { yaw = 0, pitch = 0.08, fill = 0.94 } = {}) {
@@ -2099,7 +2142,7 @@ export function createGun() {
   const COATS = { a: ['armor', 'armorDS', 'snow', 'red', 'olive', 'blue', 'teal', 'blued'], b: ['armor2', 'sand', 'trim', 'red2', 'walnut'], o: ['orange'] }, factory = {};
   for (const k in COATS) for (const n of COATS[k]) factory[n] = M[n].color.getHex();
   function setPaint(p) { for (const k in COATS) for (const n of COATS[k]) M[n].color.set(p ? p[k] : factory[n]); }
-  return { draw, out, setKind, portrait, setPaint, is3d: true, RL };
+  return { draw, out, setKind, portrait, setPaint, stage, unstage, is3d: true, RL };
 }
 
 function fallback() {

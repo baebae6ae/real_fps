@@ -790,12 +790,16 @@ body.hunt[data-duel=intro] #duel .lb{height:7%}
 
 /* ================= sentry game ================= */
 body.turret #cam,body.turret #toon{transform:scaleX(-1)!important}
-#turret{position:fixed;inset:0;z-index:20;touch-action:none}
-#turret canvas{position:absolute;inset:0;width:100%;height:100%}
+#turret,#roul{position:fixed;inset:0;z-index:20;touch-action:none}
+#turret canvas,#roul canvas{position:absolute;inset:0;width:100%;height:100%}
 .tr-x{position:absolute!important;z-index:3;left:calc(var(--sal) + 22px);top:calc(var(--sat) + 22px)}
 .tr-set,.tr-end{position:absolute;left:50%;bottom:calc(var(--sab) + 26px);transform:translateX(-50%);z-index:2;width:min(380px,calc(100% - 52px));max-height:calc(100% - 60px);overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--paper);border:4px solid var(--ink);box-shadow:6px 7px 0 var(--ink)}
 .tr-set>b,.tr-end>b{font-family:var(--ko);font-weight:900;font-size:25px;line-height:1.15;text-align:center}
 .tr-set ol{padding-left:22px;font-size:14px;font-weight:700;line-height:1.55}.tr-set em{font-style:normal;color:#c30022}
+#roul .tr-end{flex-direction:row;padding:10px}#roul .tr-end .cta{flex:2;padding:9px 6px}#roul .tr-end .ghost-btn{flex:1;padding:9px 4px}#roul[data-ph=face] .tr-x{visibility:hidden}
+.rl-pull{position:absolute!important;z-index:2;left:50%;bottom:calc(var(--sab) + 30px);width:min(330px,calc(100% - 64px))!important;margin-left:calc(min(330px,100% - 64px)/-2);padding:19px 12px!important}.rl-pull b{font-size:28px}
+@media (orientation:landscape) and (max-height:520px){.rl-pull{left:auto;right:26px;margin:0;bottom:26px;width:min(270px,34vw)!important}}
+@media (orientation:landscape){#roul .tr-end{left:auto;right:18px;transform:none;width:min(300px,34vw);bottom:16px;flex-wrap:wrap}#roul .tr-end .cta{flex:1 1 100%}}
 .tr-end>small{text-align:center;font-size:14px;font-weight:700}
 .tr-end>div{display:grid;grid-template-columns:1fr 1fr;gap:9px}.tr-end .cta{grid-column:1/3}
 #passbox{position:fixed;inset:0;z-index:19;display:grid;place-items:center;padding:18px;background:rgba(255,122,0,.35)}
@@ -806,3 +810,4 @@ body.turret #cam,body.turret #toon{transform:scaleX(-1)!important}
 .pb-in .cta{padding:20px}.pb-in .cta b{font-size:32px}
 @media (orientation:landscape) and (max-height:520px){.tr-set{left:auto;right:calc(var(--sar) + 24px);transform:none;bottom:20px;gap:7px;padding:10px 12px;width:min(400px,54%)}.tr-set ol{font-size:12.5px;line-height:1.4}.tr-set>b{font-size:20px}.tr-set .cta{padding:7px}}
 @media (max-width:350px){#pmenu .c-rank{display:none}}
+@media (max-height:700px){#pmenu .s-body{gap:9px}#pmenu .chap{padding-top:7px;padding-bottom:7px}#pmenu .c-txt b{font-size:20px;line-height:1.1}#pmenu .c-txt small,#pmenu .c-txt em{line-height:1.25}#pmenu .c-tip{font-size:11.5px;line-height:1.35;padding:6px 9px;grid-column:1/-1}}

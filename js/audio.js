@@ -550,6 +550,13 @@ export const Sfx = {
     noise(0.03, 0.55, 'bandpass', 3000, 1700, 2, sfx, t); tone('square', 780, 330, 0.04, 0.16, sfx, t);
     noise(0.03, 0.65, 'bandpass', 4200, 2400, 2, sfx, t + 0.055); tone('triangle', 2500, 2300, 0.05, 0.12, sfx, t + 0.055);
   },
+  // 러시안룰렛: the cylinder let go with a slap of the hand: a rattle that slows down to single clicks
+  wheel(d = 2.2) {
+    if (!ok()) return; const t = T(), n = 64; noise(0.09, 0.7, 'bandpass', 900, 2600, 1.2, sfx, t); noise(d * 0.6, 0.22, 'bandpass', 3400, 1500, 2, sfx, t); tone('sawtooth', 210, 60, d * 0.55, 0.05, sfx, t);
+    for (let i = 0; i < n; i++) { const x = 1 - (1 - i / n) ** (1 / 2.4), q = t + d * x, v = 0.35 + 0.65 * i / n; noise(0.012, 0.6 * v, 'bandpass', 4300 - 700 * i / n, 2600, 3, sfx, q); tone('square', 1850 - 500 * i / n, 1200, 0.011, 0.09 * v, sfx, q); }
+  },
+  // the hammer falls on nothing
+  empty() { if (ok()) { const t = T(); noise(0.02, 1, 'highpass', 5200, 3200, 0.9, sfx, t); noise(0.05, 0.9, 'bandpass', 2300, 1300, 2.4, sfx, t); tone('square', 980, 420, 0.035, 0.28, sfx, t); tone('triangle', 2900, 2700, 0.14, 0.13, sfx, t + 0.006); } },
   // brass cases hitting the ground
   brass(n = 6) { if (ok()) for (let i = 0; i < n; i++) { const t = T() + i * 0.045 + Math.random() * 0.05, f = 3600 + Math.random() * 2200; tone('sine', f, f * 0.98, 0.16, 0.09, sfx, t); tone('sine', f * 1.47, f * 1.45, 0.1, 0.05, sfx, t); if (i % 2) tone('sine', f * 1.05, f, 0.09, 0.05, sfx, t + 0.13); } },
   // cylinder ratchet: clicks slowing down

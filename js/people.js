@@ -53,13 +53,14 @@ export async function createPeople({ bundle, wasm, find, tf: tfjs, tfWasm, move 
     const d = cx.getImageData(0, 0, CUT, CUT).data; for (let i = 0, j = 0; j < rgb.length; i += 4) { rgb[j++] = d[i]; rgb[j++] = d[i + 1]; rgb[j++] = d[i + 2]; }
     const o = tf.tidy(() => body.execute(tf.tensor(rgb, [1, CUT, CUT, 3], 'int32')).dataSync()), l = Array.from({ length: 33 }, () => ({ x: b.x + b.w / 2, y: b.y, visibility: 0 }));
     for (let i = 0; i < 17; i++) l[MAP[i]] = { x: X + o[i * 3 + 1] * z, y: Y + o[i * 3] * z, visibility: clamp(o[i * 3 + 2] * 1.7, 0, 1) };
+    const face = [0, 2, 5, 7, 8].map(i => ({ ...l[i] }));
     const v = i => l[i].visibility / 1.7, up = (v(11) + v(12)) / 2, low = (v(23) + v(24)) / 2, sx = (l[11].x + l[12].x) / 2, sy = (l[11].y + l[12].y) / 2, sw = Math.max(Math.abs(l[11].x - l[12].x), b.w * 0.3);
     // hips below the edge of the picture: put them where they must be
     if (up > 0.2 && low < 0.12) for (const [i, s] of [[23, 11], [24, 12]]) l[i] = { x: sx + (l[s].x - sx) * 0.7, y: sy + sw * 1.35, visibility: 0.3 };
     // head hidden: just above the shoulders
     if (up > 0.2 && Math.max(v(0), v(7), v(8)) < 0.08) { const hy = Math.max(b.y + sw * 0.25, sy - sw * 0.75); l[0] = { x: sx, y: hy, visibility: 0.4 }; l[7] = { x: sx + sw * 0.17, y: hy, visibility: 0.4 }; l[8] = { x: sx - sw * 0.17, y: hy, visibility: 0.4 }; }
     const [mx, my] = mid4(l), fits = mx > b.x - b.w * 0.1 && mx < b.x + b.w * 1.1 && my > b.y && my < b.y + b.h * 1.15;
-    return { l, q: fits ? low < 0.12 ? up * 0.9 : (up + low) / 2 : 0 };
+    return { l, face, q: fits ? low < 0.12 ? up * 0.9 : (up + low) / 2 : 0 };
   }
   // the detector is sure but the body does not read: a plain standing figure that fills the box
   function guess(b, H) {
@@ -103,8 +104,23 @@ export async function createPeople({ bundle, wasm, find, tf: tfjs, tfWasm, move 
     if (info.lost) { look(img, W, H, t); r = list.length ? readAll(img, W, H, t) : []; }
     return r; }
   function check(img, W, H, t) { if (list.length && due(t)) look(img, W, H, t); }
-  // only where people are, all of them (멈춰! 포탑): much cheaper, no body points
-  const crowd = (img, W, H) => boxesIn(img, 0, 0, W, H).filter(b => b.s >= WEAK).map(b => ({ x: b.x / W, y: b.y / H, w: b.w / W, h: b.h / H }));
+  // only where people are, all of them (멈춰! 포탑, 러시안룰렛): much cheaper, no body points
+  // faces: also where their heads are ({ x, y, r } with r in heights of the picture); two people are measured per picture, the others keep the last answer
+  let heads = [];
+  function crowd(img, W, H, faces) {
+    const l = boxesIn(img, 0, 0, W, H).filter(b => b.s >= WEAK);
+    if (faces) {
+      const t = performance.now(), old = heads, used = new Set(); heads = l.map(b => { let o = null, k = 0.45; for (const h of old) if (!used.has(h)) { const q = overlap(h.b, b); if (q > k) { k = q; o = h; } } if (o) used.add(o); return { b, f: o && o.f && t - o.t < 1200 ? { ...o.f, x: o.f.x + b.x + b.w / 2 - o.b.x - o.b.w / 2, y: o.f.y + b.y - o.b.y } : null, t: o ? o.t : 0 }; });
+      for (const h of [...heads].sort((a, b) => a.t - b.t).slice(0, 2)) {
+        // the face by its own points: in a selfie there is no body to go by
+        const f = read(img, { box: h.b }).face, [no, el, er, al, ar] = f, vis = (no.visibility + el.visibility + er.visibility) / 3; h.t = t; let x = 0, y = 0, v = 0; for (const p of f) { const w = p.visibility + 0.01; x += p.x * w; y += p.y * w; v += w; } x /= v; y /= v;
+        if (vis < 0.3 || x < h.b.x || x > h.b.x + h.b.w || y < h.b.y - h.b.h * 0.05 || y > h.b.y + h.b.h) { h.f = null; continue; }
+        h.f = { x, y, r: clamp(Math.max(Math.hypot(al.x - ar.x, al.y - ar.y) * 0.72 * Math.min(1, (al.visibility + ar.visibility) * 1.2), Math.hypot(el.x - er.x, el.y - er.y) * 1.45, Math.hypot(no.x - (el.x + er.x) / 2, no.y - (el.y + er.y) / 2) * 1.7), h.b.w * 0.08, h.b.w * 0.55) };
+      }
+      heads.forEach((h, i) => { if (h.f) l[i].f = h.f; });
+    }
+    return l.map(b => ({ x: b.x / W, y: b.y / H, w: b.w / W, h: b.h / H, ...(b.f ? { head: { x: b.f.x / W, y: b.f.y / H, r: b.f.r / H } } : {}) }));
+  }
   try { ex.fillRect(0, 0, EYE, EYE); finder.detect(eye); tf.tidy(() => body.execute(tf.tensor(rgb, [1, CUT, CUT, 3], 'int32')).dataSync()); } catch (e) { /* only a warm-up: the first run is the slow one */ }
   return { step, check, crowd, info };
 }

@@ -9,6 +9,7 @@ import * as K from './comic.js';
 import { createIssue } from './issue.js';
 import { createMedals } from './medals.js';
 import { createTurret } from './turret.js';
+import { createRoulette } from './roulette.js';
 import { createParty } from './party.js';
 import { createNades, createIncoming, drawNade, nadeOf } from './nades.js';
 import { drawRule, readRule, showDraw, hideDraw, drawDark, drawBomb } from './rules.js';
@@ -3772,7 +3773,7 @@ function activateOd() {
 function goTitle() {
   if (G.party) partyLeave();
   party.quit();
-  if (G.mode === 'turret') { turret.stop(); keepAwake(false); body.classList.remove('turret'); }
+  if (G.mode === 'turret') { booth.stop(); keepAwake(false); body.classList.remove('turret'); }
   if (G.pass) { G.pass = null; setPassBox(false); keepAwake(false); }
   if (G.kind === 'versus') { net.send({ t: 'bye' }); setTimeout(() => net.close(), 150); }
   G.kind = null; setRule(null);
@@ -4093,12 +4094,16 @@ if (/[?&]p=\d{4}(&|$)/.test(location.search)) party.sheet();          // came in
 
 // ---------------- one phone, many players: the sentry game (turret.js) and the bomb that is handed round (a variant of 원폰 모드)
 const turret = createTurret({ Sfx, cam, toon, detect: (v, n) => detectPose(v, n, true), quality: () => Q.L, medal: id => medals.add(id), title: goTitle });
-$('#pmTurret').addEventListener('click', async () => {
+const roulette = createRoulette({ Sfx, cam, toon, gun, detect: (v, n) => detectPose(v, n, 'faces'), quality: () => Q.L, medal: id => medals.add(id), weapon: () => G.weapon, title: goTitle });
+let booth = turret;                                                  // the one of the two that is being played
+async function openBooth(b) {
   Sfx.init(); Sfx.ui(1200); titleMsg(''); closeMenus(); G.duel = G.hunt = false; G.sim = false; body.classList.remove('sim'); G.gyroOn = null;
   try { await startCamera('user'); } catch (e) { titleMsg('앞면 카메라를 켤 수 없어요. 카메라 권한을 허용했는지, https 주소로 접속했는지 확인해 주세요.'); return; }
   D.title.classList.add('hidden'); if (!(await boot('solo'))) { goTitle(); return; }
-  G.mode = 'turret'; body.classList.add('turret'); keepAwake(true); turret.start();
-});
+  G.mode = 'turret'; body.classList.add('turret'); keepAwake(true); booth = b; b.start();
+}
+$('#pmTurret').addEventListener('click', () => openBooth(turret));
+$('#pmRoul').addEventListener('click', () => openBooth(roulette));
 $('#pmBomb').addEventListener('click', () => { G.pass = {}; begin('solo'); });
 $('#paGot').addEventListener('click', passGot);
 
@@ -4114,7 +4119,7 @@ $('#paGot').addEventListener('click', passGot);
 })();
 
 // debug hook for automated checks
-window.__party = party; window.__turret = turret;
+window.__party = party; window.__turret = turret; window.__roul = roulette;
 window.__G = G;
 window.__view = view; window.__nades = nades; window.__incoming = incoming;
 window.__duel = { get s() { return DU; }, get h() { return HU; }, get o() { return outlaw; }, D: DUEL, ori };

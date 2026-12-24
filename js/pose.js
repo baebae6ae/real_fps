@@ -46,7 +46,7 @@ async function send(video, now, crowd) {
   } catch (e) { busy = 0; }
 }
 
-// call every frame; runs the detector at most ~25 times per second. crowd: only boxes, for everybody in the picture
+// call every frame; runs the detector at most ~25 times per second. crowd: only boxes, for everybody in the picture ('faces': and where their heads are)
 export function detectPose(video, now, crowd = false) {
   if (!(worker || people) || !video || video.readyState < 2 || !video.videoWidth) return state;
   if (worker && busy) { if (now - busy > 6000) busy = 0; return state; }
@@ -58,7 +58,7 @@ export function detectPose(video, now, crowd = false) {
     const vw = video.videoWidth, vh = video.videoHeight, k = Math.min(1, 540 / Math.min(vw, vh)), w = Math.round(vw * k), h = Math.round(vh * k);
     still ||= document.createElement('canvas'); if (still.width !== w || still.height !== h) { still.width = w; still.height = h; }
     still.getContext('2d', { alpha: false }).drawImage(video, 0, 0, w, h);
-    const boxes = crowd ? people.crowd(still, w, h) : undefined, poses = crowd ? [] : people.step(still, w, h, now);
+    const boxes = crowd ? people.crowd(still, w, h, crowd === 'faces') : undefined, poses = crowd ? [] : people.step(still, w, h, now);
     // slower phones: detect less often so the game itself stays smooth
     const cost = performance.now() - t0; if (!crowd) people.check(still, w, h, now);
     gap = Math.min(180, Math.max(40, cost * 2));
