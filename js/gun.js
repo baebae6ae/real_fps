@@ -674,113 +674,133 @@ function buildRail(M, T) {
   };
 }
 
-// SG-04 "HIVE": pump-action scatter cannon with a revolving hex drum and a honeycomb muzzle
+// SG-04 "HIVE": scatter cannon with a block of six barrels that breaks open to load; spent barrels go dark, the pump cocks the next one
 function buildShotgun(M, T) {
   const g = new THREE.Group();
-  const W = 0.07, SX = -(W + 0.014) / 2;
-  mesh(prism([[0.02, -0.07], [0.02, 0.03], [0.06, 0.05], [0.5, 0.05], [0.54, 0.03], [0.54, -0.03], [0.38, -0.05], [0.36, -0.066], [0.12, -0.066], [0.07, -0.07]], W, 0.007), M.dark, g);
-  mesh(prism([[0.1, 0.028], [0.14, 0.072], [0.46, 0.072], [0.52, 0.052], [0.54, 0.02], [0.12, 0.0]], W + 0.014, 0.008), M.yellow, g);
-  mesh(prism([[0.16, -0.004], [0.4, -0.004], [0.44, 0.02], [0.4, 0.046], [0.18, 0.046]], 0.006, 0.002), M.mid, g).position.x = SX - 0.002;
-  // barrel housing + vents
-  mesh(boxAt(0.076, 0.066, 0.3, 0, 0.01, 0.67), M.yellow, g);
-  for (let i = 0; i < 6; i++) mesh(boxAt(0.08, 0.006, 0.026, 0, 0.044, 0.55 + i * 0.045), M.black, g);
-  for (let i = 0; i < 5; i++) mesh(boxAt(0.004, 0.034, 0.014, SX - 0.002 + 0.006, 0.008, 0.58 + i * 0.045), M.black, g);
-  // honeycomb muzzle
-  mesh(boxAt(0.084, 0.074, 0.03, 0, 0.01, 0.835), M.dark, g);
-  mesh(boxAt(0.088, 0.078, 0.008, 0, 0.01, 0.818), M.orange, g);
-  const hexes = [[0, 0]];
-  for (let i = 0; i < 6; i++) hexes.push([Math.cos(i * PI / 3 + PI / 6) * 0.022, Math.sin(i * PI / 3 + PI / 6) * 0.022]);
-  for (const [x, y] of hexes) {
-    const h = new THREE.CylinderGeometry(0.0092, 0.0092, 0.004, 6); h.rotateX(PI / 2); h.translate(x, 0.01 + y, -0.851);
-    mesh(h, M.hexHot, g);
+  const W = 0.06;
+  mesh(prism([[0.02, -0.058], [0.02, 0.02], [0.05, 0.036], [0.46, 0.036], [0.46, -0.03], [0.36, -0.042], [0.34, -0.058], [0.1, -0.058], [0.06, -0.058]], W, 0.006), M.dark, g);
+  const P0 = 0.36, P1 = 0.74, PU = (P0 + P1) / 2, PV = 0.075, PW = 0.114, PH = 0.078;
+  const pod = part(g);                                          // breaks open at the front hinge to reload
+  mesh(boxAt(PW, PH, P1 - P0, 0, PV, PU), M.olive, pod);
+  mesh(prism([[P0 + 0.02, PV + PH / 2], [P1 - 0.04, PV + PH / 2], [P1 - 0.06, PV + PH / 2 + 0.012], [P0 + 0.05, PV + PH / 2 + 0.014]], PW - 0.02, 0.004), M.sand, pod);
+  for (const sx of [-1, 1]) mesh(boxAt(0.006, PH * 0.78, (P1 - P0) * 0.78, sx * (PW / 2 + 0.003), PV, PU - 0.02), M.sand, pod);
+  for (const u of [0.43, 0.6]) mesh(boxAt(PW + 0.008, PH + 0.008, 0.016, 0, PV, u), M.dark, pod);
+  mesh(boxAt(PW + 0.01, PH + 0.01, 0.012, 0, PV, P1 + 0.006), M.dark, pod);
+  mesh(boxAt(PW, PH, 0.012, 0, PV, P0 - 0.004), M.black, pod);
+  for (let i = 0; i < 4; i++) mesh(boxAt(PW - 0.01, 0.004, 0.014, 0, PV - PH / 2 + 0.014 + i * 0.017, P0 - 0.012), M.dark, pod);
+  // barrels: holes and glowing rims
+  const tubes = [], rims = [];
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+    const x = (c - 1) * 0.036, v = PV + (r ? -0.019 : 0.019), u = P1 + 0.0125;
+    tubes.push(new THREE.Vector3(x, v, -u - 0.01));
+    const h = new THREE.CylinderGeometry(0.0152, 0.0152, 0.004, 18); h.rotateX(PI / 2); h.translate(x, v, -u); mesh(h, M.black, pod);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0158, 0.0019, 4, 18).translate(x, v, -u - 0.001), M.port.clone());
+    rim.userData.keep = true; rim.userData.glow = true; pod.add(rim); rims.push(rim);
   }
-  // pump forend (moves) + slide tube
-  mesh(cylAt(0.011, 0.011, 0.3, 0, -0.03, 0.66, 10), M.metal, g);
-  const pump = new THREE.Group(); pump.userData.keep = true; pump.position.set(0, -0.052, -0.66); g.add(pump);
-  mesh(prism([[-0.1, -0.022], [0.1, -0.022], [0.112, 0.0], [0.1, 0.022], [-0.1, 0.022], [-0.112, 0]], 0.05, 0.006), M.black, pump);
-  for (let i = 0; i < 6; i++) mesh(boxAt(0.054, 0.034, 0.007, 0, 0, -0.075 + i * 0.03), M.dark, pump);
-  mesh(boxAt(0.052, 0.006, 0.08, 0, -0.024, 0), M.orange, pump);
-  const grip = gripAt(g, M, 0.28, 0.32);
-  // revolving hex drum = the magazine (6 shells, a window per face)
-  const mag = new THREE.Group(); mag.position.set(0, -0.06, -0.42); g.add(mag); mag.userData.keep = true;
-  const drum = new THREE.Group(); drum.position.set(0, -0.05, 0); mag.add(drum); drum.userData.keep = true;
-  const dg = new THREE.CylinderGeometry(0.048, 0.048, 0.085, 6); dg.rotateX(PI / 2); mesh(dg, M.dark, drum);
-  for (const z of [-0.045, 0.045]) { const c = new THREE.CylinderGeometry(0.044, 0.044, 0.008, 6); c.rotateX(PI / 2); c.translate(0, 0, z); mesh(c, M.yellow, drum); }
-  const ax = new THREE.CylinderGeometry(0.012, 0.012, 0.1, 12); ax.rotateX(PI / 2); mesh(ax, M.metal, drum);
-  for (let i = 0; i < 6; i++) {
-    const a = i * PI / 3 + PI / 6;
-    const w = new THREE.BoxGeometry(0.03, 0.004, 0.056); w.rotateZ(a - PI / 2); w.translate(Math.cos(a) * 0.0425, Math.sin(a) * 0.0425, 0);
-    mesh(w, M.cell, drum);
-  }
-  mesh(boxAt(0.05, 0.02, 0.06, 0, -0.004, 0), M.dark, mag);       // drum hanger
-  const held = part(new THREE.Group()); mesh(cylAt(0.014, 0.014, 0.05, 0, 0.012, 0, 6), M.cellFull, held); mesh(cylAt(0.0155, 0.0155, 0.014, 0, 0.012, -0.024, 6), M.brass, held);      // one fat shell
-  // stock
-  mesh(prism([[-0.02, -0.11], [0.03, -0.11], [0.03, 0.03], [-0.02, 0.022]], W, 0.006), M.black, g);
-  mesh(boxAt(W + 0.006, 0.13, 0.018, 0, -0.04, -0.03), M.yellow, g);
-  const hs = holoSight(g, M, 0.3, 0.072, M.yellow);
-  decal(T.sgA, 0.2, 0.05, SX - 0.0045, 0.03, 0.27, -1, g);
-  decal(T.hazard, 0.26, 0.012, -0.0395, -0.016, 0.67, -1, g);
-  rearScreen(g, M, 0.062, 0.035, -0.75);
-  const port = new THREE.Vector3(0.04, 0.03, -0.36);
+  // breech: six holes at the back, and the fat shells that slide into them
+  const slugs = [], breech = [];
+  tubes.forEach((t, i) => {
+    const z = -(P0 - 0.0205);
+    const h = new THREE.CylinderGeometry(0.0145, 0.0145, 0.004, 18); h.rotateX(PI / 2); h.translate(t.x, t.y, z); mesh(h, M.black, pod);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0018, 4, 18).translate(t.x, t.y, z + 0.002), M.port.clone());
+    rim.userData.keep = true; rim.userData.glow = true; pod.add(rim); breech.push(rim);
+    const m = part(pod); m.visible = false; slugs.push(m);
+    mesh(cylAt(0.0125, 0.0125, 0.074, t.x, t.y, -z + 0.012, 14), M.red, m); mesh(cylAt(0.0105, 0.0105, 0.004, t.x, t.y, -z + 0.05, 14), M.white, m);
+    mesh(cylAt(0.0135, 0.0135, 0.022, t.x, t.y, -z - 0.034, 14), M.brass, m); mesh(cylAt(0.0055, 0.0055, 0.004, t.x, t.y, -z - 0.046, 10), M.dark, m);
+  });
+  // carrier frame: brings all six shells at once
+  const held = part(new THREE.Group()); for (const y of [-1, 1]) mesh(boxAt(PW - 0.004, 0.007, 0.012, 0, y * (PH / 2 - 0.004), -0.054), M.orange, held); mesh(boxAt(0.012, PH - 0.004, 0.012, 0, 0, -0.054), M.dark, held); mesh(boxAt(0.03, 0.022, 0.03, 0, 0, -0.072), M.orange, held);
+  for (const x of [-1, 1]) mesh(boxAt(0.005, PH - 0.01, 0.06, x * (PW / 2 - 0.004), 0, -0.024), M.sand, held);
+  // range finder on the camera side
+  mesh(boxAt(0.016, 0.032, 0.06, -PW / 2 - 0.014, PV + 0.005, 0.42), M.dark, pod);
+  const lens = new THREE.CircleGeometry(0.009, 16); lens.translate(0, 0, 0); const lm = mesh(lens, M.glow, pod);
+  lm.position.set(-PW / 2 - 0.014, PV + 0.005, -0.451);
+  // pump forend under the barrels, on its slide tube
+  mesh(cylAt(0.011, 0.011, 0.3, 0, 0.014, 0.6, 10), M.metal, g);
+  const pump = part(g); mesh(prism([[0.49, 0.03], [0.71, 0.03], [0.71, -0.018], [0.51, -0.018]], 0.05, 0.006), M.dark, pump);
+  for (let i = 0; i < 6; i++) mesh(boxAt(0.054, 0.004, 0.012, 0, -0.019, 0.52 + i * 0.033), M.black, pump);
+  const grip = gripAt(g, M, 0.28, 0.3);
+  const mag = cellMag(g, M, 0.4, -0.04, M.olive);
+  mesh(prism([[-0.03, -0.12], [0.03, -0.12], [0.05, 0.02], [-0.03, 0.016]], W, 0.006), M.black, g);
+  mesh(prism([[-0.03, 0.0], [0.12, 0.004], [0.12, 0.03], [-0.02, 0.032]], 0.046, 0.005), M.sand, g);
+  const hs = holoSight(pod, M, 0.4, PV + PH / 2 + 0.006, M.sand);
+  decal(T.sgA, 0.2, 0.05, -PW / 2 - 0.0065, PV + 0.004, 0.566, -1, pod);
+  decal(T.hazard, 0.16, 0.01, -PW / 2 - 0.0065, PV - 0.026, 0.566, -1, pod);
+  rearScreen(g, M, 0.05, 0.03, -0.7);
   return {
-    group: g, muzzle: new THREE.Vector3(0, 0.01, -0.86), drum, pump,
-    grip, fore: { pos: new THREE.Vector3(0, -0.052, -0.66) }, ...hs,
-    hip: HIP(0.25, -0.31, -0.6), hipLand: HIP(0.33, -0.24, -0.58), hipRot: [0.24, 0.2, 0.09],
-    adsDepth: 0.4, ads: 'sight', mag, magDepth: 0.1, shadowR: 0.55,
+    group: g, muzzle: tubes[0].clone(), tubes, rims, pump,
+    grip, fore: { pos: new THREE.Vector3(0, 0.006, -0.6) }, ...hs,
+    hip: HIP(0.25, -0.33, -0.62), hipLand: HIP(0.34, -0.26, -0.62), hipRot: [0.24, 0.2, 0.09],
+    adsDepth: 0.44, ads: 'sight', mag, magDepth: 0.085, shadowR: 0.6,
     glow: [1, 0.62, 0.15], kick: [0.07, 0.17], flashI: 4.5, muzS: 1.45, title: 'SG-04 · HIVE',
-    drumA: 0, shellOut: false,
-    parts: [pump], held, focus: new THREE.Vector3(0, -0.14, -0.42), imp: [2.3, 5.4, -2.8], word: '철컥!', lockTxt: 'SIX IN',
-    rlT: { eject: 0.11, fetch: 0.17, seat: 0.51, rack: 0.8, ready: 0.91 },
-    SHELL: i => 0.21 + i * 0.056,
-    // belly up: six shells thumbed in by hand, one after another; then a full spin around the trigger finger and the pump
+    parts: [pod, pump, ...slugs], held, focus: new THREE.Vector3(0, 0.05, -0.36), imp: [2.3, 5.4, -2.8], word: '쑤욱!', lockTxt: 'SIX IN',
+    rlT: { eject: 0.13, fetch: 0.22, seat: 0.47, rack: 0.8, ready: 0.92 },
+    LOAD: i => 0.475 + i * 0.024,
+    // the barrels break open, spit out six empty shells, and a whole six-pack is rammed in with the heel of the hand
     rl: {
-      gun: [[0], [0.12, -0.12, 0.06, -0.02, 0.24, -0.12, -1.75], [0.5, -0.12, 0.07, -0.02, 0.26, -0.14, -1.85], [0.6, -0.1, 0.08, 0, 0.12, -0.05, -0.2], [0.8, -0.1, 0.06, 0.04, 0.16, -0.1, -0.2], [0.98]],
-      hand: [[0], [0.04], [0.16, -0.06, -0.36, -0.36, 0, 0, -0.3], [0.52, -0.06, -0.36, -0.36, 0, 0, -0.3], [0.62, -0.13, -0.17, -0.46], [0.7, -0.13, -0.17, -0.46], [0.765], [1]],
+      gun: [[0], [0.12, -0.12, -0.08, -0.06, 0.12, -0.14, 0.14], [0.4, -0.12, -0.08, -0.07, 0.12, -0.14, 0.12], [0.66, -0.12, -0.07, -0.07, 0.14, -0.12, 0.1], [0.8, -0.09, 0.0, 0, 0.14, -0.1, 0, 1], [1]],
+      hand: [[0], [0.05], [0.2, -0.2, -0.3, -0.3, 0, 0, -0.5], [0.68, -0.05, 0.05, -0.2], [0.75, -0.06, 0.2, -0.3, 0, 0, -1.5], [0.8, -0.03, 0.13, -0.42, 0, 0, -1.6, 1], [0.86, -0.06, 0.13, -0.42, 0, 0, -1.4], [0.98]],
     },
     reload(p, R) {
-      // each shell: a quick jab from below, the drum clicks on by one face
-      let push = 0, turn = 0, busy = false;
-      for (let i = 0; i < 6; i++) { const q = p - this.SHELL(i); if (q > -0.036 && q < 0.02) { push = q < 0 ? easeIn(1 + q / 0.036) : 1 - q / 0.02; busy = q < 0; } turn += easeOut(clamp(q / 0.022, 0, 1)); }
-      if (p > 0.16 && p < 0.52) { R.hx = lerp(-0.05, 0, push); R.hy = lerp(-0.285, -0.185, push); R.hz = lerp(-0.38, -0.418, push); R.hrz = -0.25 * (1 - push); R.y += 0.012 * push; R.x += 0.01 * push; }
-      held.visible = busy; drum.rotation.z += p < 0.16 ? TAU * 2 * easeOut(clamp((p - 0.04) / 0.1, 0, 1)) : turn * PI / 3 + (p > RL.seat ? TAU * 2 * easeOut(clamp((p - RL.seat) / 0.3, 0, 1)) : 0);
-      const t = clamp((p - 0.53) / 0.23, 0, 1), sw = Math.sin(t * PI);
-      R.spin = t > 0 && t < 1 ? TAU * easeInOut(t) : 0; this.spinning = t > 0 && t < 1;
-      R.z -= 0.26 * sw; R.y -= 0.05 * sw; R.x -= 0.05 * sw; R.rz += 0.25 * sw; R.ry += 0.35 * sw;
-      const q = smooth(0.762, 0.79, p) * (1 - smooth(RL.rack, RL.rack + 0.025, p));
-      pump.position.z = -0.66 + 0.09 * q; R.hz += 0.09 * q; R.rx += 0.16 * q; R.y += 0.03 * q; R.z += 0.03 * q;
+      const o = easeOut(clamp((p - 0.05) / 0.07, 0, 1)) * (1 - easeIn(clamp((p - RL.rack + 0.07) / 0.07, 0, 1)));
+      hinge(pod, 0.036, -0.72, -0.6 * o); pod.position.y -= 0.004 * R.rk; R.rx -= 0.06 * R.rk;
+      // the pack rides in the frame of the open pod: swings in from the left, lines up, slams home
+      const k = 1 - easeOut(clamp((p - 0.2) / 0.19, 0, 1)), d = p < 0.41 ? 0.17 : lerp(0.17, 0.045, easeIn(clamp((p - 0.41) / 0.06, 0, 1))), off = [-0.2 * k, -0.24 * k, d + 0.1 * k], on = p > 0.2 && p < 0.66;
+      let ram = 0; slugs.forEach((m, i) => { const t = easeIn(clamp((p - this.LOAD(i) + 0.02) / 0.02, 0, 1)); m.visible = p > 0.2 && p < this.LOAD(i) + 0.03 && o > 0.02; m.position.set(off[0], off[1], lerp(off[2] + 0.045, 0, t)); ram += spike(p, this.LOAD(i), 0.01); });
+      if (on) {
+        pod.updateMatrix(); const back = smooth(0.62, 0.66, p), v = this.v.set(off[0], 0.075 + off[1], -0.34 + off[2] + 0.1 + 0.1 * back).applyMatrix4(pod.matrix); R.hx = v.x; R.hy = v.y; R.hz = v.z; R.hrx = pod.rotation.x; R.hrz = -0.35 * k;
+      }
+      held.visible = p > 0.2 && p < 0.63; R.z -= 0.012 * ram + 0.03 * R.sk; R.rx -= 0.02 * ram; R.y -= 0.004 * ram;
     },
+    v: new THREE.Vector3(),
     fire(k, H) {
       const m = this.muzzle, c = H.col;
       for (let i = 0; i < 5; i++) H.cone(m, [(i - 2) * 0.22, rnd(-0.12, 0.2), -1], { len: rnd(80, 140), w: rnd(18, 30), life: rnd(0.09, 0.15), c, min: 0.8 });
-      for (const sx of [-1, 1]) H.cone([0, 0.02, -0.72], [sx, 0.7, 0.1], { len: 74, w: 18, life: 0.12, c });
+      for (const sx of [-1, 1]) H.cone([sx * PW / 2, PV, -0.62], [sx, 0.7, 0.1], { len: 74, w: 18, life: 0.12, c });
       H.jet(m, [0, 0, -1], { n: 26, sp: [250, 1200], spread: 1.1, life: [0.12, 0.38], c: H.hot });
       H.jet(m, [0, 0.4, -1], { n: 12, sp: [60, 260], spread: 2.4, life: [0.5, 0.9], c: '255,140,50', g: 0.25 });
       H.puff(m, [0, 0.5, -0.6], { n: 8, sp: [40, 200], r: [18, 36], life: [0.6, 1.1], a: 0.34, c: '235,222,205' });
       H.ring(m, { r0: 10, r1: 130, life: 0.24, c, w: 6, hex: true });
-      for (const [x, y] of hexes) H.ring([x, 0.01 + y, -0.855], { r0: 3, r1: 20, life: 0.3, c: '255,240,200', w: 2.5, hex: true });
     },
     rfx(p, H) {
-      if (H.at(RL.eject)) for (let i = 0; i < 6; i++) { const q = i * PI / 3; H.shell([Math.cos(q) * 0.05, -0.11 + Math.sin(q) * 0.05, -0.4], [Math.cos(q) * 1.3 - 0.2, Math.sin(q) * 1.1 - 0.5, rnd(0, 0.5)], 1.35); }
-      for (let i = 0; i < 6; i++) if (H.at(this.SHELL(i))) { H.ring([0, -0.16, -0.42], { r0: 5, r1: 34 + i * 7, life: 0.2, c: H.col, w: 4, hex: true }); H.jet([0, -0.16, -0.42], [0, -1, 0.2], { n: 5, sp: [120, 460], spread: 1.4, life: [0.1, 0.26], c: H.hot }); }
-      if (this.spinning) { if (H.chance(60)) H.jet(this.muzzle, [0, 0, -1], { n: 2, sp: [20, 160], spread: 2, life: [0.2, 0.45], c: H.col, g: 0.3 }); H.trail(this.muzzle); }
+      if (H.at(RL.eject)) tubes.forEach((t, i) => {
+        const q = [t.x, t.y, -0.34];
+        H.shell(H.pt(pod, q), [(t.x) * 14 + rnd(-0.2, 0.2), rnd(1.2, 2.1), rnd(0.5, 1.1)], 1.9);
+        if (i % 2) { H.puff(H.pt(pod, q), [0, 0.6, 1], { n: 1, sp: [120, 300], r: [10, 18], life: [0.35, 0.6], a: 0.34 }); H.jet(H.pt(pod, q), [0, 0.7, 1], { n: 7, sp: [150, 600], spread: 1, life: [0.2, 0.5], c: '255,170,70' }); }
+      });
+      if (H.at(RL.seat)) { const q = H.pt(pod, [0, 0.075, -0.33]); H.ring(q, { r0: 16, r1: 130, life: 0.3, c: H.col, w: 7, hex: true }); H.puff(q, [0, 0.8, 0.6], { n: 6, sp: [80, 260], r: [12, 24], life: [0.4, 0.8], a: 0.34 }); }
+      if (H.at(0.63)) H.toss(held, H.pt(pod, [0, 0.075, -0.2]), [-1.1, 1.0, 0.9], [7, 3, 5]);
+      tubes.forEach((t, i) => { if (H.at(this.LOAD(i))) { const q = H.pt(pod, [t.x, t.y, -0.335]); H.ring(q, { r0: 5, r1: 38, life: 0.22, c: H.col, w: 4 }); H.jet(q, [0, 0.5, 1], { n: 6, sp: [120, 460], spread: 1.6, life: [0.1, 0.28], c: H.hot }); } });
       if (H.at(RL.rack)) {
-        H.ring([0, 0, -0.6], { r0: 14, r1: 150, life: 0.32, c: H.col, w: 6, hex: true });
-        H.jet([0.04, 0.03, -0.36], [1, 0.6, 0], { n: 14, sp: [150, 700], spread: 0.9, life: [0.15, 0.4], c: H.hot });
-        H.puff([0, 0.04, -0.62], [0, 1, 0], { n: 4, sp: [60, 180], r: [10, 22], life: [0.4, 0.8], a: 0.3 });
+        H.ring([0, 0.075, -0.36], { r0: 14, r1: 160, life: 0.32, c: H.col, w: 7, hex: true });
+        for (const sx of [-1, 1]) { H.cone([sx * 0.05, 0.04, -0.36], [sx, 0.2, 0.2], { len: 90, w: 22, life: 0.16, c: H.col }); H.puff([sx * 0.05, 0.04, -0.4], [sx, 0.4, 0.3], { n: 3, sp: [80, 240], r: [12, 22], life: [0.4, 0.8], a: 0.32 }); }
       }
     },
     anim(s, st) {
-      // pump: back after the shot, forward again; the drum indexes one face per shell
-      const t = s.since ?? 9;
-      let off = 0;
+      // recoil runs through the barrels, then the pump goes back and forward again
+      const t = s.since ?? 9; let off = 0;
       if (t > 0.12 && t < 0.44) { const p = (t - 0.12) / 0.32; off = p < 0.45 ? easeOut(p / 0.45) : 1 - easeInOut((p - 0.45) / 0.55); }
-      pump.position.z = 0.66 * -1 + off * 0.075;
-      st.handOff.set(0, 0, off * 0.075); st.tilt = off * 0.05;
-      const tgt = ((s.mag || 6) - (s.ammo ?? 6)) * PI / 3;
-      this.drumA = lerp(this.drumA, tgt, 1 - Math.exp(-st.dt * (t < 0.5 ? 14 : 8)));
-      drum.rotation.z = this.drumA;
-      if (t < 0.2) this.shellOut = false;
-      if (!this.shellOut && t >= 0.22 && t < 0.6) { this.shellOut = true; st.eject(port); }
+      hinge(pod, 0.036, -0.72, 0); pod.position.z += 0.03 * slide(t, 0.03, 0.16);
+      pump.position.z = off * 0.075; st.handOff.set(0, 0, off * 0.075); st.tilt = off * 0.05;
+      if (!st.reloading) for (const m of slugs) m.visible = false;
+      const n = tubes.length, mag = s.mag || n;
+      const rl = st.reloading ? s.rl : -1;
+      const loaded = rl >= RL.eject ? tubes.filter((o, i) => rl >= this.LOAD(i)).length : s.od ? n : Math.round((s.ammo ?? mag) / mag * n);
+      const fired = n - loaded;
+      const isIn = i => (rl >= RL.eject ? i < loaded : i >= fired);
+      breech.forEach((m, i) => { const g = isIn(i) ? [0.3, 1.2, 0.5] : [1.2, 0.25, 0.06], q = st.reloading ? 1 : 0.25; m.material.color.setRGB(g[0] * q, g[1] * q, g[2] * q); });
+      const fresh = Math.exp(-(s.since ?? 9) * 3);
+      rims.forEach((m, i) => {
+        let k;
+        if (rl >= RL.eject) k = isIn(i) ? 0.9 : 0.05;
+        else if (st.dead) k = 0.03;
+        else if (i < fired) k = i === fired - 1 ? 0.15 + fresh * 1.5 : 0.05;
+        else k = i === fired ? 0.6 + 0.4 * Math.sin(s.t * 9) : 0.35;
+        const c = s.od ? [1, 0.25, 0.3] : i < fired ? [1, 0.35, 0.1] : [1, 0.6, 0.2];
+        m.material.color.setRGB(...c.map(v => v * k));
+      });
+      const idx = clamp(fired - ((s.since ?? 9) < 0.25 ? 1 : 0), 0, n - 1);
+      this.muzzle.copy(tubes[idx]);
     },
     status: s => 'HIVE',
   };
@@ -1492,10 +1512,10 @@ export function createGun() {
     }),
     sgA: decalTex(512, 128, (c, w) => {
       c.fillStyle = '#16161a'; c.font = `700 54px ${COND}`; c.fillText('SG-04', 6, 56);
-      c.font = `500 22px ${COND}`; c.fillText('HEX SCATTER CANNON  //  HIVE', 170, 34);
-      c.font = `900 24px ${SERIF}`; c.fillText('六角散彈 — 近接制壓', 170, 64);
+      c.font = `500 22px ${COND}`; c.fillText('SIX-BARREL SCATTER CANNON  //  HIVE', 170, 34);
+      c.font = `900 24px ${SERIF}`; c.fillText('六連裝 散彈砲 — 近接制壓', 170, 64);
       c.fillStyle = '#16161a'; c.fillRect(6, 78, w - 12, 4);
-      c.font = `500 18px ${COND}`; c.fillText('7-BORE HONEYCOMB  ·  6 CELL DRUM  ·  PUMP', 6, 108);
+      c.font = `500 18px ${COND}`; c.fillText('⚠ BREAK OPEN TO LOAD  ·  PUMP ACTION', 6, 108);
     }),
     arcA: decalTex(512, 128, (c, w) => {
       c.fillStyle = '#9fb0ff'; c.font = `700 54px ${COND}`; c.fillText('AC-7', 6, 56);

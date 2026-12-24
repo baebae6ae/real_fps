@@ -160,15 +160,6 @@ export const Sfx = {
     noise(0.08, 0.6, 'bandpass', 3000, 1200, 0.8);
     noise(0.4, 0.2, 'highpass', 8000, 3000, 0.5, sfx, T() + 0.05);
   },
-  pump(delay = 0) {
-    if (!ok()) return;
-    const t = T() + delay;
-    noise(0.05, 0.55, 'bandpass', 2200, 900, 1.6, sfx, t);
-    tone('square', 420, 160, 0.05, 0.18, sfx, t);
-    noise(0.04, 0.6, 'bandpass', 3200, 1800, 1.6, sfx, t + 0.13);
-    tone('square', 900, 500, 0.04, 0.16, sfx, t + 0.13);
-    tone('triangle', 2400, 2400, 0.03, 0.06, sfx, t + 0.17);
-  },
   // ARC-7: buzzing hum + random crackle while the trigger is held; handle: stop()
   arcStart() {
     if (!ok()) return { set() {}, stop() {} };
@@ -331,13 +322,15 @@ export const Sfx = {
   breech() { if (ok()) { tone('sine', 105, 32, 0.5, 1); noise(0.06, 1, 'lowpass', 4200, 700, 0.8); tone('square', 330, 120, 0.08, 0.3); noise(0.03, 0.6, 'highpass', 6000, 4000, 1, sfx, T() + 0.11); tone('triangle', 1250, 1210, 0.55, 0.1, sfx, T() + 0.02); } },
   drop(d = 0.2) { if (ok()) { tone('sine', 1900, 210, d, 0.22); tone('sawtooth', 950, 105, d, 0.08); noise(d, 0.25, 'bandpass', 3400, 500, 2); } },        // spike falls down the rails
   spike() { if (ok()) { tone('sine', 92, 38, 0.55, 1); noise(0.05, 0.9, 'lowpass', 5000, 800, 0.8); tone('triangle', 784, 770, 0.6, 0.14); tone('triangle', 1175, 1160, 0.5, 0.08); } },
-  shellIn(i) { if (ok()) { noise(0.03, 0.55, 'bandpass', 1500 + i * 160, 900, 1.8); tone('sine', 230 + i * 26, 90, 0.07, 0.55); noise(0.022, 0.5, 'highpass', 4800, 3600, 1, sfx, T() + 0.038); tone('square', 640 + i * 90, 600 + i * 90, 0.03, 0.1, sfx, T() + 0.038); } },
-  pump() { if (ok()) for (const [t, f] of [[0, 1500], [0.085, 2300]]) { noise(0.06, 1, 'bandpass', f, 700, 1.1, sfx, T() + t); tone('square', f * 0.17, 90, 0.07, 0.35, sfx, T() + t); tone('sine', 130, 50, 0.12, 0.6, sfx, T() + t); } },
+  pump(delay = 0) { if (ok()) for (const [t, f] of [[0, 1500], [0.085, 2300]]) { noise(0.06, 1, 'bandpass', f, 700, 1.1, sfx, T() + delay + t); tone('square', f * 0.17, 90, 0.07, 0.35, sfx, T() + delay + t); tone('sine', 130, 50, 0.12, 0.6, sfx, T() + delay + t); } },
   glass() { if (ok()) { noise(0.05, 0.9, 'highpass', 5200, 3800, 0.8); tone('sine', 260, 60, 0.1, 0.4); for (let i = 0; i < 9; i++) { const f = 2300 + Math.random() * 3600; tone('triangle', f, f * 0.97, 0.1 + Math.random() * 0.14, 0.09, sfx, T() + 0.015 + Math.random() * 0.3); } } },
   screw(i = 0) { if (ok()) for (let k = 0; k < 5; k++) { noise(0.016, 0.42, 'bandpass', 2500 + i * 500 + k * 120, 1700, 2.6, sfx, T() + k * 0.019); tone('square', 820 + i * 220 + k * 45, 700 + i * 220, 0.014, 0.07, sfx, T() + k * 0.019); } },
   ignite() { if (ok()) { tone('sawtooth', 60, 60, 0.6, 0.24); tone('square', 120, 118, 0.5, 0.1); noise(0.12, 0.8, 'highpass', 3800, 2200, 0.8); tone('sine', 3600, 900, 0.2, 0.14); } },                      // the tube catches
   rails() { if (ok()) { tone('sine', 150, 40, 0.3, 0.95); noise(0.05, 0.9, 'bandpass', 3200, 1200, 1); tone('square', 3000, 180, 0.14, 0.2); tone('sine', 700, 2800, 0.35, 0.1, sfx, T() + 0.06); for (let i = 0; i < 5; i++) noise(0.025, 0.5, 'highpass', 6500, 3000, 1, sfx, T() + 0.05 + i * 0.05); } },                      // rails clamp shut, full of current
   tubeOff() { if (ok()) { noise(0.5, 0.75, 'bandpass', 900, 3400, 0.8); noise(0.35, 0.5, 'highpass', 5200, 2200, 0.7); tone('sawtooth', 160, 620, 0.3, 0.22); tone('sine', 110, 50, 0.18, 0.7); } },
+  ram(i) { if (ok()) { tone('sine', 190 + i * 14, 70, 0.08, 0.5); noise(0.035, 0.55, 'bandpass', 2600, 1300, 1.5); tone('square', 900 + i * 130, 900 + i * 130, 0.03, 0.07, sfx, T() + 0.03); } },
+  pops() { if (ok()) for (let i = 0; i < 6; i++) { const t = T() + i * 0.035; tone('sine', 520 - i * 30, 1300 - i * 60, 0.05, 0.3, sfx, t); noise(0.05, 0.3, 'bandpass', 2600, 900, 1, sfx, t); } },
+  barrelShut() { if (ok()) { tone('sine', 125, 36, 0.4, 1); noise(0.08, 1, 'lowpass', 3200, 500, 0.8); tone('square', 210, 80, 0.12, 0.35); this.pump(0.1); } },
   podShut() { if (ok()) { tone('sine', 125, 36, 0.4, 1); noise(0.08, 1, 'lowpass', 3200, 500, 0.8); tone('square', 210, 80, 0.12, 0.35); tone('square', 1568, 1568, 0.06, 0.1, sfx, T() + 0.14); tone('square', 2093, 2093, 0.1, 0.1, sfx, T() + 0.22); } },
   belt(d) { if (ok()) for (let t = 0, k = 0.075; t < d; t += k, k = Math.max(0.026, k * 0.92)) { noise(0.02, 0.45, 'bandpass', 3000 + Math.random() * 1500, 1800, 2, sfx, T() + t); tone('triangle', 2500 + Math.random() * 700, 2200, 0.03, 0.09, sfx, T() + t); } },
   lid() { if (ok()) { tone('sine', 170, 55, 0.2, 0.9); noise(0.05, 1, 'bandpass', 1300, 500, 0.9); tone('square', 420, 150, 0.09, 0.32); tone('triangle', 930, 900, 0.3, 0.12, sfx, T() + 0.01); } },
