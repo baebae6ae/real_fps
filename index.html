@@ -140,6 +140,7 @@
     <svg class="ic"><use href="#i-reload"/></svg><b>장전</b><small>RELOAD</small>
   </button>
   <button id="btnFire" class="cbtn fire"><svg class="ic"><use href="#i-fire"/></svg><b>발사</b><small>FIRE</small></button>
+  <button id="btnNade" class="cbtn nade"><canvas id="nadeIc" width="120" height="120"></canvas><b>수류탄</b><em id="nadeN">2</em></button>
   <button id="btnGyro" class="hbtn gyro">자이로</button>
   <button id="btnBarrier" class="cbtn barrier">
     <svg class="ring-svg" viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle id="barRing" class="ring" cx="50" cy="50" r="44"/></svg>
@@ -397,6 +398,12 @@
         </ul>
       </section>
       <section>
+        <h3><span>●</span>수류탄 · 라운드마다 2개</h3>
+        <p>던지면 바닥이 아니라 <b>던진 방향</b>에 빨간 표시가 생기고, 약 1초 뒤에 터져요. 상대 폰에는 <b>“수류탄!”</b> 경고가 떠요. 그 자리에 가만히 있으면 체력의 1/5쯤 닳고, <em>옆으로 뛰어 표시 밖으로 나가면 안 맞아요.</em> 방벽으로도 막을 수 있어요.</p>
+        <ul class="wlist nlist" id="nadeList"></ul>
+        <p class="note">1:1 대전, 파티 대회, 원폰 모드, 이형체 훈련에서 써요 (훈련에선 웨이브마다 2개, 보급 상자에서 +1). 결투와 폭탄 돌리기에는 없어요. <b>뛰기 전에 주변을 꼭 비워주세요!</b></p>
+      </section>
+      <section>
         <h3><span>03</span>1:1 대전 시작하기</h3>
         <ol class="steps">
           <li>두 사람 모두 이 페이지를 열고 <b>1:1 대전</b>을 누릅니다.</li>
@@ -492,6 +499,7 @@
         </div>
         <div id="lStatus" class="l-status">상대 접속 대기 중…</div>
         <p class="l-duel"><b>서로 3~5걸음 떨어져 마주 서세요.</b><br>신호는 <em>"발사!" 목소리</em>로 나와요. 음량을 크게, 아이폰은 무음 스위치를 꺼 주세요.</p>
+        <p class="l-room-note"><b>주변 2m를 비워주세요.</b> 수류탄이 날아오면 옆으로 뛰어 피해요. 벽과 가구, 다른 사람을 조심하세요.</p>
         <button id="lRule" type="button" class="l-rule hidden" aria-pressed="false"><i></i><span><b>돌발 규칙</b><small>라운드마다 뽑은 규칙이 둘에게 똑같이 걸려요</small></span></button>
         <button id="lStart" class="cta hidden"><b id="lStartB">대전 시작</b><small id="lStartS">3판 2선승 · 체력 500</small></button>
       </div>

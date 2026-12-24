@@ -100,6 +100,8 @@ export function createParty(A) {
       case 'start': L.max = L.hp[0] = L.hp[1] = S.kind === 'duel' ? 100 : 500; if (S.kind === 'duel') { L.ph = 'intro'; } else { L.ph = 'count'; L.rule = m.rule ? A.ruleName(m.rule) : ''; if (m.rule) { const h = A.ruleHp(m.rule); L.max = h; L.hp = [h, h]; } } break;
       case 'hit': fx(1 - i, m.head ? '퍼억!!' : num(m.dmg) >= 50 ? '퍽!' : '탁!', m.head ? 2 : 1); L.ph = 'fight'; break;
       case 'hp': L.hp[i] = num(m.hp); break;
+      case 'nade': fx(1 - i, '수류탄!!', 2); break;
+      case 'ne': if (!m.hit) fx(1 - i, '피했다!', 2); break;
       case 'st': L.hp[i] = num(m.hp); if (L.ph === 'count') L.ph = 'fight'; L.bar[i] = !!m.bar; break;
       case 'od': fx(i, '한계 돌파!', 2); break;
       case 'bomb': fx(m.to === 'host' ? 0 : 1, '폭탄!', 2); L.ph = 'fight'; break;
@@ -112,7 +114,7 @@ export function createParty(A) {
         else if (m.k === 'end') { const w = m.winner === 'host' ? 0 : m.winner === 'guest' ? 1 : -1; if (w >= 0) { L.win[w]++; L.hp[1 - w] = 0; } L.ph = 'over'; L.ms = [num(m.h), num(m.g)]; L.why = String(m.why || ''); }
         break;
     }
-    sendLive(was !== L.ph || m.t === 'hit' || m.t === 'd' || m.t === 'roundEnd');
+    sendLive(was !== L.ph || m.t === 'hit' || m.t === 'nade' || m.t === 'ne' || m.t === 'd' || m.t === 'roundEnd');
   }
   function sendLive(now) {
     if (!L) return; const t = Date.now(); if (!now && t - liveT < 220) return; liveT = t;

@@ -170,6 +170,15 @@ body.person .mission{top:calc(var(--sat) + 104px)}
 .cbtn.barrier .ring{stroke:var(--yel);stroke-dashoffset:0}
 .cbtn.barrier.cool{background:#8a8398}
 .cbtn.barrier.active{background:#fff}
+.cbtn.nade{display:none;right:calc(var(--sar) + 132px);bottom:calc(var(--sab) + 118px);width:74px;height:74px;background:var(--yel)}
+.cbtn.nade canvas{width:44px;height:44px;margin:-5px 0 -4px}
+.cbtn.nade b{font-size:13px}
+.cbtn.nade em{position:absolute;right:-9px;top:-9px;min-width:27px;height:27px;line-height:21px;text-align:center;font-style:normal;font-family:var(--en);font-size:19px;color:#fff;background:var(--red);border:3px solid var(--ink);border-radius:15px}
+.cbtn.nade.out{background:#8a8398}.cbtn.nade.out canvas{filter:grayscale(1);opacity:.6}.cbtn.nade.out em{background:var(--ink)}
+body.nades .cbtn.nade{display:flex}
+.l-room-note{margin:0;padding:8px 12px;font-size:13px;line-height:1.45;color:var(--ink);background:#fff;border:3px solid var(--ink);border-left:10px solid var(--red)}
+body.duel .l-room-note{display:none}
+.nlist canvas{flex:none;width:46px;height:46px}
 .hbtn.gyro{position:absolute;left:calc(var(--sal) + 12px);bottom:calc(var(--sab) + 268px);width:auto;height:30px;border-radius:15px;padding:0 12px;font-family:var(--ko);font-size:12px;background:#8a8398}
 .hbtn.gyro.on{background:var(--green)}
 body.desktop .joy,body.desktop .cbtn,body.desktop .hbtn.gyro{display:none}
@@ -178,7 +187,8 @@ body.person .joy,body.person .hbtn.gyro,body.person .wave-lbl,body.person .boss-
 body.person .cbtn.aim{left:calc(var(--sal) + 26px);bottom:calc(var(--sab) + 40px);width:96px;height:96px}
 body.person .cbtn.aim b{font-size:19px}
 body.versus .cbtn.barrier{display:flex}
-body.person.desktop .cbtn{display:flex}
+body.person.desktop .cbtn:not(.nade){display:flex}
+body.desktop:not(.person) .cbtn.nade{display:none}
 body.person.desktop .cbtn.barrier{display:none}
 body.versus.desktop .cbtn.barrier{display:flex}
 body.person #pRecenter{display:none}

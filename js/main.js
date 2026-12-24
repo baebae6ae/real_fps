@@ -10,6 +10,7 @@ import { createIssue } from './issue.js';
 import { createMedals } from './medals.js';
 import { createTurret } from './turret.js';
 import { createParty } from './party.js';
+import { createNades, createIncoming, drawNade, nadeOf } from './nades.js';
 import { drawRule, readRule, showDraw, hideDraw, drawDark, drawBomb } from './rules.js';
 
 // ================================================================ utils
@@ -37,7 +38,7 @@ const D = {
   combo: $('#combo'), comboN: $('#comboN'), mission: $('#missionTxt'), missionBox: $('.mission'),
   waveLbl: $('#waveLbl'), bossBar: $('#bossBar'), bossHp: $('#bossHp'), bossShield: $('#bossShield'), bossState: $('#bossState'),
   joy: $('#joy'), knob: $('#joyKnob'), aim: $('#btnAim'), fire: $('#btnFire'), od: $('#btnOd'), odRing: $('#odRing'),
-  gyro: $('#btnGyro'), pause: $('#btnPause'), barrier: $('#btnBarrier'), barRing: $('#barRing'),
+  gyro: $('#btnGyro'), pause: $('#btnPause'), barrier: $('#btnBarrier'), nade: $('#btnNade'), nadeN: $('#nadeN'), nadeIc: $('#nadeIc'), barRing: $('#barRing'),
   wins: $('#wins'), bossName: $('#bossName'), bossTag: $('#bossTag'),
   vsbar: $('#vsbar'), vbMeName: $('#vbMeName'), vbMeTag: $('#vbMeTag'), vbMeHp: $('#vbMeHp'), vbMeVal: $('#vbMeVal'),
   vbTime: $('#vbTime'), vbRound: $('#vbRound'), vbFoeTag: $('#vbFoeTag'), vbFoeName: $('#vbFoeName'), vbFoeHp: $('#vbFoeHp'),
@@ -169,7 +170,7 @@ const G = {
   mode: 'title', sim: false, gyroOn: false, t: 0, realT: 0, weapon: localStorage.getItem('yg-weapon') || 'rifle',
   hp: 100, score: 0, combo: 0, comboT: 0, maxCombo: 0, shots: 0, hits: 0, kills: 0,
   ammo: 30, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0,
-  charge: 0, chargeFull: false, arc: { on: false, tick: 0, tgt: null, id: 0, x: 0, y: 0, chain: [] }, missiles: [], orbs: [], wells: [], discs: [], spin: 0, lastShot: -9, lock: newLock(), shotN: 0, shotK: 1, mz: null, ifx: [], punch: 0, speed: 0,
+  charge: 0, chargeFull: false, arc: { on: false, tick: 0, tgt: null, id: 0, x: 0, y: 0, chain: [] }, missiles: [], orbs: [], wells: [], discs: [], nadeN: 0, nadeCd: 0, spin: 0, lastShot: -9, lock: newLock(), shotN: 0, shotK: 1, mz: null, ifx: [], punch: 0, speed: 0,
   od: 0, odActive: false, odT: 0,
   aim: false, aimBlend: 0,
   wave: -1, waveT: 0, waveQueue: [], waveActive: false, betweenT: 0,
@@ -260,7 +261,7 @@ async function shareText(text) {
 let waveRun = 0;
 function startWave(i) {
   const C = CHAPTERS[G.ch], run = ++waveRun;
-  G.wave = i;
+  G.wave = i; G.nadeN = Math.max(G.nadeN, NADE_N);
   const w = C.endless ? endlessWave(i) : C.waves[i];
   G.dif = C.endless ? { hp: (w.boss ? 0.62 : 1) * (1 + i * 0.045), dmg: Math.min(2, 0.9 + i * 0.03) } : { hp: C.hp, dmg: C.dmg };
   G.waveQueue = w.list.map(([type, t]) => ({ type, t }));
@@ -852,7 +853,7 @@ function updateOrbs(dt) {
     }
     for (const b of G.bolts) if (b.alive && Math.hypot(b.x - w.x, b.y - w.y, b.z - w.z) < R * 0.7) killBolt(b);
     const m = w.od ? 3 : 1, end = w.t >= w.life; w.tick -= dt;
-    if (w.tick <= 0 || end) {
+    if (!w.soft && (w.tick <= 0 || end)) {
       w.tick = 0.16;
       for (const e of G.enemies) if (e.alive && e.state !== 'spawn' && near(e)) hitEnemy(e, e.sx + rand(-0.6, 0.6) * e.sr, e.sy + rand(-0.6, 0.6) * e.sr, (end ? WP.pveDmg : 0.4) * m, !end);
       if (end) { blastFx(w, 2.4, w.od); Sfx.explode(0.8); G.shake = Math.max(G.shake, 14); }
@@ -910,6 +911,61 @@ function blastFx(p, s, od) {
   burst(p.x, p.y, p.z, 6, { kind: 'ember', speed: [s, s * 5], life: [0.4, 0.9], size: [s * 0.2, s * 0.4], rgb: od ? '255,60,80' : '255,150,50', drag: 2 });
   G.rings.push({ x: p.x, y: p.y, z: p.z, r0: s * 0.3, r1: s * 4, t: 0, life: 0.35, rgb: od ? '255,80,100' : '255,170,60', w: 4, hex: true, rot: rand(0, TAU) });
   G.flash = Math.max(G.flash, 0.12); G.flashRGB = [255, 180, 110];
+}
+
+// ================================================================ grenades (nades.js): two a round, a different kind for every gun
+const NADE_N = 2, NADE_MAX = 4;
+const nadeId = () => G.rwid || G.weapon;
+// not in the duels, not while a bomb is being handed round, not when only heads count
+const nadeOk = () => !!G.kind && !G.pass && !G.duel && !G.hunt && !(R && (R.bomb || R.id === 'head'));
+// the landing spot is a direction in the room, not a spot on the screen: the phone may turn, the mark stays
+function lookAs(yaw, pitch, f) {
+  const { cy, sy, cp, sp } = view; view.cy = Math.cos(yaw); view.sy = Math.sin(yaw); view.cp = Math.cos(pitch); view.sp = Math.sin(pitch);
+  const r = f(); view.cy = cy; view.sy = sy; view.cp = cp; view.sp = sp; return r;
+}
+const nades = createNades({
+  ctx, Sfx, W: () => W, H: () => H, U: () => Math.max(0.9, UU()), boom,
+  live: () => (G.kind === 'pve' ? !G.ended : G.rstate === 'fight'),
+  anchor(x, y, d) {
+    if (G.kind === 'pve') return { w: unproject(x, y, d), z: view.zoom };
+    const turn = oriLive(), yaw = turn ? ori.yaw : 0, pitch = turn ? ori.pitch : 0; return { w: lookAs(yaw, pitch, () => unproject(x, y, 5)), z: view.zoom, turn };
+  },
+  place(a) {
+    const go = () => (project(a.w.x, a.w.y, a.w.z) ? { x: PJ.x, y: PJ.y, k: view.zoom / a.z } : null);
+    return G.kind === 'pve' ? go() : lookAs(a.turn ? ori.yaw : 0, a.turn ? ori.pitch : 0, go);
+  },
+  // who can be hurt. People: only somebody the camera sees right now (when in doubt they got away), and only the one next to the mark
+  targets(x) {
+    if (G.kind === 'pve') return G.enemies.filter(e => e.alive && e.on && e.state !== 'spawn').map(e => ({ id: e, x: e.sx, y: e.sy, fat: e.sr * 0.7, gap: (a, b) => Math.max(0, Math.hypot(a - e.sx, b - e.sy) - e.sr), hit(dmg, a, b, o) { if (e.alive) { const h = G.hits; hitEnemy(e, e.sx + e.sr * 0.6, e.sy, dmg * 0.09 * o.pve, !!o.quiet); G.hits = h; } } }));
+    let b = null; for (const p of G.persons) if (seen(p) && (!b || Math.abs(p.cx - x) < Math.abs(b.cx - x))) b = p; if (!b) return [];
+    return [{ id: 1, x: b.cx, y: b.cy, fat: b.sw * 0.12, gap: (px, py) => bodyGap(b, px, py), hit: (dmg, px, py, o) => personDamage({ p: b, head: false }, dmg * (R && R.od ? 2 : 1), px, py, { ...o, nade: true, blast: true }) }];
+  },
+  feel(k, rgb) { G.shake = Math.max(G.shake, 20 * k); G.flash = Math.max(G.flash, 0.34 * k); G.flashRGB = rgb.split(',').map(Number); G.speed = Math.max(G.speed, k); G.punch = Math.max(G.punch, 0.8 * k); if (k > 0.5) { G.hitstop = Math.max(G.hitstop, 0.05); vib([30, 20, 60]); } },
+  blast(x, y, a) { const pve = G.kind === 'pve', w = unproject(x, y, pve ? Math.hypot(a.w.x, a.w.y, a.w.z) : 5); blastFx(w, pve ? 2 : 0.45, false); if (pve) note('boom', { x, y }); },
+  pull(n) { if (G.kind !== 'pve') return; const w = n.a.w; G.wells.push({ ...w, a: Math.atan2(w.x, w.z), p: Math.atan2(w.y, Math.hypot(w.x, w.z)), d: n.depth, t: 0, life: 0.9, tick: 0, soft: true, seed: n.seed }); },
+  end(n) {
+    if (G.kind === 'versus') net.send({ t: 'ne', hit: n.touched ? 1 : 0 });
+    if (n.touched || G.kind === 'pve' || G.rstate !== 'fight') return;
+    boom(n.on ? n.x : W / 2, (n.on ? n.y : H * 0.4) - 20, n.aimed ? '피했다!' : '빗나갔다!', 54, { col: n.aimed ? '#7dff2e' : '#fff', hot: '#fff', life: 0.9 }); if (G.kind === 'solo' && n.aimed) Sfx.say('dodge');
+  },
+});
+const incoming = createIncoming({ ctx, W: () => W, H: () => H, U: () => Math.max(0.9, UU()), Sfx, boom, vib });
+function updateNades(dt) { G.nadeCd = Math.max(0, G.nadeCd - dt); nades.update(dt); incoming.update(dt); }
+function throwNade() {
+  if (G.mode !== 'play' || !nadeOk() || !canShoot() || G.nadeCd > 0) return;
+  if (G.nadeN <= 0) { Sfx.dry(); alertText('수류탄이 없다!', '#ff2050'); return; }
+  const id = nadeId(), S = nadeOf(id), M = Math.min(W, H), cx = W / 2, cy = H / 2; let x = cx, y = cy, u = M * 0.1, depth = 14, aimed = false, bd = M * 0.45;
+  if (G.kind === 'pve') {
+    u = M * 0.13; for (const e of G.enemies) if (e.alive && e.on && e.state !== 'spawn') { const d = Math.max(0, Math.hypot(e.sx - cx, e.sy - cy) - e.sr) + (e.T.item ? M * 0.2 : 0); if (d < bd) { bd = d; x = e.sx; y = e.sy; depth = e.d; aimed = true; } }
+  } else for (const p of G.persons) if (seen(p)) { const d = Math.max(0, Math.hypot(p.cx - cx, p.cy - cy) - p.sw); if (d < bd) { bd = d; x = p.cx; y = S.shape === 'sweep' ? (p.pts[11].y + p.pts[12].y) / 2 + p.sw * 0.1 : p.cy; u = Math.max(p.sw, 18); aimed = true; } }
+  G.nadeN--; G.nadeCd = 0.9; G.fireCd = Math.max(G.fireCd, 0.3); G.sway.y = -1; G.recoil = Math.max(G.recoil, 0.35);
+  nades.throwAt(id, x, y, u, depth, { x: W * 0.16, y: H * 1.02 }, aimed); Sfx.nadePin(); vib([12, 40, 24]); boom(W * 0.27, H * 0.7, '휙!', 46, { col: '#fff', hot: null, life: 0.4 });
+  if (G.kind === 'versus') net.send({ t: 'nade', k: id }); else Sfx.say('nade', { delay: 0.02, vol: 1.1 });
+}
+function nadeHud() {
+  const on = nadeOk(); if (hudCache.ndOn !== on) { hudCache.ndOn = on; body.classList.toggle('nades', on); } if (!on) return;
+  const n = G.nadeN, id = nadeId(); setTxt(D.nadeN, 'ndN', String(n)); if (hudCache.ndE !== !n) { hudCache.ndE = !n; D.nade.classList.toggle('out', !n); }
+  if (hudCache.ndId !== id) { hudCache.ndId = id; const c = D.nadeIc, q = c.getContext('2d'); q.clearRect(0, 0, c.width, c.height); drawNade(q, id, c.width / 2, c.height * 0.54, c.width * 0.3, 0.12); }
 }
 
 // ---- magazine / reload
@@ -1040,6 +1096,7 @@ function openSupply(e) {
   burst(e.x, e.y, e.z, 26, { kind: 'hex', speed: [3, 12], life: [0.4, 0.9], size: [0.15, 0.3], rgb: c, drag: 1.6 });
   G.rings.push({ x: e.x, y: e.y, z: e.z, r0: 0.4, r1: 7, t: 0, life: 0.5, rgb: c, w: 6 }); G.flash = Math.max(G.flash, 0.3); G.flashRGB = e.T.rgb;
   Sfx.lockOn(); Sfx.ui(1800); vib([15, 25, 30]);
+  if (G.nadeN < NADE_MAX) { G.nadeN++; addText(e.x, e.y + 1.6, e.z, '수류탄 +1', '#ffd91a', 24, 1.3); }
   if (k === 'heal') { G.hp = Math.min(100, G.hp + 30); alertText('체력 +30!', '#7dff2e'); }
   else if (k === 'limit') { if (G.odActive) { G.odT = Math.min(G.odMax, G.odT + 3); } else gainOd(60); alertText('한계 돌파 게이지 충전!', '#ff2050'); }
   else {
@@ -1253,6 +1310,7 @@ function update(dt) {
   updateTrigger(dt);
   updateMissiles(dt); updateOrbs(dt); updateDiscs(dt);
   G.recoil = damp(G.recoil, 0, 16, dt);
+  updateNades(dt);
   G.gunFlash = Math.max(0, G.gunFlash - dt * (['pulse', 'arc', 'slug'].includes(weapon().fx) ? 20 : 9));
   G.punch = damp(G.punch, 0, 11, dt); G.speed = Math.max(0, G.speed - dt * 4.5);
   if (G.mz) { G.mz.t += dt; if (G.mz.t >= G.mz.life) G.mz = null; }
@@ -1409,6 +1467,7 @@ function updateHud() {
     D.bossHp.style.width = Math.max(0, b.hp / b.maxHp * 100) + '%';
     D.bossShield.style.width = (b.maxShield ? Math.max(0, b.shield / b.maxShield * 100) : 0) + '%';
   }
+  nadeHud();
 }
 
 // ================================================================ rendering
@@ -1444,7 +1503,7 @@ function render(dt) {
   drawPillars();
   drawEnemyBeams();
   drawTracers();
-  drawMissiles(); drawOrbs(); drawDiscs();
+  drawMissiles(); drawOrbs(); drawDiscs(); nades.draw(G.realT);
   drawImpacts();
   if (clean) { ctx.restore(); issue.frame(G.realT); ctx.save(); ctx.translate(shx, shy); }        // a page of the comic: the picture and the effects, without markers and numbers
   drawTexts();
@@ -1472,7 +1531,7 @@ function render(dt) {
   if (weapon().scope && G.aimBlend > 0.02) drawScope();
 
   drawSpeedLines();
-  drawOwnBarrier(); drawRuleOver();
+  drawOwnBarrier(); drawRuleOver(); if (nadeOk() && G.rstate === 'fight') incoming.draw(G.realT);
   drawScreenFx();
   drawSfx();
   drawCut();
@@ -2631,12 +2690,12 @@ function personDamage(h, dmg, tx, ty, o = {}) {
       G.hits++; note('pass', { x: tx, y: ty }); boom(tx, ty - 40, '넘겼다!!', 64, { col: '#7dff2e', hot: '#fff', life: 0.8 }); Sfx.hit(true); net.send({ t: 'bomb', to: other() }); bombTo(other()); return;
     }
     if (R.id === 'head' && !h.head) { if (!(G.realT - (G.denyT ?? -9) < 0.5)) { G.denyT = G.realT; addText(wp.x, wp.y + 0.25, wp.z, '머리만!', '#ffd91a', 20, 0.6, 0.4); Sfx.shield(); } return; }
-    if (R.dmg) dmg = Math.round(dmg * R.dmg);
+    if (R.dmg && !o.nade) dmg = Math.round(dmg * R.dmg);
     if (R.heal && G.hp > 0) { G.hp = Math.min(G.maxHp, G.hp + dmg * R.heal); net.send({ t: 'hp', hp: G.hp }); if (!o.quiet) addText(wp.x, wp.y - 0.2, wp.z, '+' + Math.round(dmg * R.heal), '#7dff2e', 20, 0.8, 0.5); }
   }
-  G.hits++; if (h.head) G.heads++;
+  if (!o.nade) G.hits++; if (h.head) G.heads++;
   note(h.head ? 'head' : 'hit', h.p ? { x: h.p.cx, y: h.p.head.y + h.p.head.r * 1.3 } : { x: tx, y: ty });
-  medals.add('first'); medals.add('hit500'); if (h.head) { medals.add('head50'); if (h.p && h.p.head.r < Math.min(W, H) * 0.028) medals.add('far'); } if (!G.duel) medals.collect('guns9', G.rwid || G.weapon); if (G.combo >= 29) medals.add('streak30');
+  medals.add('first'); medals.add('hit500'); if (h.head) { medals.add('head50'); if (h.p && h.p.head.r < Math.min(W, H) * 0.028) medals.add('far'); } if (!G.duel && !o.nade) medals.collect('guns9', G.rwid || G.weapon); if (G.combo >= 29) medals.add('streak30');
   if (!o.quiet || Math.random() < 0.3) addCombo();
   gainOd((h.head ? 5 : 3) * (o.quiet ? 0.3 : 1));
   G.hitMarker = 0.14; G.hitCrit = h.head;
@@ -2757,7 +2816,7 @@ function resetCombat() {
     shake: 0, flash: 0, hurtFlash: 0, hitstop: 0, slowmo: 0, timeScale: 1, boss: null, ended: false, endAt: 0,
     persons: [], personLock: null, lockId: 0, menuOpen: false, syncT: 0, lastHit: null, rebootT: 0, overDone: false,
   });
-  G.bar = { active: false, t: 0, cd: 0 };
+  G.bar = { active: false, t: 0, cd: 0 }; G.nadeN = NADE_N; G.nadeCd = 0; nades.clear(); incoming.clear();
   if (G.odActive) { G.odActive = false; body.classList.remove('od'); D.od.classList.remove('active'); }
   stopWeaponLoops();
   for (const k in hudCache) delete hudCache[k];
@@ -2776,6 +2835,7 @@ function showPlayHud() {
   D.vsbar.classList.toggle('hidden', G.kind === 'pve');
   D.wins.classList.toggle('hidden', G.kind !== 'versus');
   if (G.kind !== 'pve') D.vbMeName.textContent = myName();
+  if (nadeOk()) Sfx.loadLines(['nade', 'dodge']);
 }
 function setModeClasses(kind) {
   body.classList.toggle('person', kind !== 'pve');
@@ -2821,7 +2881,7 @@ function beginSolo() {
   D.vbMeTag.textContent = '사수'; D.vbFoeTag.textContent = '표적'; D.vbRound.textContent = '표적 사격 · 60초';
   showPlayHud();
   showCard({ small: '원폰 모드', big: '표적 사격', sub: `${PV.soloTime}초 안에 최대 데미지를` });
-  setMission('표적을 화면에 담으세요');
+  setMission(G.pass ? '넘길 사람을 화면에 담으세요' : '주변을 넓게 비워주세요!', !G.pass);
   Sfx.stopMusic(); Sfx.startMusic(); Sfx.setIntensity(1);
   if (G.pass) beginPass();
 }
@@ -2857,7 +2917,7 @@ function beginRound(n) {
   showPlayHud();
   if (R) { showDraw(R, wpnOf(R.wid || G.weapon).kr, Sfx); D.vbRound.textContent = R.name; }
   else showCard({ small: final ? '최종 라운드' : '대결 시작!', big: `제${n}전`, sub: `VS  ${G.foe.name}` });
-  setMission('상대를 화면에 담으세요');
+  setMission(nadeOk() ? '주변을 넓게 비워주세요!' : '상대를 화면에 담으세요', nadeOk());
   Sfx.setIntensity(final ? 2 : 1);
 }
 function updateWins() {
@@ -3349,6 +3409,8 @@ function onNetData(m) {
     case 'd': onDuelMsg(m); break;
     case 'hit': if (!G.duel) onHitReceived(m); break;
     case 'hp': if (typeof m.hp === 'number') G.foe.hp = m.hp; break;
+    case 'nade': if (G.mode === 'play' && G.rstate === 'fight' && nadeOk()) incoming.add(m.k); break;
+    case 'ne': if (G.mode === 'play' && G.rstate === 'fight') incoming.end(!!m.hit); break;
     case 'blocked': blockedFx(); break;
     case 'st':
       if (typeof m.hp === 'number') G.foe.hp = m.hp;
@@ -3537,7 +3599,8 @@ async function begin(mode) {
   G.sim = false;
   if (G.duel) Sfx.loadVoice();
   gun.setKind(G.duel ? 'revolver' : G.weapon);
-  const motionAsk = (kind === 'pve' || G.duel) && isTouch ? requestMotion() : null;   // still inside the tap
+  // still inside the tap. Camera modes need it too: a thrown grenade has to stay where it landed while the thrower's phone moves
+  const motionAsk = isTouch && !G.pass ? requestMotion() : null;
   try { await startCamera(); }
   catch (e) {
     if (kind === 'pve' || G.hunt) G.sim = true;
@@ -3551,7 +3614,6 @@ async function begin(mode) {
     if (isTouch) setTimeout(() => { if (!G.gyroOn && G.kind === 'pve' && G.mode === 'play') alertText('자이로 OFF — 스틱/드래그로 시점 이동', '#ffb21a'); }, 4000);
   }
   else {
-    // weapon sway only; skip the extra iOS permission prompt in camera-vs-people modes
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission !== 'function') window.addEventListener('devicemotion', onMotion);
     G.gyroOn = true;
   }
@@ -3726,6 +3788,7 @@ D.gyro.addEventListener('click', async e => {
   if (!ok) alertText('자이로 권한이 거부됐어요 — 설정에서 동작 및 방향 접근 허용', '#ff3050');
 });
 press(D.barrier, activateBarrier);
+press(D.nade, throwNade);
 press(D.reload, () => { if (!startReload() && G.rl < 0) Sfx.ui(600); });
 
 // joystick
@@ -3798,6 +3861,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); activateOd(); }
   if (e.code === 'Escape' || e.code === 'KeyP') { (G.mode === 'paused' || G.menuOpen) ? resume() : pause(); }
   if (e.code === 'KeyQ') activateBarrier();
+  if (e.code === 'KeyG') throwNade();
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyF' || e.code === 'Enter') { input.fire = true; input.tap = tapTime(e); input.tapX = null; }
   if (e.code === 'ShiftLeft') G.aim = true;
@@ -3833,7 +3897,7 @@ toon.slow = () => { syncToon(); alertText('느려져서 만화 화면을 껐어�
 toon.set(localStorage.getItem('yg-toon') !== '0'); syncToon();
 $('#btnToon').addEventListener('click', flipToon);
 $('#pToon').addEventListener('click', flipToon);
-$('#btnGuide').addEventListener('click', () => { drawArmPics();  Sfx.init(); Sfx.ui(1200); D.guide.classList.remove('hidden'); D.guide.querySelector('.s-body').scrollTop = 0; });
+$('#btnGuide').addEventListener('click', () => { drawArmPics(); nadeList();  Sfx.init(); Sfx.ui(1200); D.guide.classList.remove('hidden'); D.guide.querySelector('.s-body').scrollTop = 0; });
 $('#gClose').addEventListener('click', () => { Sfx.ui(800); D.guide.classList.add('hidden'); });
 D.sound.addEventListener('click', () => { Sfx.init(); Sfx.setMuted(!Sfx.muted); syncSoundLabels(); Sfx.ui(1200); });
 function setWeapon(w) {
@@ -3861,6 +3925,14 @@ function drawHero() {
   c.classList.remove('in'); void c.offsetWidth; c.classList.add('in');
 }
 let armPics = 0;
+// guide: the nine grenades, drawn once
+function nadeList() {
+  const l = $('#nadeList'); if (l.firstChild) return;
+  for (const id of WPN_IDS) {
+    const li = document.createElement('li'), c = document.createElement('canvas'), d = document.createElement('div'), S = nadeOf(id); c.width = c.height = 138; drawNade(c.getContext('2d'), id, 69, 74, 42, 0.12);
+    d.innerHTML = `<b>${S.kr}</b> <small>${WPN[id].kr}</small><p>${S.tip}</p>`; li.append(c, d); l.append(li);
+  }
+}
 function drawArmPics() {
   if (armPics || !gun.portrait) return;
   armPics = 1;
@@ -4024,5 +4096,5 @@ $('#paGot').addEventListener('click', passGot);
 // debug hook for automated checks
 window.__party = party; window.__turret = turret;
 window.__G = G;
-window.__view = view;
+window.__view = view; window.__nades = nades; window.__incoming = incoming;
 window.__duel = { get s() { return DU; }, get h() { return HU; }, get o() { return outlaw; }, D: DUEL, ori };

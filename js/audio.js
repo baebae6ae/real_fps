@@ -377,6 +377,22 @@ export const Sfx = {
     for (let i = 0; i < 6; i++) tone('sine', 1800 + Math.random() * 2600, 900, 0.3 + Math.random() * 0.3, 0.07, sfx, T() + i * 0.03);
     tone('sine', 300, 40, 0.5, 0.5);
   },
+  // grenades: pin and lever, the clatter on the floor, and one bang for every kind
+  nadePin() { if (ok()) { const t = T(); noise(0.03, 0.6, 'bandpass', 5200, 3800, 3); tone('triangle', 3100, 2900, 0.16, 0.12); tone('square', 1500, 700, 0.03, 0.12, sfx, t + 0.05); noise(0.26, 0.4, 'bandpass', 500, 2400, 1.3, sfx, t + 0.08); } },
+  nadeLand() { if (ok()) for (const [d, k] of [[0, 1], [0.11, 0.6], [0.18, 0.35]]) { const t = T() + d; tone('triangle', 720, 380, 0.05, 0.3 * k, sfx, t); noise(0.03, 0.4 * k, 'bandpass', 2600, 1500, 2, sfx, t); } },
+  nadePop(k = 1) { if (ok()) { noise(0.14 + 0.12 * k, 0.7, 'lowpass', 4200 + Math.random() * 1800, 160, 0.7); tone('sine', 190 + Math.random() * 60, 42, 0.14, 0.6 * k); noise(0.03, 0.5, 'highpass', 6500, 3000); } },
+  nade(id) {
+    if (!ok()) return; const t = T();
+    if (id === 'sniper') { noise(0.05, 0.9, 'highpass', 7000, 2500, 0.7); tone('sine', 230, 34, 0.35, 0.9); for (const f of [2093, 3136, 4186]) tone('triangle', f, f * 0.99, 0.8, 0.1); noise(0.5, 0.4, 'highpass', 9000, 3500, 0.8, sfx, t + 0.03); }
+    else if (id === 'rail') { noise(0.06, 1, 'highpass', 5000, 1500, 0.6); noise(1.1, 0.9, 'lowpass', 5200, 60, 0.5, sfx, t + 0.02); tone('sawtooth', 1900, 45, 0.4, 0.22); tone('sine', 110, 24, 1, 0.9, sfx, t + 0.04); this.crackle(0.6); }
+    else if (id === 'shotgun') { this.nadePop(1.2); tone('sine', 130, 30, 0.4, 0.7); }
+    else if (id === 'arc') { noise(0.08, 0.8, 'highpass', 6000, 2200, 0.7); tone('sawtooth', 120, 96, 1.3, 0.2); tone('square', 241, 190, 1.3, 0.08); for (let i = 0; i < 5; i++) noise(0.05, 0.4, 'highpass', 6500, 3000, 1, sfx, t + i * 0.24 + Math.random() * 0.1); this.crackle(1.2); }
+    else if (id === 'swarm') { this.explode(0.8); tone('sawtooth', 900, 120, 0.25, 0.14); }
+    else if (id === 'gatling') { this.nadePop(0.7); tone('square', 1300, 2600, 0.5, 0.05); }
+    else if (id === 'gravity') { this.well(0.5); noise(0.5, 0.9, 'lowpass', 1800, 40, 0.7, sfx, t + 0.42); tone('sine', 90, 22, 0.8, 1, sfx, t + 0.42); }
+    else if (id === 'disc') { this.discThrow(); noise(0.8, 0.35, 'bandpass', 2600, 4200, 5); tone('sawtooth', 420, 620, 0.42, 0.12); tone('sawtooth', 640, 400, 0.4, 0.12, sfx, t + 0.42); }
+    else { this.explode(1); noise(0.05, 0.8, 'highpass', 5000, 2000); }
+  },
   explode(big = 1) {
     if (!ok()) return;
     noise(0.6 + 0.8 * big, 0.8, 'lowpass', 3200, 50, 0.6);
