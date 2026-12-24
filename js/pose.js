@@ -1,6 +1,6 @@
 // Human body recognition on the live camera feed (runs fully on-device; the method is in people.js).
 // Runs in a worker where the browser allows it; otherwise on the page itself, less often.
-const url = p => new URL(p, import.meta.url).href;
+const url = p => new URL(p, import.meta.url).href, own = p => url(p) + new URL(import.meta.url).search;
 const FILES = { bundle: url('../lib/mediapipe/vision_bundle.mjs'), wasm: url('../lib/mediapipe/wasm'), find: url('../lib/models/efficientdet_lite0.tflite'), tf: url('../lib/tf/tf.min.mjs'), tfWasm: url('../lib/tf/'), move: url('../lib/models/movenet-lightning.json') };
 let worker = null, people = null, loading = null, lastVideoTime = -1, lastRun = 0, gap = 40, busy = 0, small = true;
 let state = { t: 0, poses: [], vw: 0, vh: 0 };
@@ -11,7 +11,7 @@ function loadWorker() {
     let gl = null; try { gl = new OffscreenCanvas(1, 1).getContext('webgl2'); } catch (e) { /* 2d only */ }
     if (!gl) return no(new Error('no webgl2 in workers'));
     const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
-    const w = new Worker(url('./pose-worker.js')), fail = e => { clearTimeout(tm); w.terminate(); if (worker === w) { worker = null; busy = 0; loading = null; loadPose(true).catch(() => {}); } no(e); };
+    const w = new Worker(own('./pose-worker.js')), fail = e => { clearTimeout(tm); w.terminate(); if (worker === w) { worker = null; busy = 0; loading = null; loadPose(true).catch(() => {}); } no(e); };
     const tm = setTimeout(() => fail(new Error('worker timeout')), 25000);
     w.onerror = e => { e.preventDefault(); fail(new Error(e.message || 'worker error')); };
     w.onmessage = ({ data: m }) => {
@@ -20,7 +20,7 @@ function loadWorker() {
       else if (m.done) { busy = 0; gap = Math.min(160, Math.max(40, m.cost * 1.2)); }
       else { if (m.poses) state = { t: m.t, poses: m.poses, vw: size[0], vh: size[1] }; else if (m.boxes) state = { t: m.t, poses: [], boxes: m.boxes, vw: size[0], vh: size[1] }; }
     };
-    w.postMessage({ init: { ...FILES, people: url('./people.js') } });
+    w.postMessage({ init: { ...FILES, people: own('./people.js') } });
   });
 }
 async function loadHere() {

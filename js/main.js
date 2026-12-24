@@ -3915,7 +3915,7 @@ function setWeapon(w) {
 }
 // cover art: the selected weapon big, small inked pictures of all of them on the cards and in the guide.
 // The factory colours are ready-made files (img/guns, drawn by gun.portrait); only a paint job is drawn here
-const heroPics = {}, gunPic = f => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `img/guns/${f}.webp`; });
+const heroPics = {}, gunPic = f => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = gunFile(f); }), gunFile = f => `img/guns/${f}.webp?v=${window.__v.guns}`;
 let painted = !!medals.apply().id && !!gun.portrait;
 const heroPic = async id => heroPics[id] ||= (!painted && await gunPic(id + '-big')) || (gun.portrait ? gun.portrait(id, 1000, 620, { yaw: 0.5, pitch: 0.16 }) : null);
 async function drawHero() {
@@ -3925,7 +3925,7 @@ async function drawHero() {
   c.classList.remove('in'); void c.offsetWidth; c.classList.add('in');
 }
 function drawArmPics() {
-  for (const id of WPN_IDS) { const url = painted ? gun.portrait(id, 420, 150, { yaw: 0, pitch: 0.05 }).toDataURL() : `img/guns/${id}.webp`; document.querySelectorAll(`img.gun-pic[data-gun="${id}"]`).forEach(i => { i.src = url; }); }
+  for (const id of WPN_IDS) { const url = painted ? gun.portrait(id, 420, 150, { yaw: 0, pitch: 0.05 }).toDataURL() : gunFile(id); document.querySelectorAll(`img.gun-pic[data-gun="${id}"]`).forEach(i => { i.src = url; }); }
 }
 // guide: the nine grenades, drawn once
 function nadeList() {

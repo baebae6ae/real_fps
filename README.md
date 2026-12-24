@@ -181,6 +181,8 @@ js/turret.js          멈춰! 포탑 (움직임 판정, 포탑 그림)
 js/issue.js           오늘의 만화책 (장면 모으기, 만화 한 쪽 만들기)
 js/medals.js          메달과 총 도색
 js/qr.js              방 QR 코드 만들기
+tools/stamp.py        배포 전에 반드시 실행. 파일 주소에 지문(?v=…)을 붙여서, 전에 들어왔던 폰도 바뀐 파일을 바로 새로 받게 함
+version.txt           지금 사이트의 버전 (stamp.py가 씀). 옛 화면을 들고 있는 폰은 이걸 보고 스스로 새로 고침
 lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, three.js r170, TensorFlow.js 4.22.0(core·converter·wasm을 `lib/tf/tf.min.mjs` 하나로 묶음), 몸 읽기 모델(MoveNet Lightning), 사람 찾기 모델(EfficientDet-Lite0)
 ```
 
