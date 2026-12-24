@@ -325,7 +325,6 @@ export const Sfx = {
   crackle(d = 0.3) { if (ok()) for (let i = 0; i < 7; i++) { const t = T() + Math.random() * d; tone('square', 1400 + Math.random() * 2600, 260, 0.035, 0.07, sfx, t); noise(0.025, 0.3, 'highpass', 6000, 3500, 1, sfx, t); } },
   riser(d = 0.28) { if (ok()) { tone('sawtooth', 110, 1500, d, 0.12, sfx, T(), d * 0.6); tone('sine', 300, 3200, d, 0.08, sfx, T(), d * 0.6); } },
   pip(i) { if (ok()) { tone('sine', 520 * 2 ** (i / 6), 520 * 2 ** (i / 6), 0.09, 0.14); tone('square', 1040 * 2 ** (i / 6), 1040 * 2 ** (i / 6), 0.03, 0.05); } },
-  ram(i) { if (ok()) { tone('sine', 190 + i * 14, 70, 0.08, 0.5); noise(0.035, 0.55, 'bandpass', 2600, 1300, 1.5); tone('square', 900 + i * 130, 900 + i * 130, 0.03, 0.07, sfx, T() + 0.03); } },
   // sounds that belong to one gun only
   gas() { if (ok()) { noise(0.03, 0.6, 'highpass', 4500, 3000, 1); noise(0.7, 0.55, 'bandpass', 7000, 1400, 0.6, sfx, T() + 0.015); tone('triangle', 1500, 1420, 0.5, 0.09, sfx, T() + 0.02); } },          // sniper breech opens
   slot() { if (ok()) { noise(0.09, 0.35, 'bandpass', 900, 2400, 1.8); tone('sine', 420, 160, 0.09, 0.5, sfx, T() + 0.06); tone('triangle', 1960, 1960, 0.28, 0.1, sfx, T() + 0.07); } },                 // long cell laid in
@@ -338,7 +337,7 @@ export const Sfx = {
   screw(i = 0) { if (ok()) for (let k = 0; k < 5; k++) { noise(0.016, 0.42, 'bandpass', 2500 + i * 500 + k * 120, 1700, 2.6, sfx, T() + k * 0.019); tone('square', 820 + i * 220 + k * 45, 700 + i * 220, 0.014, 0.07, sfx, T() + k * 0.019); } },
   ignite() { if (ok()) { tone('sawtooth', 60, 60, 0.6, 0.24); tone('square', 120, 118, 0.5, 0.1); noise(0.12, 0.8, 'highpass', 3800, 2200, 0.8); tone('sine', 3600, 900, 0.2, 0.14); } },                      // the tube catches
   rails() { if (ok()) { tone('sine', 150, 40, 0.3, 0.95); noise(0.05, 0.9, 'bandpass', 3200, 1200, 1); tone('square', 3000, 180, 0.14, 0.2); tone('sine', 700, 2800, 0.35, 0.1, sfx, T() + 0.06); for (let i = 0; i < 5; i++) noise(0.025, 0.5, 'highpass', 6500, 3000, 1, sfx, T() + 0.05 + i * 0.05); } },                      // rails clamp shut, full of current
-  pops() { if (ok()) for (let i = 0; i < 6; i++) { const t = T() + i * 0.035; tone('sine', 520 - i * 30, 1300 - i * 60, 0.05, 0.3, sfx, t); noise(0.05, 0.3, 'bandpass', 2600, 900, 1, sfx, t); } },
+  tubeOff() { if (ok()) { noise(0.5, 0.75, 'bandpass', 900, 3400, 0.8); noise(0.35, 0.5, 'highpass', 5200, 2200, 0.7); tone('sawtooth', 160, 620, 0.3, 0.22); tone('sine', 110, 50, 0.18, 0.7); } },
   podShut() { if (ok()) { tone('sine', 125, 36, 0.4, 1); noise(0.08, 1, 'lowpass', 3200, 500, 0.8); tone('square', 210, 80, 0.12, 0.35); tone('square', 1568, 1568, 0.06, 0.1, sfx, T() + 0.14); tone('square', 2093, 2093, 0.1, 0.1, sfx, T() + 0.22); } },
   belt(d) { if (ok()) for (let t = 0, k = 0.075; t < d; t += k, k = Math.max(0.026, k * 0.92)) { noise(0.02, 0.45, 'bandpass', 3000 + Math.random() * 1500, 1800, 2, sfx, T() + t); tone('triangle', 2500 + Math.random() * 700, 2200, 0.03, 0.09, sfx, T() + t); } },
   lid() { if (ok()) { tone('sine', 170, 55, 0.2, 0.9); noise(0.05, 1, 'bandpass', 1300, 500, 0.9); tone('square', 420, 150, 0.09, 0.32); tone('triangle', 930, 900, 0.3, 0.12, sfx, T() + 0.01); } },

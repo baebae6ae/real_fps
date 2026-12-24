@@ -989,7 +989,7 @@ const CUES = {
   gatling: [[0.04, () => Sfx.servo(true)], [0.22, () => Sfx.belt(0.28)], [0.42, () => Sfx.whoosh(0.7)], [0.5, () => { Sfx.motor(0.8); Sfx.belt(0.76); vib([6, 40, 6, 34, 6, 28, 6, 22, 6, 16, 6, 12, 6, 8, 6]); }]],
   gravity: [[0.03, () => Sfx.servo(true)], [0.2, () => Sfx.hum(0.62)], [0.6, () => { Sfx.crackle(0.3); Sfx.riser(0.3); vib([8, 24, 12, 18, 18]); }]],
   disc: [[0.17, () => { Sfx.whoosh(1); Sfx.discThrow(); }], [0.45, () => Sfx.clank(1)], [0.475, () => { Sfx.cord(false); vib(14); }], [0.52, () => { boom(W * 0.3, H * 0.68, '푸드득…', 24, { col: '#c9c9d6' }); G.shake = Math.max(G.shake, 4); }], [0.63, () => Sfx.clank(0)], [0.715, () => Sfx.cord(true)]],
-  swarm: [[0.05, () => Sfx.servo(true)], [0.24, () => Sfx.whoosh(0.8)], ...[0, 1, 2, 3, 4, 5].map(i => [0.475 + i * 0.024, () => { Sfx.ram(i); vib(7); G.shake = Math.max(G.shake, 3); }]), [0.63, () => Sfx.whoosh(0.6)], [0.75, () => Sfx.servo(false)]],
+  swarm: [[0.07, () => { Sfx.clank(1); Sfx.servo(true); }], [0.24, () => Sfx.whoosh(0.8)], [0.41, () => Sfx.whoosh(0.5)], ...[0, 1, 2, 3, 4, 5].map(i => [0.53 + i * 0.036, () => { Sfx.pip(i); vib(5); }]), [0.74, () => Sfx.whoosh(0.7)]],
 };
 // the three big beats (old one out, new one in, ready): each gun has its own sound and its own lettering
 const BEATS = {
@@ -1001,7 +1001,7 @@ const BEATS = {
   gatling: { out: ['clank', '덜컥!', 32], in: 'lid', rack: ['rack', '위이잉!!', 56] },
   gravity: { out: ['steam', '퓨우…', 32], in: 'gulp', rack: ['cage', '우우웅!!', 54] },
   disc: { out: ['clank', '휙!', 34], in: 'blade', rack: ['rev', '부아앙!!', 58] },
-  swarm: { out: ['pops', '퐁퐁퐁!', 34], in: 'clank', rack: ['podShut', '콰앙!!', 58] },
+  swarm: { out: ['tubeOff', '푸슈웅!', 40], in: 'clank', rack: ['podShut', '삐빅!!', 58] },
 };
 BEATS.revolver = BEATS.rifle;
 function updateReload(dt) {

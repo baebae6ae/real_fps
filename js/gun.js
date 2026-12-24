@@ -899,136 +899,115 @@ function buildArc(M, T) {
   };
 }
 
-// MX-6 "SWARM": six-tube micro-missile pod on a compact carbine frame; empty tubes go dark
+// MX-6 "SWARM": shoulder-fired missile launcher. A round throw-away tube with an exhaust bell lies in a cradle; six missile
+// noses look out of the front. To reload, the whole empty tube flies off and a fresh one is dropped in
 function buildSwarm(M, T) {
   const g = new THREE.Group();
-  const W = 0.06;
-  mesh(prism([[0.02, -0.058], [0.02, 0.02], [0.05, 0.036], [0.46, 0.036], [0.46, -0.03], [0.36, -0.042], [0.34, -0.058], [0.1, -0.058], [0.06, -0.058]], W, 0.006), M.dark, g);
-  const P0 = 0.36, P1 = 0.74, PU = (P0 + P1) / 2, PV = 0.075, PW = 0.114, PH = 0.078;
-  const pod = part(g);                                          // breaks open at the front hinge to reload
-  mesh(boxAt(PW, PH, P1 - P0, 0, PV, PU), M.olive, pod);
-  mesh(prism([[P0 + 0.02, PV + PH / 2], [P1 - 0.04, PV + PH / 2], [P1 - 0.06, PV + PH / 2 + 0.012], [P0 + 0.05, PV + PH / 2 + 0.014]], PW - 0.02, 0.004), M.sand, pod);
-  for (const sx of [-1, 1]) mesh(boxAt(0.006, PH * 0.78, (P1 - P0) * 0.78, sx * (PW / 2 + 0.003), PV, PU - 0.02), M.sand, pod);
-  for (const u of [0.43, 0.6]) mesh(boxAt(PW + 0.008, PH + 0.008, 0.016, 0, PV, u), M.dark, pod);
-  mesh(boxAt(PW + 0.01, PH + 0.01, 0.012, 0, PV, P1 + 0.006), M.dark, pod);
-  mesh(boxAt(PW, PH, 0.012, 0, PV, P0 - 0.004), M.black, pod);
-  for (let i = 0; i < 4; i++) mesh(boxAt(PW - 0.01, 0.004, 0.014, 0, PV - PH / 2 + 0.014 + i * 0.017, P0 - 0.012), M.dark, pod);
-  // tubes: holes, glowing rims, missile noses (hidden as they fire)
+  const R0 = 0.06, TV = 0.085, PU = 0.4, HX = -(R0 + 0.042), HU = 0.18, TOP = TV + R0;     // tube radius, height of its axis, its middle, the carrying handle
+  const spots = Array.from({ length: 6 }, (_, i) => [Math.sin(i * PI / 3) * 0.036, Math.cos(i * PI / 3) * 0.036]);
+  // one tube around its own middle, forward = -z
+  const shape = p => {
+    mesh(cylAt(R0, R0, 0.58, 0, 0, 0.03, 28), M.olive, p);
+    mesh(cylAt(R0 + 0.009, R0 + 0.009, 0.034, 0, 0, 0.305, 28), M.dark, p); mesh(cylAt(R0 + 0.004, R0 + 0.004, 0.012, 0, 0, 0.276, 28), M.orange, p);
+    mesh(cylAt(R0 + 0.003, R0 + 0.003, 0.03, 0, 0, 0.245, 28), M.sand, p); mesh(cylAt(R0 - 0.004, R0 - 0.004, 0.004, 0, 0, 0.3225, 28), M.black, p);
+    mesh(cylAt(R0 + 0.005, R0 + 0.005, 0.02, 0, 0, -0.262, 28), M.dark, p); mesh(cylAt(R0 + 0.003, R0 + 0.003, 0.022, 0, 0, -0.232, 28), M.sand, p);
+    mesh(cylAt(0.09, 0.046, 0.085, 0, 0, -0.312, 28), M.mid, p); mesh(cylAt(0.094, 0.092, 0.01, 0, 0, -0.355, 28), M.dark, p); mesh(cylAt(0.078, 0.078, 0.004, 0, 0, -0.3595, 28), M.black, p); mesh(cylAt(0.04, 0.04, 0.004, 0, 0, -0.3615, 20), M.orange, p);
+    mesh(boxAt(0.016, 0.06, 0.24, -R0 + 0.006, 0, -0.07), M.sand, p);
+    for (const d of [-0.045, 0.045]) mesh(boxAt(0.05, 0.014, 0.014, HX / 2 - 0.03, 0, HU + d), M.dark, p);
+    mesh(cylAt(0.012, 0.012, 0.12, HX, 0, HU, 14), M.black, p);
+  };
+  const nose = (p, [x, y]) => { mesh(cylAt(0.0142, 0.0142, 0.03, x, y, 0.332, 16), M.white, p); mesh(cylAt(0.0142, 0.0095, 0.02, x, y, 0.357, 16), M.red, p); mesh(cylAt(0.0095, 0.002, 0.018, x, y, 0.376, 16), M.red, p); };
+  const pod = part(g); pod.position.set(0, TV, -PU); shape(pod);
   const tubes = [], noses = [], rims = [];
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
-    const x = (c - 1) * 0.036, v = PV + (r ? -0.019 : 0.019), u = P1 + 0.0125;
-    tubes.push(new THREE.Vector3(x, v, -u - 0.01));
-    const h = new THREE.CylinderGeometry(0.0152, 0.0152, 0.004, 18); h.rotateX(PI / 2); h.translate(x, v, -u); mesh(h, M.black, pod);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0158, 0.0019, 4, 18).translate(x, v, -u - 0.001), M.port.clone());
-    rim.userData.keep = true; rim.userData.glow = true; pod.add(rim); rims.push(rim);
-    const nose = new THREE.Group(); nose.userData.keep = true; pod.add(nose);
-    const cone = new THREE.ConeGeometry(0.0105, 0.03, 14); cone.rotateX(-PI / 2); cone.translate(x, v, -(P1 + 0.002));
-    mesh(cone, M.white, nose);
-    const band = new THREE.CylinderGeometry(0.0108, 0.0108, 0.004, 14); band.rotateX(PI / 2); band.translate(x, v, -(P1 - 0.008)); mesh(band, M.orange, nose);
-    noses.push(nose);
+  for (const q of spots) {
+    tubes.push(new THREE.Vector3(q[0], TV + q[1], -(PU + 0.33)));
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0168, 0.0022, 5, 20).translate(q[0], q[1], -0.3255), M.port.clone()); rim.userData.keep = true; rim.userData.glow = true; pod.add(rim); rims.push(rim);
+    const n = part(pod); nose(n, q); noses.push(n);
   }
-  // breech: six holes at the back, and the missiles that slide into them
-  const slugs = [], breech = [];
-  tubes.forEach((t, i) => {
-    const z = -(P0 - 0.0205);
-    const h = new THREE.CylinderGeometry(0.0145, 0.0145, 0.004, 18); h.rotateX(PI / 2); h.translate(t.x, t.y, z); mesh(h, M.black, pod);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0018, 4, 18).translate(t.x, t.y, z + 0.002), M.port.clone());
-    rim.userData.keep = true; rim.userData.glow = true; pod.add(rim); breech.push(rim);
-    const m = part(pod); m.visible = false; slugs.push(m);
-    const c = new THREE.CylinderGeometry(0.0115, 0.0115, 0.09, 14); c.rotateX(PI / 2); c.translate(t.x, t.y, z); mesh(c, M.white, m);
-    const n = new THREE.ConeGeometry(0.0115, 0.032, 14); n.rotateX(-PI / 2); n.translate(t.x, t.y, z - 0.061); mesh(n, M.orange, m);
-    const e = new THREE.CylinderGeometry(0.0085, 0.0085, 0.004, 14); e.rotateX(PI / 2); e.translate(t.x, t.y, z + 0.047); mesh(e, M.glowHot, m);
-    for (let q = 0; q < 4; q++) { const f = new THREE.BoxGeometry(0.002, 0.012, 0.022); f.translate(0, 0.015, 0); f.rotateZ(q * PI / 2 + PI / 4); f.translate(t.x, t.y, z + 0.034); mesh(f, M.dark, m); }
-  });
-  // carrier frame: brings all six missiles at once
-  const held = part(new THREE.Group()); for (const y of [-1, 1]) mesh(boxAt(PW - 0.004, 0.007, 0.012, 0, y * (PH / 2 - 0.004), -0.054), M.orange, held); mesh(boxAt(0.012, PH - 0.004, 0.012, 0, 0, -0.054), M.dark, held); mesh(boxAt(0.03, 0.022, 0.03, 0, 0, -0.072), M.orange, held);
-  for (const x of [-1, 1]) mesh(boxAt(0.005, PH - 0.01, 0.06, x * (PW / 2 - 0.004), 0, -0.024), M.sand, held);
-  // seeker sensor on the camera side
-  mesh(boxAt(0.016, 0.032, 0.06, -PW / 2 - 0.014, PV + 0.005, 0.52), M.dark, pod);
-  const lens = new THREE.CircleGeometry(0.009, 16); lens.translate(0, 0, 0); const lm = mesh(lens, M.glow, pod);
-  lm.position.set(-PW / 2 - 0.014, PV + 0.005, -0.551);
-  // forend under the pod
-  mesh(prism([[0.46, 0.03], [0.72, 0.03], [0.72, -0.018], [0.48, -0.018]], 0.05, 0.006), M.dark, g);
-  for (let i = 0; i < 6; i++) mesh(boxAt(0.054, 0.004, 0.012, 0, -0.019, 0.5 + i * 0.035), M.black, g);
-  const grip = gripAt(g, M, 0.28, 0.3);
-  const mag = cellMag(g, M, 0.4, -0.04, M.olive);
-  mesh(prism([[-0.03, -0.12], [0.03, -0.12], [0.05, 0.02], [-0.03, 0.016]], W, 0.006), M.black, g);
-  mesh(prism([[-0.03, 0.0], [0.12, 0.004], [0.12, 0.03], [-0.02, 0.032]], 0.046, 0.005), M.sand, g);
-  const hs = holoSight(pod, M, 0.4, PV + PH / 2 + 0.006, M.sand);
-  decal(T.swA, 0.22, 0.05, -PW / 2 - 0.0065, PV + 0.004, 0.58, -1, pod);
-  decal(T.hazard, 0.16, 0.01, -PW / 2 - 0.0065, PV - 0.03, 0.58, -1, pod);
-  rearScreen(g, M, 0.05, 0.03, -0.7);
+  mesh(cylAt(0.012, 0.012, 0.006, 0, 0, 0.326, 16), M.glow, pod);                                                    // the seeker's eye
+  decal(T.swA, 0.21, 0.0525, -R0 - 0.0026, 0.002, -0.07, -1, pod);
+  // the fresh tube in the left hand, held by its handle
+  const held = part(new THREE.Group()), fresh = new THREE.Group(); fresh.position.set(-HX, 0, HU); held.add(fresh); shape(fresh); for (const q of spots) nose(fresh, q);
+  // cradle, grip stock, shoulder rest
+  const band = up => new THREE.TorusGeometry(R0 + 0.007, 0.0065, 6, 22, PI).rotateZ(up ? 0 : PI).scale(1, 1, 2.4), RU = [0.17, 0.485];
+  for (const u of RU) mesh(band(false).translate(0, TV, -u), M.black, g);
+  mesh(prism([[0.13, 0.03], [0.53, 0.03], [0.5, -0.012], [0.38, -0.044], [0.21, -0.044], [0.17, -0.01]], 0.05, 0.006), M.dark, g);
+  mesh(boxAt(0.053, 0.012, 0.16, 0, 0.004, 0.32), M.orange, g);
+  mesh(prism([[0.03, 0.034], [0.15, 0.034], [0.15, 0.008], [0.12, 0.012], [0.09, 0.004], [0.06, -0.016], [0.03, -0.034]], 0.062, 0.006), M.black, g);
+  mesh(boxAt(0.016, 0.022, 0.35, R0 + 0.013, TV, 0.327), M.dark, g);
+  const grip = gripAt(g, M, 0.27, 0.3);
+  // battery and coolant bottle in front of the trigger
+  const mag = part(g); mag.position.set(0, -0.032, -0.425); mag.rotation.x = -0.5;
+  mesh(cylAt(0.021, 0.021, 0.07, 0, -0.012, 0.01, 18), M.mid, mag); mesh(cylAt(0.0225, 0.0225, 0.018, 0, -0.012, 0.012, 18), M.cell, mag); mesh(cylAt(0.024, 0.02, 0.014, 0, -0.012, 0.048, 18), M.orange, mag);
+  // upper half of the clamps with the sight: swings open to the right
+  const lid = part(g); for (const u of RU) { mesh(band(true).translate(0, TV, -u), M.black, lid); mesh(boxAt(0.014, 0.026, 0.034, -R0 - 0.011, TV + 0.004, u), M.orange, lid); }
+  mesh(boxAt(0.034, 0.014, 0.35, 0, TOP + 0.012, 0.327), M.dark, lid);
+  const hs = holoSight(lid, M, 0.47, TOP + 0.016, M.sand); rearScreen(lid, M, TOP + 0.026, 0.41, -0.7);
   return {
     group: g, muzzle: tubes[0].clone(), tubes, noses, rims,
-    grip, fore: { pos: new THREE.Vector3(0, 0.006, -0.6) }, ...hs,
+    grip, fore: { pos: new THREE.Vector3(HX, TV, -(PU + HU) + 0.03) }, ...hs,
     hip: HIP(0.25, -0.33, -0.62), hipLand: HIP(0.34, -0.26, -0.62), hipRot: [0.24, 0.2, 0.09],
-    adsDepth: 0.44, ads: 'sight', mag, magDepth: 0.085, shadowR: 0.6,
+    adsDepth: 0.4, ads: 'sight', mag, magDepth: 0.05, shadowR: 0.6,
     glow: [1, 0.55, 0.2], kick: [0.04, 0.1], flashI: 2.5, muzS: 1.1, title: 'MX-6 · SWARM',
-    parts: [pod, ...noses, ...slugs], held, focus: new THREE.Vector3(0, 0.05, -0.36), imp: [1.1, 2.6, 1.8], word: '쑤욱!', lockTxt: 'SIX PACK',
-    rlT: { eject: 0.13, fetch: 0.22, seat: 0.47, rack: 0.8, ready: 0.92 },
-    LOAD: i => 0.475 + i * 0.024,
-    // the pod breaks open over the shoulder, spits out six cans, and a whole six-pack is rammed in with the heel of the hand
+    parts: [pod, lid, ...noses], held, focus: new THREE.Vector3(0, TV, -0.4), imp: [1.1, 2.6, 1.8], word: '철컹!', lockTxt: 'NEW TUBE',
+    rlT: { eject: 0.14, fetch: 0.22, seat: 0.47, rack: 0.8, ready: 0.92 },
+    LOAD: i => 0.53 + i * 0.036,
+    // the clamps spring open, the empty tube shoots away on its last gas, a fresh tube is dropped into the cradle, the six
+    // seekers wake up one after another, and a slap closes the clamps
     rl: {
-      gun: [[0], [0.12, -0.12, -0.08, -0.06, 0.12, -0.14, 0.14], [0.4, -0.12, -0.08, -0.07, 0.12, -0.14, 0.12], [0.66, -0.12, -0.07, -0.07, 0.14, -0.12, 0.1], [0.8, -0.09, 0.0, 0, 0.14, -0.1, 0, 1], [1]],
-      hand: [[0], [0.05], [0.2, -0.2, -0.3, -0.3, 0, 0, -0.5], [0.68, -0.05, 0.05, -0.2], [0.75, -0.06, 0.2, -0.3, 0, 0, -1.5], [0.8, -0.03, 0.13, -0.42, 0, 0, -1.6, 1], [0.86, -0.06, 0.13, -0.42, 0, 0, -1.4], [0.98]],
+      gun: [[0], [0.12, -0.1, 0.0, -0.1, 0.1, 0.12, 0.2], [0.4, -0.1, -0.02, -0.1, 0.06, 0.12, 0.16], [0.7, -0.1, 0.0, -0.08, 0.1, 0.16, 0.12], [0.8, -0.07, 0.0, 0, 0.08, 0.08, 0.02, 1], [1]],
+      hand: [[0], [0.05], [0.2, -0.34, -0.36, -0.36, 0.3, 0, -0.5], [0.4, HX - 0.03, TV + 0.17, -(PU + HU) + 0.06, 0.1, 0, 0.12], [0.47, HX, TV, -(PU + HU) + 0.03, 0, 0, 0, 1], [0.66, HX, TV, -(PU + HU) + 0.03], [0.74, -0.17, TOP + 0.13, -0.32, 0, 0, -0.9], [0.8, -0.035, TOP + 0.03, -0.3, 0, 0, -1.5, 1], [0.86, -0.05, TOP + 0.05, -0.3, 0, 0, -1.4], [0.98]],
     },
     reload(p, R) {
-      const o = easeOut(clamp((p - 0.05) / 0.07, 0, 1)) * (1 - easeIn(clamp((p - RL.rack + 0.07) / 0.07, 0, 1)));
-      hinge(pod, 0.036, -0.72, -0.6 * o); pod.position.y -= 0.004 * R.rk; R.rx -= 0.06 * R.rk;
-      // the pack rides in the frame of the open pod: swings in from the left, lines up, slams home
-      const k = 1 - easeOut(clamp((p - 0.2) / 0.19, 0, 1)), d = p < 0.41 ? 0.17 : lerp(0.17, 0.045, easeIn(clamp((p - 0.41) / 0.06, 0, 1))), off = [-0.2 * k, -0.24 * k, d + 0.1 * k], on = p > 0.2 && p < 0.66;
-      let ram = 0; slugs.forEach((m, i) => { const t = easeIn(clamp((p - this.LOAD(i) + 0.02) / 0.02, 0, 1)); m.visible = p > 0.2 && p < this.LOAD(i) + 0.03 && o > 0.02; m.position.set(off[0], off[1], lerp(off[2] + 0.045, 0, t)); ram += spike(p, this.LOAD(i), 0.01); });
-      if (on) {
-        pod.updateMatrix(); const back = smooth(0.62, 0.66, p), v = this.v.set(off[0], 0.075 + off[1], -0.34 + off[2] + 0.1 + 0.1 * back).applyMatrix4(pod.matrix); R.hx = v.x; R.hy = v.y; R.hz = v.z; R.hrx = pod.rotation.x; R.hrz = -0.35 * k;
-      }
-      held.visible = p > 0.2 && p < 0.63; R.z -= 0.012 * ram + 0.03 * R.sk; R.rx -= 0.02 * ram; R.y -= 0.004 * ram;
+      const o = easeOut(clamp((p - 0.07) / 0.06, 0, 1)) * (1 - easeIn(clamp((p - RL.rack + 0.05) / 0.05, 0, 1)));
+      this.open(1.95 * o);
+      pod.visible = p < RL.eject || p >= RL.seat; held.visible = p > 0.2 && p < RL.seat;
+      pod.position.y = TV + 0.012 * o * (p < RL.eject ? 1 : 0) - 0.006 * R.sk;
+      let wake = 0; for (let i = 0; i < 6; i++) wake += spike(p, this.LOAD(i), 0.01); R.z -= 0.004 * wake; R.y -= 0.02 * R.sk; R.rx -= 0.05 * R.sk;
     },
-    v: new THREE.Vector3(),
+    open(a) { const x = R0 + 0.013, c = Math.cos(-a), n = Math.sin(-a); lid.rotation.z = -a; lid.position.set(x - (x * c - TV * n), TV - (x * n + TV * c), 0); },
     fire(k, H) {
-      const m = this.muzzle, b = [m.x, m.y, -0.34], c = H.col;
-      H.cone(b, [rnd(-0.2, 0.2), 0.35, 1], { len: 120, w: 34, life: 0.14, c, min: 0.7 });
+      const m = this.muzzle, b = [0, TV, -0.03], c = H.col;
+      H.cone(b, [rnd(-0.2, 0.2), 0.35, 1], { len: 150, w: 46, life: 0.16, c, min: 0.7 });
       H.jet(b, [0, 0.3, 1], { n: 16, sp: [200, 800], spread: 0.9, life: [0.15, 0.4], c: H.hot });
-      H.puff(b, [0, 0.4, 1], { n: 6, sp: [60, 220], r: [14, 28], life: [0.5, 0.9], a: 0.3 });
+      H.puff(b, [0, 0.4, 1], { n: 7, sp: [60, 240], r: [16, 32], life: [0.5, 0.9], a: 0.3 });
       H.puff(m, [0, 0.4, -1], { n: 5, sp: [40, 160], r: [12, 24], life: [0.6, 1.1], a: 0.32 });
       H.jet(m, [0, 0, -1], { n: 12, sp: [200, 800], spread: 0.8, life: [0.12, 0.35], c: H.hot });
       H.ring(m, { r0: 6, r1: 80, life: 0.24, c, w: 5 });
     },
     rfx(p, H) {
-      if (H.at(RL.eject)) tubes.forEach((t, i) => {
-        const q = [t.x, t.y, -0.34];
-        H.shell(H.pt(pod, q), [(t.x) * 14 + rnd(-0.2, 0.2), rnd(1.2, 2.1), rnd(0.5, 1.1)], 1.9);
-        if (i % 2) { H.puff(H.pt(pod, q), [0, 0.6, 1], { n: 1, sp: [120, 300], r: [10, 18], life: [0.35, 0.6], a: 0.34 }); H.jet(H.pt(pod, q), [0, 0.7, 1], { n: 7, sp: [150, 600], spread: 1, life: [0.2, 0.5], c: '255,170,70' }); }
-      });
-      if (H.at(RL.seat)) { const q = H.pt(pod, [0, 0.075, -0.33]); H.ring(q, { r0: 16, r1: 130, life: 0.3, c: H.col, w: 7, hex: true }); H.puff(q, [0, 0.8, 0.6], { n: 6, sp: [80, 260], r: [12, 24], life: [0.4, 0.8], a: 0.34 }); }
-      if (H.at(0.63)) H.toss(held, H.pt(pod, [0, 0.075, -0.2]), [-1.1, 1.0, 0.9], [7, 3, 5]);
-      tubes.forEach((t, i) => { if (H.at(this.LOAD(i))) { const q = H.pt(pod, [t.x, t.y, -0.335]); H.ring(q, { r0: 5, r1: 38, life: 0.22, c: H.col, w: 4 }); H.jet(q, [0, 0.5, 1], { n: 6, sp: [120, 460], spread: 1.6, life: [0.1, 0.28], c: H.hot }); } });
+      if (H.at(0.07)) for (const u of RU) H.jet([-R0, TV, -u], [-1, 0.5, 0.2], { n: 6, sp: [120, 460], spread: 1.4, life: [0.1, 0.28], c: H.hot });
+      if (H.at(RL.eject)) {
+        H.toss(pod, [0, TV + 0.03, -PU], [-0.75, 2.0, -1.5], [3.4, 1.2, 2.2]);
+        const b = [0, TV, -0.06]; H.cone(b, [0.1, -0.2, 1], { len: 170, w: 50, life: 0.2, c: H.col, min: 0.7 });
+        for (const u of [0.1, 0.3, 0.5, 0.7]) H.puff([0, TV, -u], [0, 0.8, 0.5], { n: 3, sp: [80, 320], r: [14, 30], life: [0.4, 0.9], a: 0.34 });
+        H.ring([0, TV, -PU], { r0: 14, r1: 140, life: 0.28, c: H.col, w: 6 });
+      }
+      if (H.at(RL.seat)) {
+        H.ring([0, TV, -PU], { r0: 16, r1: 170, life: 0.32, c: H.col, w: 8, hex: true });
+        for (const u of RU) { H.puff([-R0, TV - 0.03, -u], [-1, 0.3, 0.3], { n: 4, sp: [80, 280], r: [12, 24], life: [0.4, 0.8], a: 0.34 }); H.jet([-R0, TV - 0.03, -u], [-1, 0.2, 0.2], { n: 8, sp: [150, 600], spread: 1.4, life: [0.12, 0.32], c: H.hot }); }
+      }
+      tubes.forEach((t, i) => { if (H.at(this.LOAD(i))) { const q = [t.x, t.y, t.z - 0.05]; H.ring(q, { r0: 4, r1: 34, life: 0.24, c: '110,255,130', w: 4 }); H.flash(q, { r: 22, life: 0.12, c: '110,255,130' }); } });
       if (H.at(RL.rack)) {
-        H.ring([0, 0.075, -0.36], { r0: 14, r1: 160, life: 0.32, c: H.col, w: 7, hex: true });
-        for (const sx of [-1, 1]) { H.cone([sx * 0.05, 0.04, -0.36], [sx, 0.2, 0.2], { len: 90, w: 22, life: 0.16, c: H.col }); H.puff([sx * 0.05, 0.04, -0.4], [sx, 0.4, 0.3], { n: 3, sp: [80, 240], r: [12, 22], life: [0.4, 0.8], a: 0.32 }); }
+        H.ring([0, TOP, -0.32], { r0: 14, r1: 160, life: 0.32, c: H.col, w: 7, hex: true });
+        for (const u of RU) { H.jet([-R0, TV, -u], [-1, 0.2, 0.2], { n: 9, sp: [150, 640], spread: 1.2, life: [0.12, 0.32], c: H.hot }); H.puff([-R0, TV, -u], [-1, 0.4, 0.3], { n: 3, sp: [80, 240], r: [12, 22], life: [0.4, 0.8], a: 0.32 }); }
       }
     },
     anim(s, st) {
-      hinge(pod, 0.036, -0.72, 0); pod.position.z += 0.03 * slide(s.since ?? 9, 0.03, 0.16);
-      if (!st.reloading) for (const m of slugs) m.visible = false;
-      const n = noses.length, mag = s.mag || n;
-      const rl = st.reloading ? s.rl : -1;
-      const loaded = rl >= RL.eject ? noses.filter((o, i) => rl >= this.LOAD(i)).length : s.od ? n : Math.round((s.ammo ?? mag) / mag * n);
-      const fired = n - loaded;
-      const isIn = i => (rl >= RL.eject ? i < loaded : i >= fired);
-      noses.forEach((o, i) => { o.visible = isIn(i); });
-      breech.forEach((m, i) => { const g = isIn(i) ? [0.3, 1.2, 0.5] : [1.2, 0.25, 0.06], q = st.reloading ? 1 : 0.25; m.material.color.setRGB(g[0] * q, g[1] * q, g[2] * q); });
-      const fresh = Math.exp(-(s.since ?? 9) * 3);
+      pod.position.set(0, TV, -PU + 0.02 * slide(s.since ?? 9, 0.03, 0.16)); if (!st.reloading) { pod.visible = true; held.visible = false; this.open(0); }
+      const n = noses.length, mag = s.mag || n, rl = st.reloading ? s.rl : -1, fresh = rl >= RL.seat;
+      const fired = fresh || s.od ? 0 : n - Math.round((s.ammo ?? mag) / mag * n);
+      noses.forEach((o, i) => { o.visible = i >= fired; });
+      const glow = Math.exp(-(s.since ?? 9) * 3);
       rims.forEach((m, i) => {
-        let k;
-        if (rl >= RL.eject) k = isIn(i) ? 0.9 : 0.05;
-        else if (st.dead) k = 0.03;
-        else if (i < fired) k = i === fired - 1 ? 0.15 + fresh * 1.5 : 0.05;
+        let k, c = s.od ? [1, 0.25, 0.3] : i < fired ? [1, 0.35, 0.1] : [1, 0.6, 0.2];
+        if (fresh) { const on = rl >= this.LOAD(i); k = on ? 1 : 0.08; if (on) c = [0.35, 1.2, 0.45]; }
+        else if (st.dead || rl >= RL.eject) k = 0.03;
+        else if (i < fired) k = i === fired - 1 ? 0.15 + glow * 1.5 : 0.05;
         else k = i === fired ? 0.6 + 0.4 * Math.sin(s.t * 9) : 0.35;
-        const c = s.od ? [1, 0.25, 0.3] : i < fired ? [1, 0.35, 0.1] : [1, 0.6, 0.2];
         m.material.color.setRGB(...c.map(v => v * k));
       });
-      const idx = clamp(fired - ((s.since ?? 9) < 0.25 ? 1 : 0), 0, n - 1);
-      this.muzzle.copy(tubes[idx]);
+      this.muzzle.copy(tubes[clamp(fired - ((s.since ?? 9) < 0.25 ? 1 : 0), 0, n - 1)]);
     },
     status: s => 'SWARM',
   };
