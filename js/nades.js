@@ -15,6 +15,7 @@ export const NADES = {
   swarm: { kr: '추적 수류탄', shape: 'chase', fuse: 1.45, r: 1.5, dmg: 95, edge: 55, speed: 2.1, freeze: 0.45, last: 0.9, rgb: '255,122,0', hint: '따라온다! 멈추면 뛰어!', tip: '표시가 사람을 <em>따라와요.</em> 멈춰서 깜빡일 때 뛰세요.', word: '퍼엉!!' },
   gatling: { kr: '폭죽 수류탄', shape: 'serial', fuse: 0.95, r: 1.9, dmg: 12, pops: 8, stay: 0.8, last: 1.3, rgb: '255,50,60', hint: '연속 폭발! 뛰어나가!', tip: '폭죽처럼 <em>8번 연달아</em> 터져요. 중간에라도 뛰어나가면 덜 아파요.', word: '다다다닥!!' },
   gravity: { kr: '붕괴 수류탄', shape: 'grow', fuse: 1.6, r: 2.5, r0: 0.7, dmg: 105, edge: 50, last: 0.9, rgb: '170,90,255', hint: '점점 커진다! 멀리!', tip: '원이 <em>점점 커지다가</em> 한 번에 빨아들여요. 시간이 긴 만큼 멀리 가세요.', word: '콰직—!!' },
+  revolver: { kr: '보안관 수류탄', shape: 'one', fuse: 1.5, r: 2.7, dmg: 105, edge: 40, last: 0.95, rgb: '255,176,20', hint: '제일 크다! 멀리 뛰어!', tip: '늦게 터지는 대신 원이 <em>가장 커요.</em> 보이면 바로, 멀리 뛰세요.', word: '콰과광!!' },
   disc: { kr: '톱날 수류탄', shape: 'sweep', fuse: 0.95, r: 3, dmg: 50, stay: 0.84, last: 1.05, rgb: '30,215,210', hint: '숙여!! 톱날이 지나간다!', tip: '톱날이 어깨 높이로 <em>옆으로 갔다가 돌아와요.</em> 숙이면 안 맞아요!', word: '위이잉!!' },
 };
 const FLY = 0.42;
@@ -52,6 +53,11 @@ export function drawNade(c, id, x, y, r, rot = 0, hot = false) {
     c.beginPath(); c.rect(-r * 0.96, -r * 0.12, r * 1.92, r * 0.36); K.inkFill(c, '#ffd91a', lw * 0.8); c.beginPath(); c.moveTo(0, -r * 0.62); c.quadraticCurveTo(r * 0.1, -r * 1.2, r * 0.6, -r * 1.1); line(r * 0.24, K.INK); line(r * 0.1, '#d9b26a'); K.burst(c, r * 0.66, -r * 1.1, r * 0.36, '255,150,20', { seed: 3, n: 8, inner: 0.45, hot: '#ffd91a', lw: lw * 0.8 });
   } else if (id === 'gravity') {
     K.burstPath(c, 0, 0, r * 1.12, { n: 12, inner: 0.78, seed: 4, jag: 0.25 }); K.inkFill(c, col, lw); ball(0.7, K.INK); c.save(); c.rotate(-0.4); c.beginPath(); c.ellipse(0, 0, r * 1.2, r * 0.32, 0, 0.1 * PI, 0.9 * PI); line(r * 0.3, K.INK); line(r * 0.14, hot ? '#ff1f45' : '#fff'); c.restore(); shine(0.7);
+  } else if (id === 'revolver') {
+    // a sheriff's badge with a fuse
+    c.beginPath(); c.moveTo(r * 0.1, -r * 0.9); c.quadraticCurveTo(r * 0.2, -r * 1.4, r * 0.7, -r * 1.25); line(r * 0.26, K.INK); line(r * 0.11, '#d9b26a'); K.burst(c, r * 0.76, -r * 1.22, r * 0.36, '255,90,20', { seed: 3, n: 8, inner: 0.45, hot: '#fff', lw: lw * 0.8 });
+    const tip = i => [Math.sin(i / 5 * TAU) * r * 1.04, -Math.cos(i / 5 * TAU) * r * 1.04]; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, q = r * (i % 2 ? 0.56 : 1.08); c[i ? 'lineTo' : 'moveTo'](Math.sin(a) * q, -Math.cos(a) * q); } c.closePath(); K.inkFill(c, hot ? '#ff1f45' : '#ffc21a', lw);
+    for (let i = 0; i < 5; i++) { const [a, b] = tip(i); c.beginPath(); c.arc(a, b, r * 0.17, 0, TAU); K.inkFill(c, hot ? '#ff1f45' : '#ffc21a', lw * 0.8); } ball(0.42, '#fff4c4'); c.beginPath(); c.arc(0, 0, r * 0.18, 0, TAU); c.fillStyle = hot ? '#ff1f45' : '#d94800'; c.fill();
   } else {
     c.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82); c.lineTo(Math.cos(a + 0.14) * r * 1.22, Math.sin(a + 0.14) * r * 1.22); } c.closePath(); K.inkFill(c, '#f4fbff', lw); ball(0.56, hot ? '#ff1f45' : col); ball(0.2, K.INK);
   }
@@ -166,8 +172,9 @@ export function createNades(env) {
       // a cold, sharp star instead of smoke
       const h = 1 - p; wave(x, y, R, p * 1.4, '#fff', s); K.glow(c, x, y, R * 1.8, S.rgb, h);
       if (p < 0.75) { K.burst(c, x, y, R * 1.35 * (1 - (p / 0.75) ** 2), S.rgb, { seed: n.seed + (tick % 3), n: 9, inner: 0.24, jag: 0.5, lw: 3.4 }); c.beginPath(); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; K.taperPath(c, x, y, x + Math.cos(a) * R * 2.6 * Math.min(1, p * 6), y + Math.sin(a) * R * 2.6 * Math.min(1, p * 6), 16 * h * s, 1.3); } K.inkFill(c, '#eafff6', 1.8); }
-    } else if (S.shape === 'one' || S.shape === 'chase') { wave(x, y, R, p * 1.5, S.shape === 'chase' ? '#ff7a00' : '#ffd91a', s); fire(x, y, R * 1.15, p, n.seed, S.rgb); }
-    else if (S.shape === 'cluster') SPLIT.forEach(([a, q, d], i) => { fire(x + a * u, y + q * u, R * 0.85, (b - d) / 0.62, n.seed + i * 7, S.rgb); });
+    } else if (S.shape === 'one' || S.shape === 'chase') { wave(x, y, R, p * 1.5, S.shape === 'chase' ? '#ff7a00' : '#ffd91a', s); fire(x, y, R * 1.15, p, n.seed, S.rgb);
+      if (n.id === 'revolver' && p < 0.6) { const q = Math.min(R * 0.8, Math.min(env.W(), env.H()) * 0.44) * (0.4 + 0.6 * Math.min(1, p * 6)) * (1 - (p / 0.6) ** 3); c.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + 0.2 * (tick % 2), l = q * (i % 2 ? 0.42 : 1); c[i ? 'lineTo' : 'moveTo'](x + Math.sin(a) * l, y - Math.cos(a) * l); } c.closePath(); K.inkFill(c, '#ffd91a', 3.6); }   // the badge flashes up as one big star
+    } else if (S.shape === 'cluster') SPLIT.forEach(([a, q, d], i) => { fire(x + a * u, y + q * u, R * 0.85, (b - d) / 0.62, n.seed + i * 7, S.rgb); });
     else if (S.shape === 'serial') { n.pop.forEach(([a, q, d], i) => { const k = (b - d) / 0.34; if (k >= 0 && k < 1) { const r = u * 0.95 * (0.5 + 0.7 * k); K.burst(c, x + a * u, y + q * u, r * Math.min(1, (1 - k) * 2.4), i % 2 ? '255,190,20' : S.rgb, { seed: i * 5 + n.seed, n: 11, inner: 0.46, hot: '#fff', lw: 2.6 }); c.beginPath(); for (let j = 0; j < 7; j++) { const g = j / 7 * TAU + i, l = r * (0.7 + k); K.taperPath(c, x + a * u + Math.cos(g) * l, y + q * u + Math.sin(g) * l + k * k * 26 * s, x + a * u + Math.cos(g) * (l + 18 * s), y + q * u + Math.sin(g) * (l + 18 * s) + k * k * 26 * s, 1.3, 7 * (1 - k) * s); } K.inkFill(c, j3(i), 1.5); } }); if (b > S.stay) K.puffs(c, K.cloud(c, x, y - u * p, R * 0.6, n.seed, (b - S.stay) / (S.last - S.stay), 8), '#fff4e2', '#a896b4', 2.2); }
     else if (S.shape === 'pillar') {
       const h = p < 0.12 ? p / 0.12 : 1 - (p - 0.12) / 0.88, w = R * (0.35 + 0.75 * h); K.glow(c, x, y, R * 2.4, S.rgb, h);

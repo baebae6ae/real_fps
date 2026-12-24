@@ -6,11 +6,11 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // w: weapons the round may force on both players (null = everyone keeps their own)
 export const RULES = [
-  { id: 'head', name: '머리만!', sub: '몸은 맞아도 안 아프다', voice: 'r_head', col: '#ffd91a', w: ['rifle', 'sniper', 'rail', 'disc', 'gatling'] },
+  { id: 'head', name: '머리만!', sub: '몸은 맞아도 안 아프다', voice: 'r_head', col: '#ffd91a', w: ['rifle', 'sniper', 'rail', 'disc', 'gatling', 'revolver'] },
   { id: 'glass', name: '유리 인간', sub: '체력이 120뿐이다', voice: 'r_glass', col: '#7fe6ff', hp: 120, w: null },
   { id: 'same', name: '같은 총!', sub: '둘 다 뽑힌 총으로', voice: 'r_same', col: '#7dff2e', w: 'any' },
   { id: 'ammo', name: '무한 탄창', sub: '장전은 잊어라', voice: 'r_ammo', col: '#ff9a1a', w: null },
-  { id: 'one', name: '한 발 장전', sub: '한 발씩, 대신 2배로 아프다', voice: 'r_one', col: '#ff5a6e', mag: 1, dmg: 2, reload: 0.72, w: ['sniper', 'rail', 'disc', 'gravity'] },
+  { id: 'one', name: '한 발 장전', sub: '한 발씩, 대신 2배로 아프다', voice: 'r_one', col: '#ff5a6e', mag: 1, dmg: 2, reload: 0.72, w: ['sniper', 'rail', 'disc', 'gravity', 'revolver'] },
   { id: 'vamp', name: '흡혈 대결', sub: '맞힌 만큼 회복한다', voice: 'r_vamp', col: '#e0203c', heal: 0.5, hp: 400, w: null },
   { id: 'dark', name: '암흑', sub: '손전등만 믿어라', voice: 'r_dark', col: '#b9a4ff', dark: true, w: null },
   { id: 'limit', name: '한계 돌파 난투', sub: '처음부터 끝까지 한계 돌파', voice: 'r_limit', col: '#ff1f45', hp: 2400, od: true, w: null },

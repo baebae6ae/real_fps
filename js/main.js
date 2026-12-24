@@ -176,7 +176,7 @@ const G = {
   wave: -1, waveT: 0, waveQueue: [], waveActive: false, betweenT: 0,
   enemies: [], bolts: [], parts: [], rings: [], pillars: [], texts: [], tracers: [], ebeams: [], cracks: [], portals: [], sfx: [], cut: null,
   shake: 0, flash: 0, flashRGB: [255, 255, 255], hurtFlash: 0, hitstop: 0, slowmo: 0, timeScale: 1,
-  hitMarker: 0, hitCrit: false, recoil: 0, gunFlash: 0, sway: { x: 0, y: 0 },
+  hitMarker: 0, hitCrit: false, recoil: 0, bloom: 0, gunFlash: 0, sway: { x: 0, y: 0 },
   lockT: 0, lockE: null, beat: 0, boss: null, ended: false, ch: 0, waves: [], dif: { hp: 1, dmg: 1 }, supplyT: 0,
   // person modes
   kind: null, maxHp: 100, odMax: 7, rstate: null, rT: 0, left: 0, roundNo: 0,
@@ -400,7 +400,8 @@ function fire(k = 1) {
   if (WP.spinT) G.fireCd = lerp(WP.cdSlow, G.fireCd, G.spin);
   G.fireCd += late;
   G.shots++;
-  const spread = (G.aimBlend > 0.6 ? WP.adsSpread : (person ? WP.spread : WP.spread * 1.8) + G.recoil * (person ? 3 : 5)) * (od ? 0.5 : 1);
+  const spread = (G.aimBlend > 0.6 ? WP.adsSpread : (person ? WP.spread : WP.spread * 1.8) + G.recoil * (person ? 3 : 5)) * (od ? 0.5 : 1) + G.bloom * (G.aimBlend > 0.6 ? 0.6 : 1) * (od ? 0.5 : 1);
+  if (WP.bloom) G.bloom = Math.min(60, G.bloom + WP.bloom);
   const an = rand(0, TAU), rr = Math.sqrt(Math.random()) * spread;
   const tx = W / 2 + Math.cos(an) * rr, ty = H / 2 + Math.sin(an) * rr;
   if (WP.fx === 'pellet') { firePellets(WP, od, person); return; }
@@ -476,7 +477,7 @@ function shotFx(od, k = 1) {
   G.recoil = Math.min(WP.fx === 'pulse' ? 1.4 : WP.fx === 'slug' ? 1.1 : 2, G.recoil + (od ? 1 : 0.75) * kick);
   G.gunFlash = 1; G.lastShot = G.t;
   G.shotN++; G.shotK = k;
-  const rgb = od ? [255, 60, 80] : WP.rgb, F = SHOT[WP.fx] || SHOT.pulse, q = WP.fx === 'rail' ? 0.25 + 0.75 * k : 1;
+  const rgb = od ? [255, 60, 80] : WP.rgb, F = WP.shot || SHOT[WP.fx] || SHOT.pulse, q = WP.fx === 'rail' ? 0.25 + 0.75 * k : 1;
   G.shake = Math.max(G.shake, (od ? 7 : 2.5) * kick * F.shake);
   G.mz = { t: 0, life: F.life * (WP.fx === 'rail' ? 0.6 + 0.4 * k : 1), fx: WP.fx, k, od, rgb, rot: rand(0, TAU), n: G.shotN };
   G.punch = Math.max(G.punch, F.punch * q); G.speed = Math.max(G.speed, F.speed * q);
@@ -492,7 +493,7 @@ function shotFx(od, k = 1) {
     case 'slug': if (G.shotN % 9 === 1) boom(wx + rand(-24, 24), wy + rand(-26, 26), ['두두두!', '드르르륵!', '투다다다!'][(G.shotN / 9 | 0) % 3], 44, { col: od ? '#ff3b62' : '#ff8a00', hot: '#ffd91a', life: 0.42, jit: 4 }); break;
     case 'orb': boom(wx, wy, '구우웅…', 54, { col: '#b46bff', hot: '#fff', life: 0.8 }); break;
     case 'disc': boom(wx, wy, '쉬이잉!', 50, { col: '#19d8d0', hot: '#fff', vx: 90, vy: -70 }); break;
-    case 'magnum': boom(W * 0.27, H * 0.75, '타앙!!', 92, { col: '#ff7a00', hot: '#ffd91a', life: 0.8, jit: 3 }); break;
+    case 'magnum': boom(W * 0.27, H * 0.75, '타앙!!', G.duel ? 92 : 62, { col: '#ff7a00', hot: '#ffd91a', life: G.duel ? 0.8 : 0.42, jit: 3 }); break;
     default: if (G.shotN % 3 === 1) boom(wx + rand(-20, 20), wy + rand(-24, 24), od ? '투콰!' : ['탕!', '타탕!', '투둥!'][(G.shotN / 3 | 0) % 3], 34, { col: od ? '#ff3b62' : '#5dff7a', life: 0.32 });
   }
   switch (WP.fx) {
@@ -1002,8 +1003,8 @@ const BEATS = {
   gravity: { out: ['steam', '퓨우…', 32], in: 'gulp', rack: ['cage', '우우웅!!', 54] },
   disc: { out: ['clank', '휙!', 34], in: 'blade', rack: ['rev', '부아앙!!', 58] },
   swarm: { out: ['tubeOff', '푸슈웅!', 40], in: 'clank', rack: ['podShut', '삐빅!!', 58] },
+  revolver: { out: ['magOut', '차르르!', 34], in: 'magIn', rack: ['rack', '철컥!!', 54] },
 };
-BEATS.revolver = BEATS.rifle;
 function updateReload(dt) {
   const WP = weapon();
   if (G.autoRl > 0) { G.autoRl -= dt; if (G.autoRl <= 0) startReload(); }
@@ -1309,7 +1310,7 @@ function update(dt) {
   updateLock(dt);
   updateTrigger(dt);
   updateMissiles(dt); updateOrbs(dt); updateDiscs(dt);
-  G.recoil = damp(G.recoil, 0, 16, dt);
+  G.recoil = damp(G.recoil, 0, 16, dt); G.bloom = damp(G.bloom, 0, 1.8, dt);
   updateNades(dt);
   G.gunFlash = Math.max(0, G.gunFlash - dt * (['pulse', 'arc', 'slug'].includes(weapon().fx) ? 20 : 9));
   G.punch = damp(G.punch, 0, 11, dt); G.speed = Math.max(0, G.speed - dt * 4.5);
@@ -2197,7 +2198,7 @@ function drawCrosshair() {
   G.lockT += 1 / 60;
 
   const aim = G.aimBlend, red = !!lock || !!G.personLock, col = G.odActive ? '#ff3b62' : red ? '#ff1f45' : '#7dff2e', WPc = weapon();
-  const spread = WPc.fx === 'pellet' ? lerp(WPc.spread, WPc.adsSpread, aim) * Math.min(W, H) / 400 + G.recoil * 6 : lerp(13, 6, aim) + G.recoil * 11;
+  const spread = WPc.fx === 'pellet' ? lerp(WPc.spread, WPc.adsSpread, aim) * Math.min(W, H) / 400 + G.recoil * 6 : lerp(13, 6, aim) + G.recoil * 11 + G.bloom * lerp(1, 0.6, aim);
   // four fat wedges and a dot
   ctx.beginPath();
   for (let i = 0; i < 4; i++) { const a = i * PI / 2, c = Math.cos(a), n = Math.sin(a), l = red ? 15 : 13; K.taperPath(ctx, cx + c * spread, cy + n * spread, cx + c * (spread + l), cy + n * (spread + l), 2, red ? 8 : 6); }
@@ -2485,12 +2486,16 @@ const WPN = {
   // saw blade: cuts on the way out and again on the way back if you keep the target near the crosshair; ricochets between aliens
   disc: { name: 'RB-5', kr: '톱날 발사기', mode: 'auto', fx: 'disc', body: 42, head: 75, back: 42, flight: 0.24, bounce: 4, lockR: 0.16, cd: 0.62, cdOd: 0.36, pveCd: 0.55, pveCdOd: 0.32,
     mag: 6, reload: 1.6, spread: 0, adsSpread: 0, zoom: 1.5, pveZoom: 1.6, pveDmg: 2.8, kick: 1.2, tracer: 0, rgb: [70, 235, 235] },
+  // the duel's six-shooter: a calm single shot goes exactly where it points, fanning the hammer (holding) makes every
+  // next shot wander further (bloom: pixels per shot, fades within a second)
+  revolver: { name: 'RV-6', kr: '리볼버', mode: 'auto', fx: 'magnum', body: 65, head: 140, bloom: 24, cd: 0.36, cdOd: 0.24, pveCd: 0.34, pveCdOd: 0.22, mag: 6, reload: 1.9,
+    spread: 2, adsSpread: 0, zoom: 1.6, pveZoom: 1.75, pveDmg: 4.4, kick: 1.6, tracer: 0.16, rgb: [255, 176, 64], shot: { life: 0.2, shake: 2.3, punch: 0.9, speed: 0.6, flash: 0.08, stop: 0.02 } },
 };
 const WPN_IDS = Object.keys(WPN);
 const wpnOf = w => (Object.prototype.hasOwnProperty.call(WPN, w) ? WPN[w] : WPN.rifle);
 // biggest single hit any weapon can deal (x2 in LIMIT) — the victim clamps incoming damage to this
 const MAX_HIT = 2 * Math.max(...Object.values(WPN).map(w => Math.max(w.headMax || 0, w.head * (w.pellets || 1))));
-// RV-6: duel mode only, both players always carry it
+// RV-6 in a duel: one hit decides, both players always carry it
 const REV = { name: 'RV-6', kr: '리볼버', mode: 'auto', fx: 'magnum', body: 100, head: 100, cd: 0.36, cdOd: 0.36, pveCd: 0.36, pveCdOd: 0.36, mag: 6, reload: 1.9,
   spread: 0, adsSpread: 0, zoom: 1, pveZoom: 1, pveDmg: 5, kick: 2, tracer: 0.24, rgb: [255, 176, 64] };
 const weapon = () => (G.duel ? REV : G.rw || wpnOf(G.weapon));
@@ -2810,7 +2815,7 @@ function resetCombat() {
   if (G.rw) { G.rw = null; G.rwid = ''; if (!G.duel) gun.setKind(G.weapon); }
   G.sfx = []; G.cut = null;
   Object.assign(G, {
-    ammo: weapon().mag, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0, combo: 0, comboT: 0, missiles: [], orbs: [], wells: [], discs: [], spin: 0, lastShot: -9, lock: newLock(), shotN: 0, shotK: 1, mz: null, ifx: [], punch: 0, speed: 0,
+    ammo: weapon().mag, rl: -1, autoRl: 0, rlFlash: 0, fireCd: 0, combo: 0, comboT: 0, missiles: [], orbs: [], wells: [], discs: [], spin: 0, bloom: 0, lastShot: -9, lock: newLock(), shotN: 0, shotK: 1, mz: null, ifx: [], punch: 0, speed: 0,
     enemies: [], bolts: [], parts: [], rings: [], pillars: [], texts: [], tracers: [], ebeams: [], cracks: [], portals: [], steam: [],
     shake: 0, flash: 0, hurtFlash: 0, hitstop: 0, slowmo: 0, timeScale: 1, boss: null, ended: false, endAt: 0,
     persons: [], personLock: null, lockId: 0, menuOpen: false, syncT: 0, lastHit: null, rebootT: 0, overDone: false,
@@ -3938,7 +3943,7 @@ async function drawHero() {
 function drawArmPics() {
   for (const id of WPN_IDS) { const url = painted ? gun.portrait(id, 420, 150, { yaw: 0, pitch: 0.05 }).toDataURL() : gunFile(id); document.querySelectorAll(`img.gun-pic[data-gun="${id}"]`).forEach(i => { i.src = url; }); }
 }
-// guide: the nine grenades, drawn once
+// guide: the ten grenades, drawn once
 function nadeList() {
   const l = $('#nadeList'); if (l.firstChild) return;
   for (const id of WPN_IDS) {

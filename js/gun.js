@@ -2069,7 +2069,7 @@ export function createGun() {
   function portrait(k, w, h, { yaw = 0, pitch = 0.08, fill = 0.94 } = {}) {
     const back = kind; if (k !== kind) setKind(k);
     const g = cur.group; g.remove(hands.R, hands.L);
-    rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); cur.mag.visible = true; if (cur.reticle) cur.reticle.visible = false;
+    rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); cur.mag.visible = !cur.loader; if (cur.reticle) cur.reticle.visible = false;
     const fl = [flashL.intensity, fxL.intensity]; flashL.intensity = fxL.intensity = 0;
     M.glow.color.setRGB(...cur.glow); M.glowHot.color.setRGB(...cur.glow.map(v => lerp(v, 1, 0.6))); M.cell.color.setRGB(...cur.glow); M.cellFull.color.setRGB(...cur.glow);
     paintScreen({ t: 0 }); ink.tint.set(1.04, 1.03, 1); scene.updateMatrixWorld(true);

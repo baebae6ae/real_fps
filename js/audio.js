@@ -382,6 +382,7 @@ export const Sfx = {
     else if (id === 'swarm') { this.explode(0.8); tone('sawtooth', 900, 120, 0.25, 0.14); }
     else if (id === 'gatling') { this.nadePop(0.7); tone('square', 1300, 2600, 0.5, 0.05); }
     else if (id === 'gravity') { this.well(0.5); noise(0.5, 0.9, 'lowpass', 1800, 40, 0.7, sfx, t + 0.42); tone('sine', 90, 22, 0.8, 1, sfx, t + 0.42); }
+    else if (id === 'revolver') { this.explode(1.2); for (const [d, v] of [[0.2, 0.3], [0.42, 0.16]]) noise(0.5, v, 'lowpass', 1700, 100, 0.6, sfx, t + d); tone('triangle', 1320, 1310, 0.5, 0.12); }
     else if (id === 'disc') { this.discThrow(); noise(0.8, 0.35, 'bandpass', 2600, 4200, 5); tone('sawtooth', 420, 620, 0.42, 0.12); tone('sawtooth', 640, 400, 0.4, 0.12, sfx, t + 0.42); }
     else { this.explode(1); noise(0.05, 0.8, 'highpass', 5000, 2000); }
   },

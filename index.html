@@ -17,9 +17,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Black+Han+Sans&family=Noto+Sans+KR:wght@500;700;900&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
 <!-- fingerprints written by tools/stamp.py: run it before every deploy -->
-<script type="importmap">{"imports":{"./js/audio.js":"./js/audio.js?v=42314f9b","./js/comic.js":"./js/comic.js?v=61c955ca","./js/gun.js":"./js/gun.js?v=f494d9ea","./js/gun2d.js":"./js/gun2d.js?v=ee6490e8","./js/issue.js":"./js/issue.js?v=0d95f7a2","./js/main.js":"./js/main.js?v=37311042","./js/medals.js":"./js/medals.js?v=5c014bd0","./js/nades.js":"./js/nades.js?v=5bdc7c0b","./js/net.js":"./js/net.js?v=c4924b51","./js/outlaw.js":"./js/outlaw.js?v=bec6d6df","./js/party.js":"./js/party.js?v=f92818ff","./js/people.js":"./js/people.js?v=085da6d0","./js/pose-worker.js":"./js/pose-worker.js?v=8ca773eb","./js/pose.js":"./js/pose.js?v=d8f7e09b","./js/qr.js":"./js/qr.js?v=91940f6d","./js/quality.js":"./js/quality.js?v=abb1a024","./js/rules.js":"./js/rules.js?v=94c04384","./js/toon.js":"./js/toon.js?v=3e9fe30d","./js/toonmat.js":"./js/toonmat.js?v=5619448a","./js/turret.js":"./js/turret.js?v=5f38ada8"}}</script>
+<script type="importmap">{"imports":{"./js/audio.js":"./js/audio.js?v=6143d019","./js/comic.js":"./js/comic.js?v=61c955ca","./js/gun.js":"./js/gun.js?v=366461b8","./js/gun2d.js":"./js/gun2d.js?v=ee6490e8","./js/issue.js":"./js/issue.js?v=0d95f7a2","./js/main.js":"./js/main.js?v=42766156","./js/medals.js":"./js/medals.js?v=0d2a4b06","./js/nades.js":"./js/nades.js?v=2dedce6f","./js/net.js":"./js/net.js?v=c4924b51","./js/outlaw.js":"./js/outlaw.js?v=bec6d6df","./js/party.js":"./js/party.js?v=f92818ff","./js/people.js":"./js/people.js?v=085da6d0","./js/pose-worker.js":"./js/pose-worker.js?v=8ca773eb","./js/pose.js":"./js/pose.js?v=d8f7e09b","./js/qr.js":"./js/qr.js?v=91940f6d","./js/quality.js":"./js/quality.js?v=abb1a024","./js/rules.js":"./js/rules.js?v=a72c911c","./js/toon.js":"./js/toon.js?v=3e9fe30d","./js/toonmat.js":"./js/toonmat.js?v=5619448a","./js/turret.js":"./js/turret.js?v=5f38ada8"}}</script>
 <script>
-window.__v = { site: 'ba73450d', guns: 'c4ac85d1' };
+window.__v = { site: '6913602d', guns: '8b6b0bde' };
 // Is there a newer version? A phone may still hold the old page for some minutes: fetch the new one and start over, once,
 // while the loading picture is still up (it waits for this answer, but not for long)
 window.__fresh = new Promise(function (go) {
@@ -34,19 +34,19 @@ window.__fresh = new Promise(function (go) {
 <link rel="modulepreload" href="lib/three/three.module.min.js">
 <link rel="modulepreload" href="lib/three/BufferGeometryUtils.js">
 <link rel="modulepreload" href="lib/three/RoundedBoxGeometry.js">
-<link rel="modulepreload" href="js/main.js?v=37311042">
-<link rel="modulepreload" href="js/gun.js?v=f494d9ea">
-<link rel="modulepreload" href="js/audio.js?v=42314f9b">
+<link rel="modulepreload" href="js/main.js?v=42766156">
+<link rel="modulepreload" href="js/gun.js?v=366461b8">
+<link rel="modulepreload" href="js/audio.js?v=6143d019">
 <link rel="modulepreload" href="js/party.js?v=f92818ff">
-<link rel="modulepreload" href="js/nades.js?v=5bdc7c0b">
+<link rel="modulepreload" href="js/nades.js?v=2dedce6f">
 <link rel="modulepreload" href="js/outlaw.js?v=bec6d6df">
 <link rel="modulepreload" href="js/turret.js?v=5f38ada8">
 <link rel="modulepreload" href="js/issue.js?v=0d95f7a2">
 <link rel="modulepreload" href="js/comic.js?v=61c955ca">
 <link rel="modulepreload" href="js/toon.js?v=3e9fe30d">
 <link rel="modulepreload" href="js/toonmat.js?v=5619448a">
-<link rel="modulepreload" href="js/rules.js?v=94c04384">
-<link rel="modulepreload" href="js/medals.js?v=5c014bd0">
+<link rel="modulepreload" href="js/rules.js?v=a72c911c">
+<link rel="modulepreload" href="js/medals.js?v=0d2a4b06">
 <link rel="modulepreload" href="js/gun2d.js?v=ee6490e8">
 <link rel="modulepreload" href="js/qr.js?v=91940f6d">
 <link rel="modulepreload" href="js/pose.js?v=d8f7e09b">
@@ -224,43 +224,47 @@ window.__fresh = new Promise(function (go) {
   </div>
 
   <div class="arms">
-    <div class="arms-lbl"><b>무기 선택</b><em>9종</em><span class="arms-nav"><button type="button" data-d="-1" aria-label="이전 무기">‹</button><button type="button" data-d="1" aria-label="다음 무기">›</button></span></div>
+    <div class="arms-lbl"><b>무기 선택</b><em>10종</em><span class="arms-nav"><button type="button" data-d="-1" aria-label="이전 무기">‹</button><button type="button" data-d="1" aria-label="다음 무기">›</button></span></div>
     <div class="arms-row" role="radiogroup" aria-label="무기 선택">
       <button class="arm" data-w="rifle" role="radio" data-info="버튼을 누르고 있으면 연사. 가장 무난한 기본 무기.">
-        <img class="a-sil gun-pic" data-gun="rifle" src="img/guns/rifle.webp?v=c4ac85d1" width="420" height="150" alt="">
+        <img class="a-sil gun-pic" data-gun="rifle" src="img/guns/rifle.webp?v=8b6b0bde" width="420" height="150" alt="">
         <span class="a-txt"><b>HX-02 <em>돌격소총</em></b><small>연사 · 몸 21 / 머리 42</small></span>
       </button>
       <button class="arm" data-w="sniper" role="radio" data-info="한 방이 무겁다. 조준하면 스코프가 열린다.">
-        <img class="a-sil gun-pic" data-gun="sniper" src="img/guns/sniper.webp?v=c4ac85d1" width="420" height="150" alt="">
+        <img class="a-sil gun-pic" data-gun="sniper" src="img/guns/sniper.webp?v=8b6b0bde" width="420" height="150" alt="">
         <span class="a-txt"><b>LX-09 <em>저격소총</em></b><small>한 방 · 몸 90 / 머리 180</small></span>
       </button>
       <button class="arm" data-w="rail" role="radio" data-info="꾹 눌러 레일을 충전하고 떼면 발사. 오래 모을수록 강하고 모든 걸 관통한다.">
-        <img class="a-sil gun-pic" data-gun="rail" src="img/guns/rail.webp?v=c4ac85d1" width="420" height="150" alt="">
+        <img class="a-sil gun-pic" data-gun="rail" src="img/guns/rail.webp?v=8b6b0bde" width="420" height="150" alt="">
         <span class="a-txt"><b>VR-11 <em>레일건</em></b><small>충전 · 관통 · 최대 130 / 245</small></span>
       </button>
       <button class="arm" data-w="shotgun" role="radio" data-info="육각 산탄 8발이 퍼진다. 가까울수록 다 맞는다. 쏠 때마다 펌프 액션.">
-        <img class="a-sil gun-pic" data-gun="shotgun" src="img/guns/shotgun.webp?v=c4ac85d1" width="420" height="150" alt="">
+        <img class="a-sil gun-pic" data-gun="shotgun" src="img/guns/shotgun.webp?v=8b6b0bde" width="420" height="150" alt="">
         <span class="a-txt"><b>SG-04 <em>산탄총</em></b><small>8발 확산 · 근접 최대 96</small></span>
       </button>
       <button class="arm" data-w="arc" role="radio" data-info="누르고 있으면 번개가 조준점 근처 목표에 알아서 달라붙는다. 훈련에선 옆 적에게 연쇄.">
-        <img class="a-sil gun-pic" data-gun="arc" src="img/guns/arc.webp?v=c4ac85d1" width="420" height="150" alt="">
+        <img class="a-sil gun-pic" data-gun="arc" src="img/guns/arc.webp?v=8b6b0bde" width="420" height="150" alt="">
         <span class="a-txt"><b>AC-7 <em>번개 방사기</em></b><small>자동 추적 · 지속 피해</small></span>
       </button>
       <button class="arm" data-w="swarm" role="radio" data-info="목표를 원 안에 0.7초 붙잡으면 록온, 미사일이 쫓아간다. 록온 전엔 직진. 화면 밖으로 피하면 빗나간다.">
-        <img class="a-sil gun-pic" data-gun="swarm" src="img/guns/swarm.webp?v=c4ac85d1" width="420" height="150" alt="">
+        <img class="a-sil gun-pic" data-gun="swarm" src="img/guns/swarm.webp?v=8b6b0bde" width="420" height="150" alt="">
         <span class="a-txt"><b>MX-6 <em>유도 미사일</em></b><small>0.7초 록온 · 발당 50 · 6연장</small></span>
       </button>
-      <button class="arm" data-w="gatling" role="radio" data-new data-info="꾹 누르면 총열이 돌기 시작한다. 1초 뒤엔 총알 폭풍. 떼면 처음부터 다시 돌려야 한다.">
-        <img class="a-sil gun-pic" data-gun="gatling" src="img/guns/gatling.webp?v=c4ac85d1" width="420" height="150" alt="">
+      <button class="arm" data-w="gatling" role="radio" data-info="꾹 누르면 총열이 돌기 시작한다. 1초 뒤엔 총알 폭풍. 떼면 처음부터 다시 돌려야 한다.">
+        <img class="a-sil gun-pic" data-gun="gatling" src="img/guns/gatling.webp?v=8b6b0bde" width="420" height="150" alt="">
         <span class="a-txt"><b>TY-20 <em>회전포</em></b><small>회전 후 폭풍 연사 · 탄 90</small></span>
       </button>
-      <button class="arm" data-w="gravity" role="radio" data-new data-info="느린 블랙홀을 쏜다. 터지는 순간 조준점에 가까울수록 아프다. 훈련에선 적을 한데 빨아들인다.">
-        <img class="a-sil gun-pic" data-gun="gravity" src="img/guns/gravity.webp?v=c4ac85d1" width="420" height="150" alt="">
+      <button class="arm" data-w="gravity" role="radio" data-info="느린 블랙홀을 쏜다. 터지는 순간 조준점에 가까울수록 아프다. 훈련에선 적을 한데 빨아들인다.">
+        <img class="a-sil gun-pic" data-gun="gravity" src="img/guns/gravity.webp?v=8b6b0bde" width="420" height="150" alt="">
         <span class="a-txt"><b>GV-3 <em>중력포</em></b><small>블랙홀 · 범위 40~110</small></span>
       </button>
-      <button class="arm" data-w="disc" role="radio" data-new data-info="맞은 톱날이 한 바퀴 돌아와 또 벤다. 계속 겨누고 있어야 한다. 훈련에선 적 사이를 튕겨 다닌다.">
-        <img class="a-sil gun-pic" data-gun="disc" src="img/guns/disc.webp?v=c4ac85d1" width="420" height="150" alt="">
+      <button class="arm" data-w="disc" role="radio" data-info="맞은 톱날이 한 바퀴 돌아와 또 벤다. 계속 겨누고 있어야 한다. 훈련에선 적 사이를 튕겨 다닌다.">
+        <img class="a-sil gun-pic" data-gun="disc" src="img/guns/disc.webp?v=8b6b0bde" width="420" height="150" alt="">
         <span class="a-txt"><b>RB-5 <em>톱날 발사기</em></b><small>갈 때 42 + 올 때 42</small></span>
+      </button>
+      <button class="arm" data-w="revolver" role="radio" data-new data-info="결투의 그 총. 끊어 쏘면 정확, 꾹 누르면 난사.">
+        <img class="a-sil gun-pic" data-gun="revolver" src="img/guns/revolver.webp?v=8b6b0bde" width="420" height="150" alt="">
+        <span class="a-txt"><b>RV-6 <em>리볼버</em></b><small>여섯 발 · 몸 65 / 머리 140</small></span>
       </button>
     </div>
     <p class="arm-info" id="armInfo"></p>
@@ -414,21 +418,22 @@ window.__fresh = new Promise(function (go) {
           <div><i class="hx body"></i><b>몸통 · 팔다리</b><span>21</span><small>저격 90</small></div>
           <div><i class="hx od"></i><b>한계 돌파 중</b><span>×2</span><small>모든 무기</small></div>
         </div>
-        <p class="note">타이틀에서 무기 9종 중 하나를 골라요 (카드를 옆으로 넘기면 더 있어요). 위 숫자는 기본 돌격소총 기준이에요.</p>
+        <p class="note">타이틀에서 무기 10종 중 하나를 골라요 (카드를 옆으로 넘기면 더 있어요). 위 숫자는 기본 돌격소총 기준이에요.</p>
       </section>
       <section>
-        <h3><span>★</span>무기 9종</h3>
+        <h3><span>★</span>무기 10종</h3>
         <p class="note">실력이 같다면 어떤 무기든 상대를 쓰러뜨리는 시간이 비슷해요. 대신 <b>잘하는 거리와 쓰는 요령</b>이 달라요.</p>
         <ul class="wlist">
-          <li><img class="gun-pic" data-gun="rifle" src="img/guns/rifle.webp?v=c4ac85d1" width="420" height="150" alt=""><div><b>HX-02 돌격소총</b><p>누르고 있으면 빠르게 연사. 몸 21 · 머리 42 · 탄창 30.</p></div></li>
-          <li><img class="gun-pic" data-gun="sniper" src="img/guns/sniper.webp?v=c4ac85d1" width="420" height="150" alt=""><div><b>LX-09 저격소총</b><p>약 1초마다 한 발씩 강력한 빔. 조준하면 스코프. 몸 90 · 머리 180 · 탄창 5.</p></div></li>
-          <li><img class="gun-pic" data-gun="rail" src="img/guns/rail.webp?v=c4ac85d1" width="420" height="150" alt=""><div><b>VR-11 레일건</b><p><em>꾹 눌러서 충전 → 손을 떼면 발사.</em> 1초 꽉 채우면 몸 130 · 머리 245. 탄이 모든 걸 <em>관통</em>해요. 탄창 4.</p></div></li>
-          <li><img class="gun-pic" data-gun="shotgun" src="img/guns/shotgun.webp?v=c4ac85d1" width="420" height="150" alt=""><div><b>SG-04 산탄총</b><p>육각 산탄 8발이 퍼져 나가요. 한 발당 몸 12 · 머리 17이라서 <em>가까이서 다 맞히면 96 이상</em>, 멀면 대부분 빗나가요. 탄창 6.</p></div></li>
-          <li><img class="gun-pic" data-gun="arc" src="img/guns/arc.webp?v=c4ac85d1" width="420" height="150" alt=""><div><b>AC-7 번개 방사기</b><p>누르고 있으면 번개가 조준점 근처(점선 원 안) 목표에 <em>알아서 달라붙어</em> 0.1초마다 피해 9. 훈련 모드에선 옆 적에게 <em>연쇄</em>돼요. 배터리 50.</p></div></li>
-          <li><img class="gun-pic" data-gun="swarm" src="img/guns/swarm.webp?v=c4ac85d1" width="420" height="150" alt=""><div><b>MX-6 유도 미사일</b><p>목표를 점선 원 안에 <em>0.7초 붙잡으면 록온</em>, 미사일이 쫓아가 꽂혀요 (발당 50). 록온 전에 쏘면 직진만 하고, 상대가 화면 밖으로 피하면 놓쳐요. 6연장.</p></div></li>
-          <li><img class="gun-pic" data-gun="gatling" src="img/guns/gatling.webp?v=c4ac85d1" width="420" height="150" alt=""><div><b>TY-20 회전포</b><p><em>꾹 누르고 있으면 총열이 돌면서 점점 빨라져요.</em> 1초쯤 지나면 1초에 약 15발! 발당 몸 12 · 머리 20 · 탄창 90. 손을 떼면 다시 느려지고, 장전이 길어요 (2.3초).</p></div></li>
-          <li><img class="gun-pic" data-gun="gravity" src="img/guns/gravity.webp?v=c4ac85d1" width="420" height="150" alt=""><div><b>GV-3 중력포</b><p>느린 블랙홀이 날아가 <em>조준점에서 터져요</em>. 한가운데면 110, 점선 원 끝이면 40. 날아가는 동안 계속 겨누세요. 훈련 모드에선 적과 총알을 <em>빨아들여요</em>. 탄창 3.</p></div></li>
-          <li><img class="gun-pic" data-gun="disc" src="img/guns/disc.webp?v=c4ac85d1" width="420" height="150" alt=""><div><b>RB-5 톱날 발사기</b><p>맞은 톱날이 <em>한 바퀴 돌아와 한 번 더</em> 베어요 (42 + 42, 머리 75). 돌아올 때까지 상대를 점선 원 안에 두세요. 훈련 모드에선 적 사이를 <em>튕겨 다녀요</em>. 탄창 6.</p></div></li>
+          <li><img class="gun-pic" data-gun="rifle" src="img/guns/rifle.webp?v=8b6b0bde" width="420" height="150" alt=""><div><b>HX-02 돌격소총</b><p>누르고 있으면 빠르게 연사. 몸 21 · 머리 42 · 탄창 30.</p></div></li>
+          <li><img class="gun-pic" data-gun="sniper" src="img/guns/sniper.webp?v=8b6b0bde" width="420" height="150" alt=""><div><b>LX-09 저격소총</b><p>약 1초마다 한 발씩 강력한 빔. 조준하면 스코프. 몸 90 · 머리 180 · 탄창 5.</p></div></li>
+          <li><img class="gun-pic" data-gun="rail" src="img/guns/rail.webp?v=8b6b0bde" width="420" height="150" alt=""><div><b>VR-11 레일건</b><p><em>꾹 눌러서 충전 → 손을 떼면 발사.</em> 1초 꽉 채우면 몸 130 · 머리 245. 탄이 모든 걸 <em>관통</em>해요. 탄창 4.</p></div></li>
+          <li><img class="gun-pic" data-gun="shotgun" src="img/guns/shotgun.webp?v=8b6b0bde" width="420" height="150" alt=""><div><b>SG-04 산탄총</b><p>육각 산탄 8발이 퍼져 나가요. 한 발당 몸 12 · 머리 17이라서 <em>가까이서 다 맞히면 96 이상</em>, 멀면 대부분 빗나가요. 탄창 6.</p></div></li>
+          <li><img class="gun-pic" data-gun="arc" src="img/guns/arc.webp?v=8b6b0bde" width="420" height="150" alt=""><div><b>AC-7 번개 방사기</b><p>누르고 있으면 번개가 조준점 근처(점선 원 안) 목표에 <em>알아서 달라붙어</em> 0.1초마다 피해 9. 훈련 모드에선 옆 적에게 <em>연쇄</em>돼요. 배터리 50.</p></div></li>
+          <li><img class="gun-pic" data-gun="swarm" src="img/guns/swarm.webp?v=8b6b0bde" width="420" height="150" alt=""><div><b>MX-6 유도 미사일</b><p>목표를 점선 원 안에 <em>0.7초 붙잡으면 록온</em>, 미사일이 쫓아가 꽂혀요 (발당 50). 록온 전에 쏘면 직진만 하고, 상대가 화면 밖으로 피하면 놓쳐요. 6연장.</p></div></li>
+          <li><img class="gun-pic" data-gun="gatling" src="img/guns/gatling.webp?v=8b6b0bde" width="420" height="150" alt=""><div><b>TY-20 회전포</b><p><em>꾹 누르고 있으면 총열이 돌면서 점점 빨라져요.</em> 1초쯤 지나면 1초에 약 15발! 발당 몸 12 · 머리 20 · 탄창 90. 손을 떼면 다시 느려지고, 장전이 길어요 (2.3초).</p></div></li>
+          <li><img class="gun-pic" data-gun="gravity" src="img/guns/gravity.webp?v=8b6b0bde" width="420" height="150" alt=""><div><b>GV-3 중력포</b><p>느린 블랙홀이 날아가 <em>조준점에서 터져요</em>. 한가운데면 110, 점선 원 끝이면 40. 날아가는 동안 계속 겨누세요. 훈련 모드에선 적과 총알을 <em>빨아들여요</em>. 탄창 3.</p></div></li>
+          <li><img class="gun-pic" data-gun="disc" src="img/guns/disc.webp?v=8b6b0bde" width="420" height="150" alt=""><div><b>RB-5 톱날 발사기</b><p>맞은 톱날이 <em>한 바퀴 돌아와 한 번 더</em> 베어요 (42 + 42, 머리 75). 돌아올 때까지 상대를 점선 원 안에 두세요. 훈련 모드에선 적 사이를 <em>튕겨 다녀요</em>. 탄창 6.</p></div></li>
+          <li><img class="gun-pic" data-gun="revolver" src="img/guns/revolver.webp?v=8b6b0bde" width="420" height="150" alt=""><div><b>RV-6 리볼버</b><p><em>결투의 그 총이에요.</em> 한 발씩 끊어 쏘면 겨눈 곳에 정확히 꽂히고, 꾹 누르면 공이를 때리며 <em>난사</em>하는데 갈수록 많이 퍼져요. 몸 65 · 머리 140 · 탄창 6.</p></div></li>
         </ul>
       </section>
       <section>
@@ -593,6 +598,6 @@ window.__fresh = new Promise(function (go) {
 </div>
 
 <script src="lib/peerjs.min.js" defer></script>
-<script type="module" src="js/main.js?v=37311042" onerror="__load.fail()"></script>
+<script type="module" src="js/main.js?v=42766156" onerror="__load.fail()"></script>
 </body>
 </html>
