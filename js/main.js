@@ -3363,7 +3363,7 @@ function endHunt() {
     retry: '다시 도전',
   });
 }
-function syncHuntBest() { const b = huntBest().best; $('#huntSub').textContent = b ? `혼자 · 최고 ${b}/10명` : '혼자 · 현상범 10명'; }
+function syncHuntBest() { const b = huntBest().best; $('#huntSub').textContent = b ? `최고 ${b}/10명` : '현상범 10명'; }
 
 // ---------------- networking / lobby
 const myName = () => (D.lName.value.trim() || '파일럿').slice(0, 10);
@@ -3604,7 +3604,7 @@ async function begin(mode) {
   const kind = G.duel ? 'versus' : mode;
   Sfx.init();
   Sfx.ui(900);
-  titleMsg('');
+  titleMsg(''); closeMenus();
   G.kind = kind;
   setModeClasses(kind);
   G.sim = false;
@@ -3967,6 +3967,10 @@ setWeapon(G.weapon);
 $('#btnMedal').addEventListener('click', () => { Sfx.init(); Sfx.ui(1300); medals.render($('#mdBody')); $('#medals').classList.remove('hidden'); });
 $('#dClose').addEventListener('click', () => { Sfx.ui(800); $('#medals').classList.add('hidden'); });
 $('#mdBody').addEventListener('click', e => { const b = e.target.closest('[data-paint]'); if (!b || b.disabled || !medals.choose(b.dataset.paint)) return; Sfx.reload(); medals.render($('#mdBody')); setTimeout(repaint, 30); });
+// the cover asks how many play; each answer opens its own list of games
+const gameMenus = document.querySelectorAll('.gmenu'), closeMenus = () => gameMenus.forEach(e => e.classList.add('hidden'));
+for (const [b, m] of [['#btnOne', '#smenu'], ['#btnTwo', '#dmenu'], ['#btnParty', '#pmenu']]) $(b).addEventListener('click', () => { Sfx.init(); Sfx.ui(1200); titleMsg(''); $(m).classList.remove('hidden'); });
+document.querySelectorAll('.g-back').forEach(b => b.addEventListener('click', () => { Sfx.ui(800); closeMenus(); }));
 $('#btnVersus').addEventListener('click', () => begin('versus'));
 $('#btnDuel').addEventListener('click', () => begin('duel'));
 $('#btnHunt').addEventListener('click', () => begin('hunt'));
@@ -3976,7 +3980,7 @@ $('#btnSolo').addEventListener('click', () => { G.pass = null; begin('solo'); })
 function syncChapters() {
   const b = pveBest(); document.querySelectorAll('.chap[data-ch]').forEach(el => { const i = Number(el.dataset.ch), m = el.querySelector('.c-rank'), v = i === DAILY ? (dailyBest().best ? dailyBest().best.toLocaleString() + '점' : '') : i === ENDLESS ? (b.e ? b.e + '파' : '') : b.r[i] || ''; m.textContent = v || (i === DAILY ? '오늘 도전!' : i === ENDLESS ? '기록 없음' : '도전!'); m.classList.toggle('got', !!v); });
   const day = dailyPlan(); $('#dayTxt').innerHTML = `${day.tw.name} · ${wpnOf(day.w).kr}`; $('#dayDate').textContent = `${Number(day.key.slice(5, 7))}/${Number(day.key.slice(8))}`;
-  const done = b.r.filter(Boolean).length; $('#pveSub').textContent = b.e ? `혼자 · 무한 최고 ${b.e}파` : done ? `혼자 · ${done}/3장 돌파` : '혼자 · 3개 장 + 무한';
+  const done = b.r.filter(Boolean).length; $('#pveSub').textContent = b.e ? `무한 최고 ${b.e}파` : done ? `${done}/3장 돌파` : '3개 장 + 무한 습격';
 }
 syncChapters();
 $('#btnPve').addEventListener('click', () => { Sfx.init(); Sfx.ui(1200); syncChapters(); $('#chapters').classList.remove('hidden'); });
@@ -4079,20 +4083,18 @@ function partyLeave() {
   for (const e of [D.result, D.pauseScr, D.hud, D.warning]) e.classList.add('hidden'); body.classList.remove('od', 'danger', 'duel', 'glitch');
   G.mode = 'party'; keepAwake(true);
 }
-$('#btnParty').addEventListener('click', () => { Sfx.init(); Sfx.ui(1200); $('#pmenu').classList.remove('hidden'); });
-$('#mClose').addEventListener('click', () => { Sfx.ui(800); $('#pmenu').classList.add('hidden'); });
-$('#pmCup').addEventListener('click', () => { Sfx.ui(1300); $('#pmenu').classList.add('hidden'); party.sheet(); });
+$('#pmCup').addEventListener('click', () => { Sfx.ui(1300); closeMenus(); party.sheet(); });
 if (/[?&]p=\d{4}(&|$)/.test(location.search)) party.sheet();          // came in through a room's QR code
 
 // ---------------- one phone, many players: the sentry game (turret.js) and the bomb that is handed round (a variant of 원폰 모드)
 const turret = createTurret({ Sfx, cam, toon, detect: (v, n) => detectPose(v, n, true), quality: () => Q.L, medal: id => medals.add(id), title: goTitle });
 $('#pmTurret').addEventListener('click', async () => {
-  Sfx.init(); Sfx.ui(1200); titleMsg(''); $('#pmenu').classList.add('hidden'); G.duel = G.hunt = false; G.sim = false; body.classList.remove('sim'); G.gyroOn = null;
+  Sfx.init(); Sfx.ui(1200); titleMsg(''); closeMenus(); G.duel = G.hunt = false; G.sim = false; body.classList.remove('sim'); G.gyroOn = null;
   try { await startCamera('user'); } catch (e) { titleMsg('앞면 카메라를 켤 수 없어요. 카메라 권한을 허용했는지, https 주소로 접속했는지 확인해 주세요.'); return; }
   D.title.classList.add('hidden'); if (!(await boot('solo'))) { goTitle(); return; }
   G.mode = 'turret'; body.classList.add('turret'); keepAwake(true); turret.start();
 });
-$('#pmBomb').addEventListener('click', () => { $('#pmenu').classList.add('hidden'); G.pass = {}; begin('solo'); });
+$('#pmBomb').addEventListener('click', () => { G.pass = {}; begin('solo'); });
 $('#paGot').addEventListener('click', passGot);
 
 // the menu is shown once it is complete: guns, lettering. Pictures that do not arrive hold it up for 4 s at most

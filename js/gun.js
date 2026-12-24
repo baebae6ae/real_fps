@@ -388,7 +388,7 @@ function buildSniper(M, T) {
   // receiver
   mesh(prism([[0.1, -0.04], [0.1, 0.03], [0.12, 0.045], [0.52, 0.045], [0.56, 0.02], [0.56, -0.03], [0.5, -0.045], [0.12, -0.045]], W, 0.006), M.dark, g);
   // white armour shell
-  mesh(prism([[0.14, 0.02], [0.18, 0.054], [0.5, 0.054], [0.6, 0.03], [0.64, 0.0], [0.6, -0.026], [0.2, -0.03], [0.14, -0.012]], W + 0.014, 0.008), M.white, g);
+  mesh(prism([[0.14, 0.02], [0.18, 0.054], [0.5, 0.054], [0.6, 0.03], [0.64, 0.0], [0.6, -0.026], [0.2, -0.03], [0.14, -0.012]], W + 0.014, 0.008), M.snow, g);
   mesh(prism([[0.3, -0.03], [0.6, -0.03], [0.58, -0.052], [0.34, -0.052]], W + 0.006, 0.004), M.orange, g);
   // capacitor bank on the camera side: 2x3 hex ports
   const cap = prism([[0.22, -0.02], [0.44, -0.02], [0.46, 0.0], [0.44, 0.04], [0.22, 0.04]], 0.02, 0.003);
@@ -404,12 +404,12 @@ function buildSniper(M, T) {
   }
   // long fluted barrel shroud (square) + barrel + big brake: the whole assembly recoils into the receiver
   const barrel = part(g);
-  mesh(boxAt(0.034, 0.034, 0.36, 0, 0.012, 0.82), M.white, barrel);
+  mesh(boxAt(0.034, 0.034, 0.36, 0, 0.012, 0.82), M.snow, barrel);
   for (let i = 0; i < 5; i++) mesh(boxAt(0.038, 0.006, 0.05, 0, 0.026, 0.68 + i * 0.065), M.black, barrel);
   mesh(boxAt(0.0025, 0.004, 0.34, -0.0185, 0.0, 0.82), M.glow, barrel);
   mesh(cylAt(0.012, 0.011, 0.24, 0, 0.012, 1.11), M.metal, barrel);
   // lance cell: one long glowing cartridge per reload, laid into the gap in front of the receiver
-  const rod = o => { mesh(cylAt(0.0135, 0.0135, 0.1, 0, 0, 0, 12), M.cellFull, o); for (const u of [-0.046, 0, 0.046]) mesh(cylAt(0.0165, 0.0165, 0.014, 0, 0, u, 12), u ? M.orange : M.white, o); return o; };
+  const rod = o => { mesh(cylAt(0.0135, 0.0135, 0.1, 0, 0, 0, 12), M.cellFull, o); for (const u of [-0.046, 0, 0.046]) mesh(cylAt(0.0165, 0.0165, 0.014, 0, 0, u, 12), u ? M.orange : M.snow, o); return o; };
   const cell = rod(part(g)), held = rod(part(new THREE.Group())); cell.position.set(0, 0.014, -0.705); cell.visible = false;
   const MU = 1.27;
   mesh(boxAt(0.05, 0.044, 0.1, 0, 0.012, MU), M.dark, barrel);
@@ -428,7 +428,7 @@ function buildSniper(M, T) {
   mesh(cylAt(0.036, 0.036, 0.012, 0, SV, SU + 0.16, 24), M.orange, g);
   const lens = new THREE.CircleGeometry(0.029, 24); lens.translate(0, SV, -(SU - 0.151)); lens.rotateY(0);
   const lensBack = new THREE.Mesh(lens, M.lens); lensBack.rotation.y = 0; g.add(lensBack);
-  mesh(boxAt(0.02, 0.03, 0.03, 0, SV + 0.02, SU), M.white, g);                // turret
+  mesh(boxAt(0.02, 0.03, 0.03, 0, SV + 0.02, SU), M.snow, g);                // turret
   mesh(cylAt(0.012, 0.012, 0.03, -0.034, SV, SU).rotateZ(0), M.mid, g);
   for (const u of [SU - 0.07, SU + 0.07]) mesh(boxAt(0.03, 0.05, 0.018, 0, 0.066, u), M.black, g);   // rings
   // grip, mag, guard
@@ -436,14 +436,14 @@ function buildSniper(M, T) {
   mesh(prism([[-0.024, 0], [0.024, 0], [0.028, -0.1], [-0.02, -0.105]], 0.036, 0.006), M.black, grip);
   const mag = new THREE.Group(); mag.position.set(0, -0.045, -0.42); mag.rotation.x = -0.05; g.add(mag);
   mag.userData.keep = true;
-  mesh(prism([[-0.035, 0], [0.035, 0], [0.03, -0.08], [-0.035, -0.08]], 0.044, 0.005), M.white, mag);
+  mesh(prism([[-0.035, 0], [0.035, 0], [0.03, -0.08], [-0.035, -0.08]], 0.044, 0.005), M.snow, mag);
   mesh(boxAt(0.046, 0.01, 0.07, 0, -0.066, 0), M.orange, mag);
   mesh(boxAt(0.047, 0.026, 0.05, 0, -0.035, 0.0), M.black, mag);
   mesh(boxAt(0.049, 0.016, 0.04, 0, -0.035, 0.0), M.cell, mag);
   mesh(prism([[0.32, -0.04], [0.38, -0.04], [0.38, -0.07], [0.37, -0.07], [0.37, -0.048], [0.33, -0.048]], 0.012, 0.002), M.dark, g);
   // skeletal stock + cheek rest
   mesh(prism([[-0.06, -0.12], [0.0, -0.12], [0.12, -0.04], [0.12, -0.02], [0.02, -0.06], [-0.03, -0.06]], 0.04, 0.005), M.black, g);
-  mesh(prism([[-0.06, -0.01], [0.12, 0.0], [0.12, 0.026], [-0.04, 0.03]], 0.044, 0.005), M.white, g);
+  mesh(prism([[-0.06, -0.01], [0.12, 0.0], [0.12, 0.026], [-0.04, 0.03]], 0.044, 0.005), M.snow, g);
   mesh(boxAt(0.05, 0.14, 0.022, 0, -0.06, -0.06), M.dark, g);
   // cables from capacitor to barrel
   const sx = -(W + 0.014) / 2;
@@ -568,8 +568,8 @@ function buildRail(M, T) {
   mesh(boxAt(0.022, 0.003, RLn - 0.02, 0, 0.0305, RU), M.railGlow, top);
   mesh(boxAt(0.022, 0.003, RLn - 0.02, 0, -0.0125, RU), M.railGlow, bot);
   mesh(boxAt(0.004, 0.004, RLn - 0.04, 0, 0.009, RU), M.railGlow, g);
-  mesh(prism([[R0, 0.052], [R1 - 0.12, 0.052], [R1 - 0.08, 0.06], [R0 + 0.04, 0.064]], 0.036, 0.003), M.red, top);
-  mesh(prism([[R0, -0.034], [R1 - 0.16, -0.034], [R1 - 0.2, -0.042], [R0 + 0.02, -0.044]], 0.036, 0.003), M.red, bot);
+  mesh(prism([[R0, 0.052], [R1 - 0.12, 0.052], [R1 - 0.08, 0.06], [R0 + 0.04, 0.064]], 0.036, 0.003), M.red2, top);
+  mesh(prism([[R0, -0.034], [R1 - 0.16, -0.034], [R1 - 0.2, -0.042], [R0 + 0.02, -0.044]], 0.036, 0.003), M.red2, bot);
   for (let u = 0.52; u < 0.98; u += 0.075) for (const sx of [-1, 1]) mesh(boxAt(0.005, 0.09, 0.014, sx * 0.0185, 0.009, u), M.dark, g);
   // accelerator coils
   for (const u of [0.6, 0.74, 0.88]) {
@@ -705,7 +705,7 @@ function buildShotgun(M, T) {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0018, 4, 18).translate(t.x, t.y, z + 0.002), M.port.clone());
     rim.userData.keep = true; rim.userData.glow = true; pod.add(rim); breech.push(rim);
     const m = part(pod); m.visible = false; slugs.push(m);
-    mesh(cylAt(0.0125, 0.0125, 0.074, t.x, t.y, -z + 0.012, 14), M.red, m); mesh(cylAt(0.0105, 0.0105, 0.004, t.x, t.y, -z + 0.05, 14), M.white, m);
+    mesh(cylAt(0.0125, 0.0125, 0.074, t.x, t.y, -z + 0.012, 14), M.ammo, m); mesh(cylAt(0.0105, 0.0105, 0.004, t.x, t.y, -z + 0.05, 14), M.white, m);
     mesh(cylAt(0.0135, 0.0135, 0.022, t.x, t.y, -z - 0.034, 14), M.brass, m); mesh(cylAt(0.0055, 0.0055, 0.004, t.x, t.y, -z - 0.046, 10), M.dark, m);
   });
   // carrier frame: brings all six shells at once
@@ -811,7 +811,7 @@ function buildArc(M, T) {
   const g = new THREE.Group();
   const W = 0.06, SX = -(W + 0.014) / 2;
   mesh(prism([[0.02, -0.058], [0.02, 0.03], [0.05, 0.046], [0.42, 0.046], [0.46, 0.03], [0.46, -0.03], [0.36, -0.042], [0.34, -0.058], [0.1, -0.058], [0.06, -0.058]], W, 0.006), M.dark, g);
-  mesh(prism([[0.08, 0.03], [0.12, 0.064], [0.4, 0.064], [0.47, 0.04], [0.48, 0.0], [0.1, -0.006]], W + 0.014, 0.008), M.white, g);
+  mesh(prism([[0.08, 0.03], [0.12, 0.064], [0.4, 0.064], [0.47, 0.04], [0.48, 0.0], [0.1, -0.006]], W + 0.014, 0.008), M.trim, g);
   mesh(prism([[0.13, -0.004], [0.36, -0.004], [0.4, 0.02], [0.36, 0.048], [0.15, 0.048]], 0.006, 0.002), M.blue, g).position.x = SX - 0.002;
   mesh(boxAt(0.003, 0.004, 0.24, SX - 0.006, 0.024, 0.26), M.arcCoil, g);
   // glass discharge tube with filament and coils
@@ -832,7 +832,7 @@ function buildArc(M, T) {
   mesh(cylAt(0.026, 0.026, 0.29, 0, 0, 0, 20), M.tubeLit, held); for (const u of [-0.09, -0.045, 0, 0.045, 0.09]) mesh(cylAt(0.0285, 0.0285, 0.008, 0, 0, u, 20), M.copper, held); for (const u of [-0.143, 0.143]) mesh(cylAt(0.0305, 0.0305, 0.024, 0, 0, u, 16), M.orange, held);      // fresh one: brightly lit
   for (let i = 0; i < 3; i++) { const a = PI / 2 + i * TAU / 3; mesh(cylAt(0.004, 0.004, 0.3, Math.cos(a) * 0.037, TV + Math.sin(a) * 0.037, TU, 6), M.dark, g); }
   // emitter head
-  mesh(cylAt(0.036, 0.022, 0.05, 0, TV, 0.81, 12), M.white, g);
+  mesh(cylAt(0.036, 0.022, 0.05, 0, TV, 0.81, 12), M.trim, g);
   mesh(cylAt(0.038, 0.038, 0.008, 0, TV, 0.79, 12), M.orange, g);
   const ball = new THREE.IcosahedronGeometry(0.016, 1); ball.translate(0, TV, -0.845); mesh(ball, M.metal, g);
   for (let i = 0; i < 3; i++) {
@@ -852,7 +852,7 @@ function buildArc(M, T) {
   const grip = gripAt(g, M, 0.28, 0.3);
   const mag = cellMag(g, M, 0.42, -0.044, M.blue);
   mesh(prism([[-0.03, -0.12], [0.02, -0.12], [0.1, -0.045], [0.1, -0.025], [0.02, -0.06], [-0.03, -0.06]], 0.04, 0.005), M.black, g);
-  mesh(prism([[-0.03, -0.01], [0.1, 0.0], [0.1, 0.026], [-0.02, 0.03]], 0.044, 0.005), M.white, g);
+  mesh(prism([[-0.03, -0.01], [0.1, 0.0], [0.1, 0.026], [-0.02, 0.03]], 0.044, 0.005), M.trim, g);
   mesh(boxAt(0.05, 0.14, 0.022, 0, -0.06, -0.03), M.dark, g);
   const hs = holoSight(g, M, 0.25, 0.064, M.blue);
   decal(T.arcA, 0.2, 0.05, SX - 0.0045, 0.026, 0.25, -1, g);
@@ -936,7 +936,7 @@ function buildSwarm(M, T) {
     for (const d of [-0.045, 0.045]) mesh(boxAt(0.05, 0.014, 0.014, HX / 2 - 0.03, 0, HU + d), M.dark, p);
     mesh(cylAt(0.012, 0.012, 0.12, HX, 0, HU, 14), M.black, p);
   };
-  const nose = (p, [x, y]) => { mesh(cylAt(0.0142, 0.0142, 0.03, x, y, 0.332, 16), M.white, p); mesh(cylAt(0.0142, 0.0095, 0.02, x, y, 0.357, 16), M.red, p); mesh(cylAt(0.0095, 0.002, 0.018, x, y, 0.376, 16), M.red, p); };
+  const nose = (p, [x, y]) => { mesh(cylAt(0.0142, 0.0142, 0.03, x, y, 0.332, 16), M.white, p); mesh(cylAt(0.0142, 0.0095, 0.02, x, y, 0.357, 16), M.ammo, p); mesh(cylAt(0.0095, 0.002, 0.018, x, y, 0.376, 16), M.ammo, p); };
   const pod = part(g); pod.position.set(0, TV, -PU); shape(pod);
   const tubes = [], noses = [], rims = [];
   for (const q of spots) {
@@ -1046,7 +1046,7 @@ function buildGatling(M, T) {
   mesh(cylAt(0.056, 0.05, 0.02, 0, V, 0.532, 20), M.red, g);
   // fixed shroud: half cage under the barrels, so the spin stays visible
   for (const a of [-0.35, 0.35, PI, PI - 0.8, PI + 0.8]) mesh(cylAt(0.005, 0.005, 0.3, Math.sin(a) * 0.055, V - Math.abs(Math.cos(a)) * 0.052 * (Math.cos(a) > 0 ? -1 : 1), 0.68, 8), M.dark, g);
-  mesh(new THREE.TorusGeometry(0.053, 0.008, 8, 24).translate(0, V, -0.83), M.red, g);
+  mesh(new THREE.TorusGeometry(0.053, 0.008, 8, 24).translate(0, V, -0.83), M.red2, g);
   // the cluster
   const br = part(g); br.position.set(0, V, 0);
   const R6 = 0.031;
@@ -1066,11 +1066,11 @@ function buildGatling(M, T) {
   // belt drum hanging under the receiver
   const mag = new THREE.Group(); mag.position.set(0, -0.058, -0.37); g.add(mag); mag.userData.keep = true;
   const dg = new THREE.CylinderGeometry(0.056, 0.056, 0.078, 18); dg.rotateZ(PI / 2); dg.translate(0, -0.06, 0); mesh(dg, M.dark, mag);
-  for (const x of [-0.041, 0.041]) { const c = new THREE.CylinderGeometry(0.048, 0.048, 0.007, 18); c.rotateZ(PI / 2); c.translate(x, -0.06, 0); mesh(c, M.red, mag); const c2 = new THREE.CylinderGeometry(0.02, 0.02, 0.011, 6); c2.rotateZ(PI / 2); c2.translate(x, -0.06, 0); mesh(c2, M.cell, mag); }
+  for (const x of [-0.041, 0.041]) { const c = new THREE.CylinderGeometry(0.048, 0.048, 0.007, 18); c.rotateZ(PI / 2); c.translate(x, -0.06, 0); mesh(c, M.red2, mag); const c2 = new THREE.CylinderGeometry(0.02, 0.02, 0.011, 6); c2.rotateZ(PI / 2); c2.translate(x, -0.06, 0); mesh(c2, M.cell, mag); }
   mesh(boxAt(0.05, 0.03, 0.05, 0, -0.006, 0), M.black, mag);
   for (let i = 0; i < 4; i++) { const a = PI * 0.12 + i * 0.3; const b = new THREE.CylinderGeometry(0.005, 0.005, 0.05, 8); b.rotateZ(PI / 2); b.translate(0, -0.06 + Math.sin(a) * 0.058, -Math.cos(a) * 0.058); mesh(b, M.brass, mag); }
   mesh(prism([[-0.03, -0.1], [0.03, -0.1], [0.05, -0.03], [0.04, 0.03], [-0.03, 0.024]], W, 0.007), M.black, g);
-  mesh(boxAt(W + 0.006, 0.12, 0.018, 0, -0.036, -0.036), M.red, g);
+  mesh(boxAt(W + 0.006, 0.12, 0.018, 0, -0.036, -0.036), M.red2, g);
   const hs = holoSight(g, M, 0.26, 0.072, M.red);
   decal(T.gtA, 0.2, 0.05, SX - 0.0052, 0.024, 0.255, -1, g);
   decal(T.hazard, 0.12, 0.012, SX + 0.002, -0.032, 0.38, -1, g);
@@ -1130,7 +1130,7 @@ function buildGatling(M, T) {
 function buildGravity(M, T) {
   const g = new THREE.Group(), W = 0.066, SX = -(W + 0.014) / 2, V = 0.014, CU = 0.72;
   mesh(prism([[0.02, -0.06], [0.02, 0.03], [0.07, 0.05], [0.44, 0.05], [0.52, 0.026], [0.52, -0.02], [0.4, -0.05], [0.1, -0.06]], W, 0.007), M.dark, g);
-  mesh(prism([[0.07, 0.026], [0.12, 0.068], [0.38, 0.068], [0.5, 0.04], [0.53, 0.012], [0.36, 0.0], [0.1, 0.0]], W + 0.014, 0.009), M.white, g);
+  mesh(prism([[0.07, 0.026], [0.12, 0.068], [0.38, 0.068], [0.5, 0.04], [0.53, 0.012], [0.36, 0.0], [0.1, 0.0]], W + 0.014, 0.009), M.trim, g);
   mesh(prism([[0.14, 0.004], [0.36, 0.006], [0.42, 0.026], [0.35, 0.05], [0.16, 0.05]], 0.006, 0.002), M.armor, g).position.x = SX - 0.002;
   mesh(prism([[0.1, -0.012], [0.4, -0.012], [0.44, -0.03], [0.12, -0.04]], W + 0.008, 0.004), M.armor, g);
   mesh(boxAt(0.003, 0.004, 0.2, SX - 0.0065, 0.006, 0.26), M.gravRing, g);
@@ -1145,7 +1145,7 @@ function buildGravity(M, T) {
   // claws, hinged at the collar
   const claws = [0, 1, 2].map(i => {
     const a = PI / 2 + i * TAU / 3, c = part(g); c.rotation.z = a - PI / 2; c.position.set(0, V, -0.6);
-    const q = part(c); mesh(prism([[0, 0.026], [0.03, 0.062], [0.13, 0.086], [0.23, 0.058], [0.262, 0.022], [0.226, 0.04], [0.13, 0.066], [0.045, 0.046], [0.02, 0.02]], 0.028, 0.005), M.white, q);
+    const q = part(c); mesh(prism([[0, 0.026], [0.03, 0.062], [0.13, 0.086], [0.23, 0.058], [0.262, 0.022], [0.226, 0.04], [0.13, 0.066], [0.045, 0.046], [0.02, 0.02]], 0.028, 0.005), M.trim, q);
     mesh(prism([[0.05, 0.07], [0.13, 0.092], [0.2, 0.073], [0.13, 0.082]], 0.014, 0.003), M.armor2, q); mesh(boxAt(0.012, 0.012, 0.014, 0, 0.026, 0.252), M.gravRing, q); return q;
   });
   mesh(prism([[0.44, -0.024], [0.6, -0.03], [0.6, -0.066], [0.46, -0.066]], 0.046, 0.006), M.black, g); mesh(boxAt(0.05, 0.005, 0.1, 0, -0.067, 0.53), M.armor2, g);
@@ -1208,10 +1208,10 @@ function buildDisc(M, T) {
   const g = new THREE.Group(), W = 0.062, SX = -(W + 0.014) / 2, DU = 0.68, DV = 0.03;
   mesh(prism([[0.02, -0.06], [0.02, 0.028], [0.06, 0.044], [0.42, 0.044], [0.5, 0.012], [0.5, -0.03], [0.38, -0.05], [0.1, -0.058]], W, 0.006), M.dark, g);
   mesh(prism([[0.08, 0.024], [0.12, 0.064], [0.38, 0.064], [0.47, 0.03], [0.5, 0.004], [0.34, -0.008], [0.1, -0.004]], W + 0.014, 0.008), M.teal, g);
-  mesh(prism([[0.14, 0.002], [0.34, 0.0], [0.4, 0.018], [0.34, 0.046], [0.16, 0.046]], 0.006, 0.002), M.white, g).position.x = SX - 0.002;
+  mesh(prism([[0.14, 0.002], [0.34, 0.0], [0.4, 0.018], [0.34, 0.046], [0.16, 0.046]], 0.006, 0.002), M.trim, g).position.x = SX - 0.002;
   // launch deck: two rails with a gap for the blade, orange guard teeth at the front
   for (const x of [-1, 1]) {
-    mesh(prism([[0.44, -0.006], [0.86, 0.004], [0.9, 0.014], [0.86, 0.022], [0.44, 0.018]], 0.02, 0.004), M.white, g).position.x = x * 0.05;
+    mesh(prism([[0.44, -0.006], [0.86, 0.004], [0.9, 0.014], [0.86, 0.022], [0.44, 0.018]], 0.02, 0.004), M.trim, g).position.x = x * 0.05;
     mesh(boxAt(0.024, 0.012, 0.06, x * 0.05, 0.02, 0.86), M.orange, g); mesh(boxAt(0.005, 0.005, 0.34, x * 0.038, 0.02, 0.66), M.glow, g);
   }
   mesh(prism([[0.42, -0.034], [0.8, -0.022], [0.8, -0.006], [0.42, 0.004]], 0.092, 0.006), M.dark, g); mesh(cylAt(0.018, 0.018, 0.02, 0, 0, 0, 16).rotateX(PI / 2).translate(0, 0.004, -DU), M.metal, g);
@@ -1458,7 +1458,7 @@ export function createGun() {
     brass: steel(0xffc23d, { metal: 0.8 }),
     brassLit: toon(0xffcf52, { gloss: 0.8, metal: 0.8 }),
     walnut: lac(0xb4581f, { gloss: 0.5 }),
-    yellow: lac(0xffc814),
+    snow: lac(0xfdf6e3), trim: lac(0xfdf6e3), red2: lac(0xe0203c), ammo: lac(0xe0203c),       // white bodies, white and red second colours, red shells and missile tips (never painted)
     olive: lac(0x8a9c3a, { gloss: 0.3 }),
     sand: lac(0xe8cd8c, { gloss: 0.3 }),
     blue: lac(0x2b62e6),
@@ -2095,8 +2095,10 @@ export function createGun() {
   }
 
   // paint job: only the coloured armour plates change (null = as designed)
-  const FACTORY = { a: 0x6d2fe0, b: 0x9a66ff, o: 0xff7a0a };
-  function setPaint(p) { const c = p || FACTORY; M.armor.color.set(c.a); M.armorDS.color.set(c.a); M.armor2.color.set(c.b); M.orange.color.set(c.o); }
+  // a paint job recolours the body (a), the second colour (b) and the small accents (o) of every gun, whatever its own colours are
+  const COATS = { a: ['armor', 'armorDS', 'snow', 'red', 'olive', 'blue', 'teal', 'blued'], b: ['armor2', 'sand', 'trim', 'red2', 'walnut'], o: ['orange'] }, factory = {};
+  for (const k in COATS) for (const n of COATS[k]) factory[n] = M[n].color.getHex();
+  function setPaint(p) { for (const k in COATS) for (const n of COATS[k]) M[n].color.set(p ? p[k] : factory[n]); }
   return { draw, out, setKind, portrait, setPaint, is3d: true, RL };
 }
 
