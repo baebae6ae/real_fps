@@ -3667,6 +3667,7 @@ async function boot(kind) {
       return false;
     }
   }
+  if (gun.portrait && !boot.warm) { boot.warm = true; try { gun.portrait(G.weapon, 64, 40); } catch (e) { /* only so that the first shot does not stutter */ } }
   if (G.hunt && document.fonts) document.fonts.load('400 20px "Black Han Sans"', OUTLAWS.map(q => q.name + q.say).join('')).catch(() => {});       // names ready before the posters fly in
   if (G.hunt && !(outlaw ||= createOutlaw())) { D.boot.classList.add('hidden'); titleMsg('이 기기에서는 3D 그래픽(WebGL)을 켤 수 없어 혼자 결투를 할 수 없어요.'); return false; }
   await wait(220);
@@ -3897,7 +3898,7 @@ toon.slow = () => { syncToon(); alertText('느려져서 만화 화면을 껐어�
 toon.set(localStorage.getItem('yg-toon') !== '0'); syncToon();
 $('#btnToon').addEventListener('click', flipToon);
 $('#pToon').addEventListener('click', flipToon);
-$('#btnGuide').addEventListener('click', () => { drawArmPics(); nadeList();  Sfx.init(); Sfx.ui(1200); D.guide.classList.remove('hidden'); D.guide.querySelector('.s-body').scrollTop = 0; });
+$('#btnGuide').addEventListener('click', () => { nadeList(); Sfx.init(); Sfx.ui(1200); D.guide.classList.remove('hidden'); D.guide.querySelector('.s-body').scrollTop = 0; });
 $('#gClose').addEventListener('click', () => { Sfx.ui(800); D.guide.classList.add('hidden'); });
 D.sound.addEventListener('click', () => { Sfx.init(); Sfx.setMuted(!Sfx.muted); syncSoundLabels(); Sfx.ui(1200); });
 function setWeapon(w) {
@@ -3910,21 +3911,22 @@ function setWeapon(w) {
   const info = $('#armInfo');
   if (info && sel) info.innerHTML = `<b>${WPN[G.weapon].name}</b>${sel.dataset.info || ''}`;
   if (sel) showArm(sel);
-  if (armPics) drawHero();
+  drawHero();
 }
-// cover art: the selected weapon big, small inked pictures of all of them on the cards and in the guide
-const heroPics = {};
-function drawHero() {
-  const c = $('#heroGun'); if (!c || G.mode !== 'title') return;
-  if (!gun.portrait) {                                      // no WebGL: the ink silhouette instead
-    const h = c.parentNode, v = h.querySelector('.hero-sil') || h.appendChild(document.createElement('div')); v.className = 'hero-sil';
-    v.innerHTML = `<svg><use href="#i-${G.weapon}"/></svg>`; return;
-  }
-  const src = heroPics[G.weapon] ||= gun.portrait(G.weapon, 1000, 620, { yaw: 0.5, pitch: 0.16 }); if (!src) return;
+// cover art: the selected weapon big, small inked pictures of all of them on the cards and in the guide.
+// The factory colours are ready-made files (img/guns, drawn by gun.portrait); only a paint job is drawn here
+const heroPics = {}, gunPic = f => new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `img/guns/${f}.webp`; });
+let painted = !!medals.apply().id && !!gun.portrait;
+const heroPic = async id => heroPics[id] ||= (!painted && await gunPic(id + '-big')) || (gun.portrait ? gun.portrait(id, 1000, 620, { yaw: 0.5, pitch: 0.16 }) : null);
+async function drawHero() {
+  const c = $('#heroGun'), id = G.weapon; if (G.mode !== 'title') return;
+  const src = await heroPic(id); if (!src || id !== G.weapon) return;
   c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
   c.classList.remove('in'); void c.offsetWidth; c.classList.add('in');
 }
-let armPics = 0;
+function drawArmPics() {
+  for (const id of WPN_IDS) { const url = painted ? gun.portrait(id, 420, 150, { yaw: 0, pitch: 0.05 }).toDataURL() : `img/guns/${id}.webp`; document.querySelectorAll(`img.gun-pic[data-gun="${id}"]`).forEach(i => { i.src = url; }); }
+}
 // guide: the nine grenades, drawn once
 function nadeList() {
   const l = $('#nadeList'); if (l.firstChild) return;
@@ -3933,16 +3935,6 @@ function nadeList() {
     d.innerHTML = `<b>${S.kr}</b> <small>${WPN[id].kr}</small><p>${S.tip}</p>`; li.append(c, d); l.append(li);
   }
 }
-function drawArmPics() {
-  if (armPics || !gun.portrait) return;
-  armPics = 1;
-  for (const id of WPN_IDS) {
-    const src = gun.portrait(id, 420, 150, { yaw: 0, pitch: 0.05 }); if (!src) return;
-    document.querySelectorAll(`svg use[href="#i-${id}"]`).forEach(u => { const o = u.parentNode, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.dataset.gun = id; c.className = 'gun-pic ' + (o.getAttribute('class') || ''); c.getContext('2d').drawImage(src, 0, 0); o.replaceWith(c); });
-  }
-  gun.setKind(G.weapon);
-}
-requestAnimationFrame(() => setTimeout(() => { try { if (gun.portrait) { drawHero(); drawArmPics(); } else armPics = 2; if (armPics === 2) drawHero(); } catch (e) { console.warn('cover art', e); } }, 60));
 // keep the chosen card inside the swipe row (horizontal scroll only, the title itself must not jump)
 function showArm(el, smooth = true) {
   const row = el.parentNode, l = el.offsetLeft - row.offsetLeft, r = l + el.offsetWidth;
@@ -3957,11 +3949,9 @@ document.querySelectorAll('.arms-nav button').forEach(b => b.addEventListener('c
 }));
 // a new paint: the cover and the weapon cards are drawn again
 function repaint() {
-  medals.apply(); for (const k in heroPics) delete heroPics[k]; if (!gun.portrait) return; drawHero();
-  for (const id of WPN_IDS) { const src = gun.portrait(id, 420, 150, { yaw: 0, pitch: 0.05 }); if (src) document.querySelectorAll(`canvas.gun-pic[data-gun="${id}"]`).forEach(c => { const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0); }); }
-  gun.setKind(G.weapon);
+  painted = !!medals.apply().id && !!gun.portrait; for (const k in heroPics) delete heroPics[k];
+  drawHero(); drawArmPics(); gun.setKind(G.weapon);
 }
-medals.apply();
 setWeapon(G.weapon);
 $('#btnMedal').addEventListener('click', () => { Sfx.init(); Sfx.ui(1300); medals.render($('#mdBody')); $('#medals').classList.remove('hidden'); });
 $('#dClose').addEventListener('click', () => { Sfx.ui(800); $('#medals').classList.add('hidden'); });
@@ -4093,6 +4083,17 @@ $('#pmTurret').addEventListener('click', async () => {
 });
 $('#pmBomb').addEventListener('click', () => { $('#pmenu').classList.add('hidden'); G.pass = {}; begin('solo'); });
 $('#paGot').addEventListener('click', passGot);
+
+// the menu is shown once it is complete: guns, lettering. Pictures that do not arrive hold it up for 4 s at most
+(async () => {
+  try {
+    if (painted) { drawArmPics(); gun.setKind(G.weapon); }
+    const pics = [...document.querySelectorAll('.arms img')].map(i => i.decode().catch(() => {}));
+    await Promise.race([Promise.all([heroPic(G.weapon), ...pics, document.fonts && document.fonts.ready]), wait(4000)]);
+  } catch (e) { console.warn('cover art', e); }
+  window.__load.done(); drawHero();
+  if (!painted) for (const id of WPN_IDS) await heroPic(id);        // the other covers, so that choosing a gun shows it at once
+})();
 
 // debug hook for automated checks
 window.__party = party; window.__turret = turret;

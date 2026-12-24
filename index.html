@@ -17,8 +17,51 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bangers&family=Black+Han+Sans&family=Noto+Sans+KR:wght@500;700;900&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<link rel="modulepreload" href="lib/three/three.module.min.js">
+<link rel="modulepreload" href="lib/three/BufferGeometryUtils.js">
+<link rel="modulepreload" href="lib/three/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/gun.js">
+<link rel="modulepreload" href="js/audio.js">
+<link rel="modulepreload" href="js/party.js">
+<link rel="modulepreload" href="js/nades.js">
+<link rel="modulepreload" href="js/outlaw.js">
+<link rel="modulepreload" href="js/turret.js">
+<link rel="modulepreload" href="js/issue.js">
+<link rel="modulepreload" href="js/comic.js">
+<link rel="modulepreload" href="js/toon.js">
+<link rel="modulepreload" href="js/toonmat.js">
+<link rel="modulepreload" href="js/rules.js">
+<link rel="modulepreload" href="js/medals.js">
+<link rel="modulepreload" href="js/gun2d.js">
+<link rel="modulepreload" href="js/qr.js">
+<link rel="modulepreload" href="js/pose.js">
+<link rel="modulepreload" href="js/net.js">
+<link rel="modulepreload" href="js/quality.js">
 </head>
 <body>
+
+<!-- ============ LOADING: covers the menu until everything on it is ready ============ -->
+<div id="load" class="screen load" role="status">
+  <div class="bg-fx cover"><i class="rays"></i><i class="dots"></i></div>
+  <div class="ld-in"><div class="logo"><span class="l1">HEXA</span><span class="l2">STRIKE</span></div><b class="ld-t">불러오는 중</b></div>
+  <div class="ld-bar"><i></i></div>
+  <div class="ld-bad hidden"><p></p><button type="button" class="ghost-btn">다시 시도</button></div>
+</div>
+<script>
+(function () {
+  var box = document.getElementById('load'), bar = box.querySelector('.ld-bar i'), bad = box.querySelector('.ld-bad'), over = false;
+  var want = [].map.call(document.querySelectorAll('link[rel=modulepreload]'), function (l) { return l.href; }), tm = setInterval(tick, 80), slow = setTimeout(function () { say('인터넷이 느린 것 같아요. 조금만 더 기다리거나 다시 시도해 주세요.'); }, 20000);
+  function tick() { var n = performance.getEntriesByType('resource').filter(function (e) { return want.indexOf(e.name) >= 0; }).length; bar.style.transform = 'scaleX(' + (0.06 + 0.84 * n / want.length) + ')'; }
+  function say(t) { if (over) return; bad.firstChild.textContent = t; bad.classList.remove('hidden'); }
+  function fail() { say('불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'); }
+  function named() { box.classList.add('named'); }
+  bad.lastChild.onclick = function () { location.reload(); };
+  // the lettering appears in its own typeface, not in a stand-in first
+  setTimeout(named, 1200); if (document.fonts) Promise.all([document.fonts.load('40px Bangers', 'HEXA'), document.fonts.load('900 20px "Black Han Sans"', '불러오는중')]).then(named, named);
+  window.__load = { fail: fail, done: function () { if (over) return; over = true; clearInterval(tm); clearTimeout(slow); bar.style.transform = 'none'; box.classList.add('out'); setTimeout(function () { box.remove(); }, 420); } };
+})();
+</script>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
@@ -36,15 +79,6 @@
     <symbol id="i-help" viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M18.5 19a5.5 5.5 0 1 1 7.7 5c-1.5.7-2.2 1.8-2.2 3.5v1.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="24" cy="35" r="1.8" fill="currentColor"/></symbol>
     <symbol id="i-sound" viewBox="0 0 48 48"><path d="M8 18h8l10-8v28l-10-8H8z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M32 17c3 4 3 10 0 14M37 12c6 7 6 17 0 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
     <symbol id="i-back" viewBox="0 0 48 48"><path d="M28 10 14 24l14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-    <symbol id="i-rifle" viewBox="0 0 120 40"><path d="M4 13h9l4-4h50l6 4h20v5h12v4H93v3H73l-4 4H58l-3 9h-8l3-9H38v8H25v-8H15l-5 6H4z" fill="currentColor"/><path d="M46 9V4h14v5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M110 15h6v10h-6z" fill="currentColor"/></symbol>
-    <symbol id="i-sniper" viewBox="0 0 120 40"><path d="M2 19h12l6-4h36l4 3h26v-2h22v8H86v2H62l-4 4H50l-2 8h-7l2-8H26l-9 8H9l6-8H2z" fill="currentColor"/><path d="M30 13V8h28v5z" fill="currentColor"/><path d="M26 7h4v8h-4zM58 6h5v9h-5z" fill="currentColor"/><path d="M108 15h10v10h-10z" fill="currentColor"/></symbol>
-    <symbol id="i-rail" viewBox="0 0 120 40"><path d="M4 14h8l4-4h44l4 4h6v12H60l-4 4H48l-2 8h-8l2-8H28v6H16v-6h-4l-4 4H4z" fill="currentColor"/><path d="M70 10h46v4H70zM70 22h46v4H70zM116 10l3 1.5V14h-3zM116 26l3-1.5V22h-3zM80 7h3v22h-3zM92 7h3v22h-3zM104 7h3v22h-3z" fill="currentColor"/><path d="M71 17.2h44v1.6H71z" fill="currentColor" opacity=".55"/><path d="M30 10V5h14v5" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
-    <symbol id="i-shotgun" viewBox="0 0 120 40"><path d="M4 14h10l4-4h52l4 3h10v-3h30v16H84v-2H72l-4 4H60l-2 8h-8l2-8H30v6H18v-6h-4l-4 4H4z" fill="currentColor"/><path d="M80 26h24v5H80zM46 25h10l4 5.5-4 5.5H46l-4-5.5zM113 11h4v14h-4z" fill="currentColor"/><path d="M88 13v8M94 13v8M100 13v8M106 13v8" stroke="#000" stroke-opacity=".45" stroke-width="2"/><path d="M36 10V5h14v5" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
-    <symbol id="i-arc" viewBox="0 0 120 40"><path d="M4 14h8l4-4h44l4 4h4v10H62l-4 4H50l-2 9h-8l2-9H30v6H18v-6h-4l-4 4H4z" fill="currentColor"/><path d="M66 12.5h36v11H66z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M68 23l3-10 3 10 3-10 3 10 3-10 3 10 3-10 3 10 3-10 3 10 3-10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M102 11h7l3 7-3 7h-7z" fill="currentColor"/><path d="M112 14l7 4-7 4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M30 10V5h14v5" fill="none" stroke="currentColor" stroke-width="2.4"/></symbol>
-    <symbol id="i-gatling" viewBox="0 0 120 40"><path d="M4 12h10l5-4h30l6 4v14H42a9 9 0 1 1-17 0h-7l-6 5H4z" fill="currentColor"/><path d="M57 8h5v18h-5zM64 9h44v3.4H64zM64 14.6h44v3.4H64zM64 20.2h44v3.4H64zM84 7h5v19h-5zM109 8h7v17h-7zM28 3h9v4h-9z" fill="currentColor"/></symbol>
-    <symbol id="i-gravity" viewBox="0 0 120 40"><path d="M4 13h9l5-4h40l10 5v10l-8 4H48l-2 8h-8l2-8H28v7H17v-7h-5l-4 4H4z" fill="currentColor"/><path d="M68 16C78 3 98 2 116 13 100 9 86 11 78 18zM68 24c10 13 30 14 48 3-16 4-30 2-38-5z" fill="currentColor"/><circle cx="96" cy="20" r="7" fill="currentColor"/></symbol>
-    <symbol id="i-disc" viewBox="0 0 120 40"><path d="M4 16h9l5-4h38l8 6v6H52l-2 8h-8l2-8H34v10H22V24h-8l-5 4H4z" fill="currentColor"/><path d="M58 22h58v4H58z" fill="currentColor"/><path d="M84 2l3 4 4-3 1 5 5-1-1 5 5 1-3 4H70l-3-4 5-1-1-5 5 1 1-5 4 3z" fill="currentColor"/></symbol>
-    <symbol id="i-swarm" viewBox="0 0 120 40"><path d="M4 18h8l4-4h44v12H56l-4 4H44l-2 8h-8l2-8H26v6H14v-6h-2l-4 4H4z" fill="currentColor"/><path d="M46 5h64v19H46zM110 6.5h5v4h-5zM110 12.5h5v4h-5zM110 18.5h5v4h-5zM62 0h10v5H62z" fill="currentColor"/><path d="M58 5v19M90 5v19" stroke="#000" stroke-opacity=".45" stroke-width="2.2"/></symbol>
  <symbol id="i-reload" viewBox="0 0 48 48"><path d="M18 8h12l-1.5 20h-9z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M21 13h6M21 18h6" stroke="currentColor" stroke-width="2"/><path d="M9 30a15 15 0 0 0 28 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M39 29l-1.6 8-7.4-3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 48 48"><path d="M18 10l14 14-14 14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-toon" viewBox="0 0 48 48"><path d="M5 7h38v25H24l-9 9v-9H5z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M27 11 17 22h6l-3 8 11-12h-6z" fill="currentColor"/></symbol>
@@ -178,39 +212,39 @@
     <div class="arms-lbl"><b>무기 선택</b><em>9종</em><span class="arms-nav"><button type="button" data-d="-1" aria-label="이전 무기">‹</button><button type="button" data-d="1" aria-label="다음 무기">›</button></span></div>
     <div class="arms-row" role="radiogroup" aria-label="무기 선택">
       <button class="arm" data-w="rifle" role="radio" data-info="버튼을 누르고 있으면 연사. 가장 무난한 기본 무기.">
-        <svg class="a-sil"><use href="#i-rifle"/></svg>
+        <img class="a-sil gun-pic" data-gun="rifle" src="img/guns/rifle.webp" width="420" height="150" alt="">
         <span class="a-txt"><b>HX-02 <em>돌격소총</em></b><small>연사 · 몸 21 / 머리 42</small></span>
       </button>
       <button class="arm" data-w="sniper" role="radio" data-info="한 방이 무겁다. 조준하면 스코프가 열린다.">
-        <svg class="a-sil"><use href="#i-sniper"/></svg>
+        <img class="a-sil gun-pic" data-gun="sniper" src="img/guns/sniper.webp" width="420" height="150" alt="">
         <span class="a-txt"><b>LX-09 <em>저격소총</em></b><small>한 방 · 몸 90 / 머리 180</small></span>
       </button>
       <button class="arm" data-w="rail" role="radio" data-info="꾹 눌러 레일을 충전하고 떼면 발사. 오래 모을수록 강하고 모든 걸 관통한다.">
-        <svg class="a-sil"><use href="#i-rail"/></svg>
+        <img class="a-sil gun-pic" data-gun="rail" src="img/guns/rail.webp" width="420" height="150" alt="">
         <span class="a-txt"><b>VR-11 <em>레일건</em></b><small>충전 · 관통 · 최대 130 / 245</small></span>
       </button>
       <button class="arm" data-w="shotgun" role="radio" data-info="육각 산탄 8발이 퍼진다. 가까울수록 다 맞는다. 쏠 때마다 펌프 액션.">
-        <svg class="a-sil"><use href="#i-shotgun"/></svg>
+        <img class="a-sil gun-pic" data-gun="shotgun" src="img/guns/shotgun.webp" width="420" height="150" alt="">
         <span class="a-txt"><b>SG-04 <em>산탄총</em></b><small>8발 확산 · 근접 최대 96</small></span>
       </button>
       <button class="arm" data-w="arc" role="radio" data-info="누르고 있으면 번개가 조준점 근처 목표에 알아서 달라붙는다. 훈련에선 옆 적에게 연쇄.">
-        <svg class="a-sil"><use href="#i-arc"/></svg>
+        <img class="a-sil gun-pic" data-gun="arc" src="img/guns/arc.webp" width="420" height="150" alt="">
         <span class="a-txt"><b>AC-7 <em>번개 방사기</em></b><small>자동 추적 · 지속 피해</small></span>
       </button>
       <button class="arm" data-w="swarm" role="radio" data-info="목표를 원 안에 0.7초 붙잡으면 록온, 미사일이 쫓아간다. 록온 전엔 직진. 화면 밖으로 피하면 빗나간다.">
-        <svg class="a-sil"><use href="#i-swarm"/></svg>
+        <img class="a-sil gun-pic" data-gun="swarm" src="img/guns/swarm.webp" width="420" height="150" alt="">
         <span class="a-txt"><b>MX-6 <em>유도 미사일</em></b><small>0.7초 록온 · 발당 50 · 6연장</small></span>
       </button>
       <button class="arm" data-w="gatling" role="radio" data-new data-info="꾹 누르면 총열이 돌기 시작한다. 1초 뒤엔 총알 폭풍. 떼면 처음부터 다시 돌려야 한다.">
-        <svg class="a-sil"><use href="#i-gatling"/></svg>
+        <img class="a-sil gun-pic" data-gun="gatling" src="img/guns/gatling.webp" width="420" height="150" alt="">
         <span class="a-txt"><b>TY-20 <em>회전포</em></b><small>회전 후 폭풍 연사 · 탄 90</small></span>
       </button>
       <button class="arm" data-w="gravity" role="radio" data-new data-info="느린 블랙홀을 쏜다. 터지는 순간 조준점에 가까울수록 아프다. 훈련에선 적을 한데 빨아들인다.">
-        <svg class="a-sil"><use href="#i-gravity"/></svg>
+        <img class="a-sil gun-pic" data-gun="gravity" src="img/guns/gravity.webp" width="420" height="150" alt="">
         <span class="a-txt"><b>GV-3 <em>중력포</em></b><small>블랙홀 · 범위 40~110</small></span>
       </button>
       <button class="arm" data-w="disc" role="radio" data-new data-info="맞은 톱날이 한 바퀴 돌아와 또 벤다. 계속 겨누고 있어야 한다. 훈련에선 적 사이를 튕겨 다닌다.">
-        <svg class="a-sil"><use href="#i-disc"/></svg>
+        <img class="a-sil gun-pic" data-gun="disc" src="img/guns/disc.webp" width="420" height="150" alt="">
         <span class="a-txt"><b>RB-5 <em>톱날 발사기</em></b><small>갈 때 42 + 올 때 42</small></span>
       </button>
     </div>
@@ -365,15 +399,15 @@
         <h3><span>★</span>무기 9종</h3>
         <p class="note">실력이 같다면 어떤 무기든 상대를 쓰러뜨리는 시간이 비슷해요. 대신 <b>잘하는 거리와 쓰는 요령</b>이 달라요.</p>
         <ul class="wlist">
-          <li><svg><use href="#i-rifle"/></svg><div><b>HX-02 돌격소총</b><p>누르고 있으면 빠르게 연사. 몸 21 · 머리 42 · 탄창 30.</p></div></li>
-          <li><svg><use href="#i-sniper"/></svg><div><b>LX-09 저격소총</b><p>약 1초마다 한 발씩 강력한 빔. 조준하면 스코프. 몸 90 · 머리 180 · 탄창 5.</p></div></li>
-          <li><svg><use href="#i-rail"/></svg><div><b>VR-11 레일건</b><p><em>꾹 눌러서 충전 → 손을 떼면 발사.</em> 1초 꽉 채우면 몸 130 · 머리 245. 탄이 모든 걸 <em>관통</em>해요. 탄창 4.</p></div></li>
-          <li><svg><use href="#i-shotgun"/></svg><div><b>SG-04 산탄총</b><p>육각 산탄 8발이 퍼져 나가요. 한 발당 몸 12 · 머리 17이라서 <em>가까이서 다 맞히면 96 이상</em>, 멀면 대부분 빗나가요. 탄창 6.</p></div></li>
-          <li><svg><use href="#i-arc"/></svg><div><b>AC-7 번개 방사기</b><p>누르고 있으면 번개가 조준점 근처(점선 원 안) 목표에 <em>알아서 달라붙어</em> 0.1초마다 피해 9. 훈련 모드에선 옆 적에게 <em>연쇄</em>돼요. 배터리 50.</p></div></li>
-          <li><svg><use href="#i-swarm"/></svg><div><b>MX-6 유도 미사일</b><p>목표를 점선 원 안에 <em>0.7초 붙잡으면 록온</em>, 미사일이 쫓아가 꽂혀요 (발당 50). 록온 전에 쏘면 직진만 하고, 상대가 화면 밖으로 피하면 놓쳐요. 6연장.</p></div></li>
-          <li><svg><use href="#i-gatling"/></svg><div><b>TY-20 회전포</b><p><em>꾹 누르고 있으면 총열이 돌면서 점점 빨라져요.</em> 1초쯤 지나면 1초에 약 15발! 발당 몸 12 · 머리 20 · 탄창 90. 손을 떼면 다시 느려지고, 장전이 길어요 (2.3초).</p></div></li>
-          <li><svg><use href="#i-gravity"/></svg><div><b>GV-3 중력포</b><p>느린 블랙홀이 날아가 <em>조준점에서 터져요</em>. 한가운데면 110, 점선 원 끝이면 40. 날아가는 동안 계속 겨누세요. 훈련 모드에선 적과 총알을 <em>빨아들여요</em>. 탄창 3.</p></div></li>
-          <li><svg><use href="#i-disc"/></svg><div><b>RB-5 톱날 발사기</b><p>맞은 톱날이 <em>한 바퀴 돌아와 한 번 더</em> 베어요 (42 + 42, 머리 75). 돌아올 때까지 상대를 점선 원 안에 두세요. 훈련 모드에선 적 사이를 <em>튕겨 다녀요</em>. 탄창 6.</p></div></li>
+          <li><img class="gun-pic" data-gun="rifle" src="img/guns/rifle.webp" width="420" height="150" alt=""><div><b>HX-02 돌격소총</b><p>누르고 있으면 빠르게 연사. 몸 21 · 머리 42 · 탄창 30.</p></div></li>
+          <li><img class="gun-pic" data-gun="sniper" src="img/guns/sniper.webp" width="420" height="150" alt=""><div><b>LX-09 저격소총</b><p>약 1초마다 한 발씩 강력한 빔. 조준하면 스코프. 몸 90 · 머리 180 · 탄창 5.</p></div></li>
+          <li><img class="gun-pic" data-gun="rail" src="img/guns/rail.webp" width="420" height="150" alt=""><div><b>VR-11 레일건</b><p><em>꾹 눌러서 충전 → 손을 떼면 발사.</em> 1초 꽉 채우면 몸 130 · 머리 245. 탄이 모든 걸 <em>관통</em>해요. 탄창 4.</p></div></li>
+          <li><img class="gun-pic" data-gun="shotgun" src="img/guns/shotgun.webp" width="420" height="150" alt=""><div><b>SG-04 산탄총</b><p>육각 산탄 8발이 퍼져 나가요. 한 발당 몸 12 · 머리 17이라서 <em>가까이서 다 맞히면 96 이상</em>, 멀면 대부분 빗나가요. 탄창 6.</p></div></li>
+          <li><img class="gun-pic" data-gun="arc" src="img/guns/arc.webp" width="420" height="150" alt=""><div><b>AC-7 번개 방사기</b><p>누르고 있으면 번개가 조준점 근처(점선 원 안) 목표에 <em>알아서 달라붙어</em> 0.1초마다 피해 9. 훈련 모드에선 옆 적에게 <em>연쇄</em>돼요. 배터리 50.</p></div></li>
+          <li><img class="gun-pic" data-gun="swarm" src="img/guns/swarm.webp" width="420" height="150" alt=""><div><b>MX-6 유도 미사일</b><p>목표를 점선 원 안에 <em>0.7초 붙잡으면 록온</em>, 미사일이 쫓아가 꽂혀요 (발당 50). 록온 전에 쏘면 직진만 하고, 상대가 화면 밖으로 피하면 놓쳐요. 6연장.</p></div></li>
+          <li><img class="gun-pic" data-gun="gatling" src="img/guns/gatling.webp" width="420" height="150" alt=""><div><b>TY-20 회전포</b><p><em>꾹 누르고 있으면 총열이 돌면서 점점 빨라져요.</em> 1초쯤 지나면 1초에 약 15발! 발당 몸 12 · 머리 20 · 탄창 90. 손을 떼면 다시 느려지고, 장전이 길어요 (2.3초).</p></div></li>
+          <li><img class="gun-pic" data-gun="gravity" src="img/guns/gravity.webp" width="420" height="150" alt=""><div><b>GV-3 중력포</b><p>느린 블랙홀이 날아가 <em>조준점에서 터져요</em>. 한가운데면 110, 점선 원 끝이면 40. 날아가는 동안 계속 겨누세요. 훈련 모드에선 적과 총알을 <em>빨아들여요</em>. 탄창 3.</p></div></li>
+          <li><img class="gun-pic" data-gun="disc" src="img/guns/disc.webp" width="420" height="150" alt=""><div><b>RB-5 톱날 발사기</b><p>맞은 톱날이 <em>한 바퀴 돌아와 한 번 더</em> 베어요 (42 + 42, 머리 75). 돌아올 때까지 상대를 점선 원 안에 두세요. 훈련 모드에선 적 사이를 <em>튕겨 다녀요</em>. 탄창 6.</p></div></li>
         </ul>
       </section>
       <section>
@@ -538,6 +572,6 @@
 </div>
 
 <script src="lib/peerjs.min.js" defer></script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js" onerror="__load.fail()"></script>
 </body>
 </html>

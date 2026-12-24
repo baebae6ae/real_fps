@@ -165,6 +165,7 @@ js/main.js            게임 루프, 모드, 판정, 이펙트, HUD
 js/gun.js             1인칭 무기 9종 + 결투용 리볼버 (three.js 3D 모델·손, 셀 셰이딩·먹선, 재장전·펌프·충전 연출)
 js/outlaw.js          혼자 결투의 총잡이 로봇 10명 (three.js 3D 모델·동작·표정, 방 밝기에 맞춘 조명)
 js/gun2d.js           WebGL이 안 될 때 쓰는 2D 권총 (img/gun.svg)
+img/guns/             메뉴와 안내에 쓰는 총 그림. gun.js의 portrait()로 미리 뽑은 것이라 총 디자인을 바꾸면 다시 뽑아야 함 (도색을 고르면 그 자리에서 그림)
 js/comic.js           만화 표현 도구 (효과음 글자, 집중선, 먹선, 망점, 폭발)
 js/toon.js            카메라 화면을 만화처럼 바꾸는 필터 (WebGL)
 js/toonmat.js         총과 로봇의 셀 셰이딩 재질과 외곽선
