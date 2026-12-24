@@ -10,7 +10,7 @@ export const MEDALS = [
   ['ch1', '거실 수호자', '이형체 훈련 1장 돌파', 1, '#4a8cff'], ['ch2', '그림자 사냥꾼', '이형체 훈련 2장 돌파', 1, '#d81b72'], ['ch3', '심연을 닫은 자', '이형체 훈련 3장 돌파', 1, '#9a66ff'], ['srank', 'S등급', '이형체 훈련에서 S등급', 1, '#ffd91a'], ['wave10', '끝없는 싸움', '무한 습격 10파 도달', 1, '#ff7a00'],
   ['kill300', '이형체 청소부', '이형체 300마리 격파', 300, '#19d8d0'], ['crate', '택배 왔습니다', '보급 상자 10개 열기', 10, '#7dff2e'], ['daily5', '오늘도 출근', '서로 다른 날의 오늘의 작전 5번', 5, '#34d6ff'],
   ['guns9', '무기 박사', '총 10종으로 모두 명중시킨다', 10, '#b46bff'], ['rules8', '뭐든지 덤벼', '돌발 규칙 8종류를 겪는다', 8, '#ff7a00'], ['cup', '대회 우승', '파티 대회에서 우승한다', 1, '#ffd91a'], ['guess5', '예언자', '대회에서 승자를 5번 맞힌다', 5, '#c9b4ff'],
-  ['party1', '무궁화 요원', '멈춰! 포탑을 한 판 한다', 1, '#ff5a6e'], ['roul1', '강심장', '러시안룰렛을 한 판 한다', 1, '#c98a4a'], ['bomb1', '폭탄 처리반', '폭탄 돌리기를 한 판 한다', 1, '#ff7a00'],
+  ['roul1', '강심장', '러시안룰렛을 한 판 한다', 1, '#c98a4a'], ['bomb1', '폭탄 처리반', '폭탄 돌리기를 한 판 한다', 1, '#ff7a00'],
 ].map(([id, name, how, goal, col]) => ({ id, name, how, goal, col }));
 // paint: colours of the coloured armour plates; need = medals
 export const PAINTS = [
@@ -18,7 +18,7 @@ export const PAINTS = [
   { id: 'crimson', name: '토마토 폭탄', need: 7, a: 0xe0142f, b: 0xff7a86, o: 0xffd91a }, { id: 'ink', name: '먹물', need: 10, a: 0x24222e, b: 0x5c566e, o: 0xff1f45 }, { id: 'bubble', name: '풍선껌', need: 14, a: 0xff6bb5, b: 0xffc1e1, o: 0x34d6ff }, { id: 'gold', name: '황금판', need: 19, a: 0xf0a400, b: 0xffe680, o: 0xffffff },
 ];
 export function createMedals({ Sfx, setPaint, quiet }) {
-  let d = {}; try { d = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { d = {}; } d.n = Object(d.n); d.got = Object(d.got); d.set = Object(d.set); d.p = typeof d.p === 'string' ? d.p : '';
+  let d = {}; try { d = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { d = {}; } d.n = Object(d.n); d.got = Object(d.got); d.set = Object(d.set); if (d.got.party1 && !d.got.roul1) d.got.roul1 = d.got.party1; d.p = typeof d.p === 'string' ? d.p : '';
   let dirty = false, q = [], showing = false; const save = () => { dirty = false; try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* private mode */ } };
   const num = id => (Array.isArray(d.set[id]) ? d.set[id].length : Number(d.n[id]) || 0), count = () => MEDALS.filter(m => d.got[m.id]).length;
   function check(id) { const m = MEDALS.find(x => x.id === id); if (!m || d.got[id] || num(id) < m.goal) return; const was = count(); d.got[id] = Date.now(); save(); q.push(m); const p = PAINTS.find(x => x.need > was && x.need <= was + 1); if (p) q.push({ paint: p }); next(); }

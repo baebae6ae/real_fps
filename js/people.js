@@ -104,7 +104,7 @@ export async function createPeople({ bundle, wasm, find, tf: tfjs, tfWasm, move 
     if (info.lost) { look(img, W, H, t); r = list.length ? readAll(img, W, H, t) : []; }
     return r; }
   function check(img, W, H, t) { if (list.length && due(t)) look(img, W, H, t); }
-  // only where people are, all of them (멈춰! 포탑, 러시안룰렛): much cheaper, no body points
+  // only where people are, all of them (러시안룰렛): much cheaper, no body points
   // faces: also where their heads are ({ x, y, r } with r in heights of the picture); two people are measured per picture, the others keep the last answer
   let heads = [];
   function crowd(img, W, H, faces) {

@@ -8,7 +8,6 @@ import { Q } from './quality.js';
 import * as K from './comic.js';
 import { createIssue } from './issue.js';
 import { createMedals } from './medals.js';
-import { createTurret } from './turret.js';
 import { createRoulette } from './roulette.js';
 import { createParty } from './party.js';
 import { createNades, createIncoming, drawNade, nadeOf } from './nades.js';
@@ -1479,7 +1478,7 @@ function render(dt) {
   toonNew = false;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  if (G.mode === 'title' || G.mode === 'boot' || G.mode === 'party' || G.mode === 'turret') { if (G.sim) drawSimBg(); return; }
+  if (G.mode === 'title' || G.mode === 'boot' || G.mode === 'party' || G.mode === 'roul') { if (G.sim) drawSimBg(); return; }
   updateView();
 
   // camera video follows zoom + shake
@@ -3773,7 +3772,7 @@ function activateOd() {
 function goTitle() {
   if (G.party) partyLeave();
   party.quit();
-  if (G.mode === 'turret') { booth.stop(); keepAwake(false); body.classList.remove('turret'); }
+  if (G.mode === 'roul') { roulette.stop(); keepAwake(false); body.classList.remove('roul'); }
   if (G.pass) { G.pass = null; setPassBox(false); keepAwake(false); }
   if (G.kind === 'versus') { net.send({ t: 'bye' }); setTimeout(() => net.close(), 150); }
   G.kind = null; setRule(null);
@@ -4092,18 +4091,14 @@ function partyLeave() {
 $('#pmCup').addEventListener('click', () => { Sfx.ui(1300); closeMenus(); party.sheet(); });
 if (/[?&]p=\d{4}(&|$)/.test(location.search)) party.sheet();          // came in through a room's QR code
 
-// ---------------- one phone, many players: the sentry game (turret.js) and the bomb that is handed round (a variant of 원폰 모드)
-const turret = createTurret({ Sfx, cam, toon, detect: (v, n) => detectPose(v, n, true), quality: () => Q.L, medal: id => medals.add(id), title: goTitle });
+// ---------------- one phone, many players: 러시안룰렛 (roulette.js) and the bomb that is handed round (a variant of 원폰 모드)
 const roulette = createRoulette({ Sfx, cam, toon, gun, detect: (v, n) => detectPose(v, n, 'faces'), quality: () => Q.L, medal: id => medals.add(id), weapon: () => G.weapon, title: goTitle });
-let booth = turret;                                                  // the one of the two that is being played
-async function openBooth(b) {
+$('#pmRoul').addEventListener('click', async () => {
   Sfx.init(); Sfx.ui(1200); titleMsg(''); closeMenus(); G.duel = G.hunt = false; G.sim = false; body.classList.remove('sim'); G.gyroOn = null;
   try { await startCamera('user'); } catch (e) { titleMsg('앞면 카메라를 켤 수 없어요. 카메라 권한을 허용했는지, https 주소로 접속했는지 확인해 주세요.'); return; }
   D.title.classList.add('hidden'); if (!(await boot('solo'))) { goTitle(); return; }
-  G.mode = 'turret'; body.classList.add('turret'); keepAwake(true); booth = b; b.start();
-}
-$('#pmTurret').addEventListener('click', () => openBooth(turret));
-$('#pmRoul').addEventListener('click', () => openBooth(roulette));
+  G.mode = 'roul'; body.classList.add('roul'); keepAwake(true); roulette.start();
+});
 $('#pmBomb').addEventListener('click', () => { G.pass = {}; begin('solo'); });
 $('#paGot').addEventListener('click', passGot);
 
@@ -4119,7 +4114,7 @@ $('#paGot').addEventListener('click', passGot);
 })();
 
 // debug hook for automated checks
-window.__party = party; window.__turret = turret; window.__roul = roulette;
+window.__party = party; window.__roul = roulette;
 window.__G = G;
 window.__view = view; window.__nades = nades; window.__incoming = incoming;
 window.__duel = { get s() { return DU; }, get h() { return HU; }, get o() { return outlaw; }, D: DUEL, ori };
