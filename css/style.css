@@ -488,6 +488,8 @@ body[data-duel=lower] #duel .d-lower,body[data-duel=hold] #duel .d-hold,body[dat
 .d-hold i::before{content:"";position:absolute;left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax 0 0 -75vmax;background:repeating-conic-gradient(var(--red) 0 2deg,transparent 2deg 9deg);-webkit-mask:radial-gradient(circle,transparent 17%,#000 19%);mask:radial-gradient(circle,transparent 17%,#000 19%)}
 .d-hold u{position:absolute;text-decoration:none;font-size:min(84px,20vw);line-height:1;color:var(--red);-webkit-text-stroke:2.5px #fff;left:9%;top:20%;transform:rotate(-14deg)}
 .d-hold u+u{left:auto;right:9%;top:auto;bottom:18%;transform:rotate(11deg)}
+.d-hold.warn b{color:var(--yel,#ffd91a);animation:dwarn .3s steps(2) infinite}.d-hold.warn span{color:#ff5a4a}
+@keyframes dwarn{50%{transform:scale(1.08) rotate(-1.5deg)}}
 .d-hold i.on{animation:dbeat .55s}
 @keyframes dbeat{0%{opacity:0;transform:scale(.8)}10%{opacity:1;transform:scale(1.06)}26%{opacity:1;transform:scale(1)}30%{opacity:.25;transform:scale(.94)}42%{opacity:1;transform:scale(1.04)}62%{opacity:1}100%{opacity:0;transform:scale(.9)}}
 #duel>.d-go{justify-content:flex-start;padding-top:calc(var(--sat) + 19vh);animation:dgo .95s forwards}

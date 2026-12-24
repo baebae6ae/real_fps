@@ -555,6 +555,8 @@ export const Sfx = {
   ratchet(d = 0.4) { if (ok()) for (let i = 0; i < 16; i++) { const t = T() + d * (i / 16) ** 1.5; noise(0.014, 0.5, 'bandpass', 3800, 2600, 3, sfx, t); tone('square', 1700, 1300, 0.012, 0.07, sfx, t); } },
   duelWin() { if (ok()) { const b = desertBus(0.8), t = T() + 0.02; whistle([[t, 659.3, 0.2], [t + 0.2, 784, 0.2], [t + 0.4, 987.8, 0.75]], 0.22, b.in); twang(t, 82.4, 1.2, 0.4, b.in); twang(t + 0.4, 123.5, 1.2, 0.4, b.in); bell(t + 0.4, 164.8, 0.35, b.in); setTimeout(() => b.stop(0.4), 2600); } },
   duelLose() { if (ok()) { const b = desertBus(0.8), t = T() + 0.02; wail(t, [[0, 440], [0.25, 392], [0.9, 293.7]], 1.2, 0.5, b.in); bell(t + 0.1, 110, 0.5, b.in); setTimeout(() => b.stop(0.4), 2600); } },
+  // holding the phone too high before the signal: a soft falling "lower, lower", nothing like the signal itself
+  duelWarn() { if (ok()) for (const [d, f] of [[0, 392], [0.13, 294]]) { tone('triangle', f, f * 0.94, 0.12, 0.34, sfx, T() + d); tone('sine', f / 2, f / 2, 0.12, 0.25, sfx, T() + d); } },
   foul() { if (ok()) { tone('sawtooth', 196, 185, 0.5, 0.35); tone('sawtooth', 139, 131, 0.5, 0.35); tone('square', 98, 92, 0.6, 0.25); } },
 
   // ---------- music: driving minor-key synth loop with 3 intensity levels

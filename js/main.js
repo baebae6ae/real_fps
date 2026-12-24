@@ -47,7 +47,7 @@ const D = {
   guide: $('#guide'), sound: $('#btnSound'), titleMsg: $('#titleMsg'),
   lobby: $('#lobby'), lName: $('#lName'), lCode: $('#lCode'), lMenu: $('#lMenu'), lRoom: $('#lRoom'), lCodeShow: $('#lCodeShow'),
   lStatus: $('#lStatus'), lStart: $('#lStart'),
-  duel: $('#duel'), dSub: $('#dSub'), dMe: $('#dMe'), dFoe: $('#dFoe'), dBeat: $('#dBeat'), poster: $('#hPoster'), dTimes: $('#dTimes'), dMeT: $('#dMeT'), dFoeT: $('#dFoeT'),
+  duel: $('#duel'), dSub: $('#dSub'), dMe: $('#dMe'), dFoe: $('#dFoe'), dBeat: $('#dBeat'), dHold: $('#duel .d-hold'), dHoldT: $('#duel .d-hold b'), dHoldS: $('#duel .d-hold span'), poster: $('#hPoster'), dTimes: $('#dTimes'), dMeT: $('#dMeT'), dFoeT: $('#dFoeT'),
   alert: $('#alert'), card: $('#card'), cardSmall: $('#cardSmall'), cardBig: $('#cardBig'), cardSub: $('#cardSub'),
   warning: $('#warning'),
   title: $('#title'), boot: $('#boot'), bootLog: $('#bootLog'), pauseScr: $('#pause'), result: $('#result'),
@@ -2969,9 +2969,9 @@ function onHitReceived(m) {
 // ================================================================ duel: quick draw with the RV-6 revolver
 // intro (music) -> lower (both phones down) -> hold (heartbeat, random wait) -> draw (signal, first hit wins) -> over.
 // The host paces the rounds and judges; each phone times its own trigger pull from its own signal, so lag doesn't decide a duel.
-const DUEL = { wins: 3, waitMin: 2000, waitMax: 6000, late: 260, timeout: 15000, tie: 10, over: 5200, foulFrom: 400 };
+const DUEL = { wins: 3, waitMin: 2000, waitMax: 6000, late: 260, timeout: 15000, tie: 10, over: 5200, foulFrom: 400, foulFor: 120 };
 const newDuel = () => ({ ph: '', low: false, foeLow: false, lowAt: 0, foeLowAt: 0, introEnd: 0, lowerAt: 0, armAt: 0, goAt: 0, goT: 0, beatAt: 0, upAt: 0,
-  mine: null, theirs: null, fouls: { me: false, foe: false }, seenAt: 0, foulAt: 0, pend: null, done: false, nextAt: 0, won: false, endT: 0, snd: null, wind: null, twirlT: 0 });
+  mine: null, theirs: null, fouls: { me: false, foe: false }, seenAt: 0, foulAt: 0, warn: false, warnAt: 0, pend: null, done: false, nextAt: 0, won: false, endT: 0, snd: null, wind: null, twirlT: 0 });
 let DU = newDuel(), duelRtt = 60, duelStats = { times: [], fouls: 0 }, wakeLock = null;
 const keys = {};
 const heldTouches = new Set();       // fallback without a tilt sensor: finger on the screen = phone lowered
@@ -2979,7 +2979,16 @@ const heldTouches = new Set();       // fallback without a tilt sensor: finger o
 // Is the phone down (camera at the floor, or hanging upside down at the end of the arm)? With hysteresis.
 function phoneLow() {
   if (!ori.tilt) return (heldTouches.size > 0 || !!keys.KeyH) && (DU.ph !== 'draw' || DU.low);   // once let go after the signal, taps are shots
-  return DU.low ? ori.pitch < -0.42 || ori.up < -0.35 : ori.pitch < -0.7 || ori.up < -0.6;
+  if (!DU.low) return ori.pitch < -0.7 || ori.up < -0.6;
+  return DU.ph === 'hold' ? ori.pitch < -0.315 || ori.up < -0.26 : ori.pitch < -0.42 || ori.up < -0.35;     // while waiting, 22 degrees of slack before it is a foul
+}
+// Waiting for the signal with the phone creeping up: say so before it becomes a foul (with a sound: nobody looks at a lowered screen)
+function duelWarn(now) {
+  const k = DU.warn ? 0.07 : 0, on = DU.ph === 'hold' && !DU.fouls.me && ori.tilt && ori.pitch > -0.55 - k && ori.up > -0.48 - k;
+  if (on && now - DU.warnAt > 900) { DU.warnAt = now; Sfx.duelWarn(); }
+  if (on === DU.warn) return;
+  DU.warn = on; D.dHold.classList.toggle('warn', on);
+  D.dHoldT.textContent = on ? '더 내리세요!' : '기다려…'; D.dHoldS.textContent = on ? '조금만 더 들면 반칙패!' : '신호 전에 들면 반칙패!';
 }
 function duelPhase(ph) {
   DU.ph = ph;
@@ -2989,6 +2998,7 @@ function duelPhase(ph) {
 function duelStop() {
   if (DU.snd) DU.snd.stop();
   if (DU.wind) DU.wind.stop();
+  DU.ph = ''; duelWarn(0);
   DU = newDuel(); G.holster = 0; G.twirl = 0; D.poster.classList.add('hidden');
   duelPhase('');
   delete body.dataset.duel;
@@ -3092,6 +3102,7 @@ function duelUpdate(dt) {
     if (DU.ph === 'lower' && low) { Sfx.cock(); vib(30); }
     if (DU.ph === 'draw' && !low) Sfx.whoosh(1);
   }
+  duelWarn(now);
   D.dMe.classList.toggle('on', DU.low); D.dFoe.classList.toggle('on', DU.foeLow);
   if (G.hunt && DU.ph === 'intro' && !HU.placed && now > DU.introEnd - 1200) DU.introEnd = now + 1200;      // look up first, so they have a place to stand
   if (DU.ph === 'intro' && now >= DU.introEnd) {
@@ -3114,7 +3125,7 @@ function duelUpdate(dt) {
       Sfx.duelBeat(0.7 + 0.3 * Math.min(1, el / DUEL.waitMax));
       D.dBeat.classList.remove('on'); void D.dBeat.offsetWidth; D.dBeat.classList.add('on');
     }
-    if (el > DUEL.foulFrom && !DU.low) { if (!DU.upAt) DU.upAt = now; if (now - DU.upAt > 50) duelFoul(); } else DU.upAt = 0;
+    if (el > DUEL.foulFrom && !DU.low) { if (!DU.upAt) DU.upAt = now; if (now - DU.upAt > DUEL.foulFor) duelFoul(); } else DU.upAt = 0;
     if (now >= DU.goAt && !DU.fouls.me) {
       DU.goT = now;
       duelPhase('draw'); G.rstate = 'fight'; input.tap = 0;
