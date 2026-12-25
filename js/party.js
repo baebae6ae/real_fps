@@ -2,16 +2,17 @@
 // else watches live, guesses the winner and cheers. The host's phone is the hub of a star: it keeps the one true state, sends it
 // to all, and passes the messages of a match between the two fighters, so the 1:1 code in main.js runs unchanged on top of it.
 import { drawQR } from './qr.js';
-import { netErrorText, peerOptions, PREFIX } from './net.js';
+import { netErrorText, peerOptions, PREFIX, stayFound, whyNot } from './net.js';
 import { createToon } from './toon.js';
 
-const MAX = 8, BACK = 6000, SILENT = 9000;         // seats; ms a fighter may be gone before the match is lost; ms without a sign of life that count as gone
+const MAX = 8, BACK = 6000, SILENT = 9000, PATH = '방장 폰은 찾았는데 두 폰이 이어지지 않아요. <b>둘 다 같은 와이파이</b>에 연결하거나 <b>방장 폰 핫스팟</b>에 붙어 주세요.', ASLEEP = '방장 폰이 대답하지 않아요. 방장 폰에서 <b>이 게임 화면을 켜 두었는지</b> 봐 주세요.';         // seats; ms a fighter may be gone before the match is lost; ms without a sign of life that count as gone
 const COLS = ['#ff1f45', '#1f6dff', '#7dff2e', '#ffd91a', '#b46bff', '#ff7a00', '#19d8d0', '#ff7ad1'];
 const KINDS = { duel: ['결투', '먼저 쏘기 · 2선승'], versus: ['1:1 대전', '체력 500 · 단판'], rule: ['돌발 대전', '새 규칙 · 단판'] };
 const FORMS = { king: ['왕좌전', '이기면 계속, 지면 줄 뒤로'], cup: ['토너먼트', '지면 탈락, 구경하며 예측'] };
 const GOALS = { king: [[6, '짧게'], [10, '보통'], [16, '길게']] };
 const CHEERS = ['가즈아!', '우와!!', '피해!!', '집중!', '아깝다!', '역전각!'];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nt = s => esc(s).replace(/&lt;(\/?b|br)&gt;/g, '<$1>');         // notes may use bold and line breaks, nothing else
 const okPic = d => typeof d === 'string' && d.length < 60000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d);
 const cut = (s, n) => String(s ?? '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, n);
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -21,7 +22,7 @@ const store = { get: k => { try { return JSON.parse(sessionStorage.getItem(k)); 
 export function createParty(A) {
   const { Sfx } = A, el = document.querySelector('#party'), $ = q => el.querySelector(q);
   let S = null, me = '', hub = false, on = false, peer = null, up = null, code = '', left = true, tries = 0, note = '', shown = '', fightNo = 0, fighting = false, live = null, sel = false;
-  const pics = {}, conns = new Map(), timers = new Set(); let seq = 0, tick = 0, autoAt = 0, goneT = {}, ends = {}, myPick = '';
+  const pics = {}, conns = new Map(), timers = new Set(); let seq = 0, tick = 0, autoAt = 0, blank = 0, goneT = {}, ends = {}, myPick = '';
   const later = (f, ms) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); return t; };
   const P = id => S && S.players.find(p => p.id === id);
   const others = () => S.players.filter(p => p.on);
@@ -38,7 +39,7 @@ export function createParty(A) {
     S = { phase: 'lobby', kind: 'duel', form: 'king', goal: 10, players: [], queue: [], king: '', match: null, cup: null, no: 0, last: null };
     S.players.push(fresh(me, A.myName())); P(me).w = A.weapon();
     link(() => { peer = new window.Peer(PREFIX + 'p' + code, peerOptions()); return peer; }, p => {
-      p.on('open', () => { note = ''; store.set('yg-party', { code, id: me }); show(); });
+      p.on('open', () => { p.known = true; tries = 0; note = ''; store.set('yg-party', { code, id: me }); show(); });
       p.on('connection', c => {
         let id = '';
         c.on('data', m => {
@@ -49,7 +50,11 @@ export function createParty(A) {
         c.on('close', () => { if (id && conns.get(id) === c) { conns.delete(id); gone(id); } });
         c.on('error', () => {});
       });
-      p.on('error', e => { if (e.type === 'unavailable-id' && tries++ < 5) { code = String(Math.floor(1000 + Math.random() * 9000)); open(); } else if (e.type !== 'peer-unavailable') { note = netErrorText(e); show(); } });
+      // a room that exists keeps its number whatever happens: 'disconnected' in link() brings it back
+      p.on('error', e => {
+        if (p !== peer || e.type === 'peer-unavailable' || e.type === 'webrtc') return; if (p.known) { if (e.type !== 'unavailable-id') { note = '인터넷이 끊겨서 다시 연결하는 중… 지금은 새 친구가 못 들어와요.'; show(); } return; }
+        if (e.type === 'unavailable-id' && tries++ < 5) { open(); return; } note = netErrorText(e); show(); later(() => { if (p === peer && on && hub) open(); }, 3000);
+      });
     });
   }
   function welcome(c, m) {
@@ -220,17 +225,23 @@ export function createParty(A) {
     const p = make(); p.on('disconnected', () => { if (!p.destroyed && p === peer) setTimeout(() => { if (!p.destroyed && p.disconnected && p === peer) p.reconnect(); }, 800); }); wire(p);
   }
   function join(c, again) {
-    hub = false; code = c; left = false; if (!again) { S = null; up = null; tries = 0; } note = again ? '다시 연결하는 중…' : '방에 들어가는 중…'; show(true);
+    hub = false; code = c; left = false; if (!again) { S = null; up = null; tries = blank = 0; note = '방에 들어가는 중…'; } show(true);
     link(() => { peer = new window.Peer(undefined, peerOptions()); return peer; }, p => {
-      const lost = () => { if (left || p !== peer) return; up = null; if (++tries > 14) { note = '연결이 끊어졌어요. 방장 폰이 켜져 있는지 확인하고 다시 들어와 주세요.'; dropped(); return; } note = '연결이 끊겨서 다시 찾는 중…'; show(true); clearTimeout(join.t); join.t = setTimeout(() => { if (!left && p === peer) join(code, true); }, 1500); };
+      let over = false;                                  // one attempt fails once
+      const lost = why => {
+        if (left || p !== peer || over) return; over = true; up = null; const hint = why === 'path' ? PATH : why === 'host' ? ASLEEP : why === 'net' ? '인터넷이 불안정해요. 와이파이나 데이터가 켜져 있는지 봐 주세요.' : '';
+        if (++tries > 14) { note = hint || '연결이 끊어졌어요. 방장 폰이 켜져 있는지 확인하고 다시 들어와 주세요.'; dropped(); return; }
+        note = (S ? '연결이 끊겨서 다시 찾는 중…' : '방에 들어가는 중…') + (hint ? '<br>' + hint : ''); show(true); clearTimeout(join.t); join.t = setTimeout(() => { if (!left && p === peer) join(code, true); }, 1500); };
       p.on('open', () => {
         if (up && up.open) return;                       // only the handshake server came back
-        const k = p.connect(PREFIX + 'p' + c, { reliable: true }), tm = setTimeout(() => { if (!k.open && p === peer) lost(); }, 9000);
+        const k = p.connect(PREFIX + 'p' + c, { reliable: true }), miss = () => { if (!k.open && p === peer) { clearTimeout(tm); lost(whyNot(k)); } }, tm = setTimeout(miss, 11000);
+        k.on('error', () => { if (up !== k) miss(); });
         k.on('open', () => { clearTimeout(tm); up = k; k.lost = lost; heard.hub = Date.now(); tries = 0; k.send({ p: 'join', id: me, name: A.myName(), w: A.weapon(), fresh: !S, v: 1 }); store.set('yg-party', { code, id: me }); if (pics[me]) k.send({ p: 'pic', d: pics[me] }); });
         k.on('data', m => { if (up === k) { heard.hub = Date.now(); handle(m); } });
-        k.on('close', () => { if (up === k) lost(); });
+        k.on('close', () => { if (up === k) lost(); else miss(); });
       });
-      p.on('error', e => { if (p !== peer) return; if (e.type === 'peer-unavailable' && !S) { note = '그 번호의 방이 없어요. 코드를 확인해 주세요.'; dropped(); } else if (e.type !== 'webrtc' || !up) lost(); });
+      p.on('error', e => { if (p !== peer || up && up.open) return;       // in the room already: the line to the host does not need the server
+        if (e.type === 'peer-unavailable' && !S && ++blank > 1) { note = '그 번호의 방이 없어요. 번호가 맞는지, 방장 폰에서 게임 화면이 켜져 있는지 봐 주세요.'; dropped(); } else if (e.type === 'peer-unavailable') lost('host'); else if (e.type !== 'webrtc' || !up) lost('net'); });
     });
   }
   function dropped() { left = true; if (fighting) endFight(); S = null; up = null; if (peer) try { peer.destroy(); } catch (e) { /* gone */ } peer = null; show(true); }
@@ -281,15 +292,15 @@ export function createParty(A) {
   function view() {
     if (!S) return left
       ? `<div class="s-body"><label class="field"><span>내 이름</span><input id="ptName" maxlength="10" placeholder="이름을 적어요" autocomplete="off" value="${esc(A.myName(true))}"></label>
-         ${note ? `<p class="l-status err">${esc(note)}</p>` : ''}
+         ${note ? `<p class="l-status err">${nt(note)}</p>` : ''}
          <button data-do="host" class="opt"><span class="o-no">A</span><span class="o-txt"><b>대회 열기</b><small>방장이 돼서 친구들을 불러요</small></span></button>
          <div class="opt join"><span class="o-no">B</span><span class="o-txt"><b>대회 참가</b><small>QR을 찍었거나 4자리 코드를 알면</small></span><div class="l-join"><input id="ptCode" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off" value="${esc(A.invite())}"><button data-do="join" class="btn-sm">참가</button></div></div>
          <p class="c-tip">2~8명, 폰은 <b>각자 한 대씩</b>. 두 명이 붙는 동안 나머지는 생중계를 보면서 승자를 맞혀요.</p></div>`
-      : `<div class="s-body"><p class="pwait"><i></i>${esc(note || '연결 중…')}</p></div>`;
-    const bad = note ? `<p class="l-status err">${esc(note)}</p>` : '';
+      : `<div class="s-body"><p class="pwait"><i></i><span>${nt(note || '연결 중…')}</span></p></div>`;
+    const bad = note ? `<p class="l-status err">${nt(note)}</p>` : '';
     if (S.phase === 'lobby') {
       const n = others().length;
-      return `<div class="s-body">${bad}${hub ? `<div class="pcode"><canvas id="ptQr"></canvas><div><small>방 코드</small><b>${code}</b><span>친구 폰 <em>카메라로 QR</em>을 찍으면 바로 들어와요</span><button data-do="share" class="btn-sm">링크 보내기</button></div></div>` : `<p class="pwait"><i></i>방장이 시작하기를 기다리는 중…</p>`}
+      return `<div class="s-body">${bad}${hub ? `<div class="pcode"><canvas id="ptQr"></canvas><div><small>방 코드</small><b>${code}</b><span>친구 폰 <em>카메라로 QR</em>을 찍으면 바로 들어와요. <em>모두 같은 와이파이</em>면 제일 잘 돼요</span><button data-do="share" class="btn-sm">링크 보내기</button></div></div>` : `<p class="pwait"><i></i>방장이 시작하기를 기다리는 중…</p>`}
         <div class="pgrid">${S.players.map(p => `<div class="${p.on ? '' : 'off'}">${face(p, 'mid')}<b>${esc(p.name)}</b></div>`).join('')}${n < MAX ? '<div class="empty"><span class="pf mid"><b>+</b></span><b>빈자리</b></div>' : ''}</div>
         <button data-do="selfie" class="ghost-btn">${pics[me] ? '얼굴 카드 다시 찍기' : '만화 얼굴 카드 찍기'}</button>${gunRow()}
         ${hub ? `<h4>종목</h4>${seg('kind', KINDS, S.kind)}<h4>방식</h4>${seg('form', FORMS, S.form)}${S.form === 'king' ? `<div class="seg s3">${GOALS.king.map(([g, t]) => `<button data-set="goal" data-v="${g}" class="${S.goal === g ? 'on' : ''}"><b>${t}</b><small>${g}점</small></button>`).join('')}</div>` : ''}
@@ -414,6 +425,7 @@ export function createParty(A) {
     }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on && !hub && !left && (!up || !up.open)) { tries = 0; join(code, true); } });
+  stayFound(() => (on && hub ? peer : null));
   addEventListener('pagehide', () => { if (on && hub) cast({ p: 'bye' }); });
 
   return {

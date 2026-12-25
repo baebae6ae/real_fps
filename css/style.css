@@ -668,7 +668,8 @@ body.hunt[data-duel=intro] #duel .lb{height:7%}
 .seg b{display:block;font-family:var(--ko);font-size:17px;line-height:1.2}.seg small{font-size:11.5px;font-weight:700}
 .partyscr .cta[disabled]{filter:grayscale(.85);opacity:.75}
 .pwait{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;padding:14px 6px;text-align:center}
-.pwait i{width:22px;height:22px;background:var(--red);clip-path:var(--burst);animation:spin 1.6s steps(8) infinite}
+.pwait i{width:22px;height:22px;background:var(--red);clip-path:var(--burst);animation:spin 1.6s steps(8) infinite;flex:none}
+.pwait span{line-height:1.55;word-break:keep-all}
 .pno{align-self:center;font-family:var(--ko);font-weight:900;font-size:26px;line-height:1;color:#fff;background:var(--ink);padding:8px 16px;transform:skewX(-8deg);text-align:center}
 .pno small{display:inline-block;margin-left:9px;font-size:15px;color:var(--yel)}
 .pvs{position:relative;display:grid;grid-template-columns:1fr 1fr;border:4px solid var(--ink);background:var(--ink)}
