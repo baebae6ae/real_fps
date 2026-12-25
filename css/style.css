@@ -650,6 +650,7 @@ body.hunt[data-duel=intro] #duel .lb{height:7%}
 .pcode small{font-family:var(--ko);font-size:14px}
 .pcode div b{font-family:var(--en);font-weight:400;font-size:min(54px,14vw);line-height:1;letter-spacing:.06em;color:#fff;text-shadow:var(--ol)}
 .pcode span{font-size:12.5px;font-weight:700;line-height:1.4}.pcode em{font-style:normal;color:#c30022}
+.pcode .rd{display:block;font-style:normal;color:#5a4a2a}.pcode .rd.ok{color:#0a6b2c}.pcode .rd.ok::before{content:'✓ '}
 .pcode .btn-sm{flex:none;font-size:15px;padding:6px;margin-top:3px;background:#fff}
 .pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .pgrid>div{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}

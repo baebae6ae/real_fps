@@ -3,6 +3,7 @@
 // to all, and passes the messages of a match between the two fighters, so the 1:1 code in main.js runs unchanged on top of it.
 import { drawQR } from './qr.js';
 import { netErrorText, peerOptions, PREFIX, stayFound, whyNot } from './net.js';
+import { relayHost, relayJoin, roundNote } from './relay.js';
 import { createToon } from './toon.js';
 
 const MAX = 8, BACK = 6000, SILENT = 9000, PATH = '방장 폰은 찾았는데 두 폰이 이어지지 않아요. <b>둘 다 같은 와이파이</b>에 연결하거나 <b>방장 폰 핫스팟</b>에 붙어 주세요.', ASLEEP = '방장 폰이 대답하지 않아요. 방장 폰에서 <b>이 게임 화면을 켜 두었는지</b> 봐 주세요.';         // seats; ms a fighter may be gone before the match is lost; ms without a sign of life that count as gone
@@ -22,7 +23,7 @@ const store = { get: k => { try { return JSON.parse(sessionStorage.getItem(k)); 
 export function createParty(A) {
   const { Sfx } = A, el = document.querySelector('#party'), $ = q => el.querySelector(q);
   let S = null, me = '', hub = false, on = false, peer = null, up = null, code = '', left = true, tries = 0, note = '', shown = '', fightNo = 0, fighting = false, live = null, sel = false;
-  const pics = {}, conns = new Map(), timers = new Set(); let seq = 0, tick = 0, autoAt = 0, blank = 0, goneT = {}, ends = {}, myPick = '';
+  const pics = {}, conns = new Map(), timers = new Set(); let seq = 0, tick = 0, autoAt = 0, rly = null, round = false, goneT = {}, ends = {}, myPick = '';
   const later = (f, ms) => { const t = setTimeout(() => { timers.delete(t); f(); }, ms); timers.add(t); return t; };
   const P = id => S && S.players.find(p => p.id === id);
   const others = () => S.players.filter(p => p.on);
@@ -35,12 +36,10 @@ export function createParty(A) {
   // the whole state is small, so it is simply sent again on every change
   function push() { if (!hub) return; S.seq = ++seq; cast({ p: 's', s: S }); show(); }
   function open() {
-    hub = true; code = String(Math.floor(1000 + Math.random() * 9000));
+    if (rly) { rly.end(); rly = null; } hub = true; code = String(Math.floor(1000 + Math.random() * 9000));
     S = { phase: 'lobby', kind: 'duel', form: 'king', goal: 10, players: [], queue: [], king: '', match: null, cup: null, no: 0, last: null };
     S.players.push(fresh(me, A.myName())); P(me).w = A.weapon();
-    link(() => { peer = new window.Peer(PREFIX + 'p' + code, peerOptions()); return peer; }, p => {
-      p.on('open', () => { p.known = true; tries = 0; note = ''; store.set('yg-party', { code, id: me }); show(); });
-      p.on('connection', c => {
+    const seat = c => {
         let id = '';
         c.on('data', m => {
           if (!m || typeof m !== 'object') return;
@@ -49,7 +48,10 @@ export function createParty(A) {
         });
         c.on('close', () => { if (id && conns.get(id) === c) { conns.delete(id); gone(id); } });
         c.on('error', () => {});
-      });
+    };
+    link(() => { peer = new window.Peer(PREFIX + 'p' + code, peerOptions()); return peer; }, p => {
+      p.on('open', () => { if (p !== peer) return; if (!p.known) rly = relayHost('p', code, seat); p.known = true; tries = 0; note = ''; store.set('yg-party', { code, id: me }); show(); });
+      p.on('connection', seat);
       // a room that exists keeps its number whatever happens: 'disconnected' in link() brings it back
       p.on('error', e => {
         if (p !== peer || e.type === 'peer-unavailable' || e.type === 'webrtc') return; if (p.known) { if (e.type !== 'unavailable-id') { note = '인터넷이 끊겨서 다시 연결하는 중… 지금은 새 친구가 못 들어와요.'; show(); } return; }
@@ -213,6 +215,7 @@ export function createParty(A) {
   // ---- signs of life: a phone that sleeps or walks off never says goodbye, so silence has to be noticed
   const heard = {}; let beatT = 0, lastBeat = 0;
   function beat() {
+    if (hub && on && S && S.phase === 'lobby') show();       // the 'mobile data ready' mark
     const now = Date.now(), slept = now - lastBeat > 5000; lastBeat = now; if (!on || !S && !up) return;
     if (hub) { cast({ p: 'hb' }); for (const id of conns.keys()) { if (slept) heard[id] = now; else if (P(id)?.on && now - (heard[id] || now) > SILENT) gone(id); } }
     else if (up) { if (up.open) toHub({ p: 'hb' }); if (slept) heard.hub = now; else if (now - (heard.hub || now) > SILENT + 3000 && up.lost) { const f = up.lost; heard.hub = now; f(); } }
@@ -225,26 +228,31 @@ export function createParty(A) {
     const p = make(); p.on('disconnected', () => { if (!p.destroyed && p === peer) setTimeout(() => { if (!p.destroyed && p.disconnected && p === peer) p.reconnect(); }, 800); }); wire(p);
   }
   function join(c, again) {
-    hub = false; code = c; left = false; if (!again) { S = null; up = null; tries = blank = 0; note = '방에 들어가는 중…'; } show(true);
+    hub = false; code = c; left = false; if (rly) { rly.end(); rly = null; } if (!again) { S = null; up = null; round = false; tries = 0; note = '방에 들어가는 중…'; } show(true);
     link(() => { peer = new window.Peer(undefined, peerOptions()); return peer; }, p => {
       let over = false;                                  // one attempt fails once
       const lost = why => {
         if (left || p !== peer || over) return; over = true; up = null; const hint = why === 'path' ? PATH : why === 'host' ? ASLEEP : why === 'net' ? '인터넷이 불안정해요. 와이파이나 데이터가 켜져 있는지 봐 주세요.' : '';
         if (++tries > 14) { note = hint || '연결이 끊어졌어요. 방장 폰이 켜져 있는지 확인하고 다시 들어와 주세요.'; dropped(); return; }
-        note = (S ? '연결이 끊겨서 다시 찾는 중…' : '방에 들어가는 중…') + (hint ? '<br>' + hint : ''); show(true); clearTimeout(join.t); join.t = setTimeout(() => { if (!left && p === peer) join(code, true); }, 1500); };
+        note = (S ? '연결이 끊겨서 다시 찾는 중…' : '방에 들어가는 중…') + (hint ? '<br>' + hint + roundNote(bad2) : ''); show(true); clearTimeout(join.t); join.t = setTimeout(() => { if (!left && p === peer) join(code, true); }, 1500); };
+      // straight to the host's phone first; if that takes long, the way round through a message server is tried as well
+      let bad = '', bad2 = '', k = null, tm = 0; const live = () => p === peer && !left && !(up && up.open);
+      const both = () => { if (!live() || !bad || !bad2) return; if (bad === 'none' && !S) { note = '그 번호의 방이 없어요. 번호가 맞는지, 방장 폰에서 게임 화면이 켜져 있는지 봐 주세요.'; dropped(); } else lost(bad === 'none' ? 'host' : bad); };
+      const other = () => { clearTimeout(rt); if (rly || !live()) return; rly = relayJoin('p', c, l => { if (!live()) { l.close(); return; } round = true; adopt(l); if (k) try { k.close(); } catch (e) { /* never opened */ } }, why => { bad2 = why; both(); }); };
+      const fail = why => { if (!live() || bad) return; clearTimeout(tm); bad = why; other(); both(); }, rt = setTimeout(other, round ? 0 : 3500);
+      const adopt = q => {
+        clearTimeout(tm); clearTimeout(rt); up = q; q.lost = lost; heard.hub = Date.now(); tries = 0; q.on('data', m => { if (up === q) { heard.hub = Date.now(); handle(m); } }); q.on('close', () => { if (up === q) lost(); });
+        q.send({ p: 'join', id: me, name: A.myName(), w: A.weapon(), fresh: !S, v: 1 }); store.set('yg-party', { code, id: me }); if (pics[me]) q.send({ p: 'pic', d: pics[me] });
+      };
       p.on('open', () => {
-        if (up && up.open) return;                       // only the handshake server came back
-        const k = p.connect(PREFIX + 'p' + c, { reliable: true }), miss = () => { if (!k.open && p === peer) { clearTimeout(tm); lost(whyNot(k)); } }, tm = setTimeout(miss, 11000);
-        k.on('error', () => { if (up !== k) miss(); });
-        k.on('open', () => { clearTimeout(tm); up = k; k.lost = lost; heard.hub = Date.now(); tries = 0; k.send({ p: 'join', id: me, name: A.myName(), w: A.weapon(), fresh: !S, v: 1 }); store.set('yg-party', { code, id: me }); if (pics[me]) k.send({ p: 'pic', d: pics[me] }); });
-        k.on('data', m => { if (up === k) { heard.hub = Date.now(); handle(m); } });
-        k.on('close', () => { if (up === k) lost(); else miss(); });
+        if (k || !live()) return;                        // only the handshake server came back
+        k = p.connect(PREFIX + 'p' + c, { reliable: true }); const miss = () => { if (!k.open) fail(whyNot(k)); }; tm = setTimeout(miss, 11000);
+        k.on('error', miss); k.on('close', miss); k.on('open', () => { if (!live()) { if (up !== k) k.close(); return; } if (rly) { rly.end(); rly = null; } adopt(k); });
       });
-      p.on('error', e => { if (p !== peer || up && up.open) return;       // in the room already: the line to the host does not need the server
-        if (e.type === 'peer-unavailable' && !S && ++blank > 1) { note = '그 번호의 방이 없어요. 번호가 맞는지, 방장 폰에서 게임 화면이 켜져 있는지 봐 주세요.'; dropped(); } else if (e.type === 'peer-unavailable') lost('host'); else if (e.type !== 'webrtc' || !up) lost('net'); });
+      p.on('error', e => { if (live() && e.type !== 'webrtc') fail(e.type === 'peer-unavailable' ? 'none' : 'net'); });       // once in the room, the line to the host does not need the server
     });
   }
-  function dropped() { left = true; if (fighting) endFight(); S = null; up = null; if (peer) try { peer.destroy(); } catch (e) { /* gone */ } peer = null; show(true); }
+  function dropped() { left = true; if (fighting) endFight(); S = null; if (up && up.relay) up.close(); up = null; if (rly) { rly.end(); rly = null; } if (peer) try { peer.destroy(); } catch (e) { /* gone */ } peer = null; show(true); }
   const toHub = m => { if (hub) fromPlayer(me, m); else if (up && up.open) try { up.send(m); } catch (e) { /* closing */ } };
   // the state comes from another phone: only known words and plain numbers may reach the page
   function clean(s) {
@@ -300,7 +308,7 @@ export function createParty(A) {
     const bad = note ? `<p class="l-status err">${nt(note)}</p>` : '';
     if (S.phase === 'lobby') {
       const n = others().length;
-      return `<div class="s-body">${bad}${hub ? `<div class="pcode"><canvas id="ptQr"></canvas><div><small>방 코드</small><b>${code}</b><span>친구 폰 <em>카메라로 QR</em>을 찍으면 바로 들어와요. <em>모두 같은 와이파이</em>면 제일 잘 돼요</span><button data-do="share" class="btn-sm">링크 보내기</button></div></div>` : `<p class="pwait"><i></i>방장이 시작하기를 기다리는 중…</p>`}
+      return `<div class="s-body">${bad}${hub ? `<div class="pcode"><canvas id="ptQr"></canvas><div><small>방 코드</small><b>${code}</b><span>친구 폰 <em>카메라로 QR</em>을 찍으면 바로 들어와요. <i class="rd${rly && rly.ready ? ' ok' : ''}">${rly && rly.ready ? 'LTE·5G 입장 준비됨' : 'LTE·5G 입장 준비 중…'}</i></span><button data-do="share" class="btn-sm">링크 보내기</button></div></div>` : `<p class="pwait"><i></i>방장이 시작하기를 기다리는 중…</p>`}
         <div class="pgrid">${S.players.map(p => `<div class="${p.on ? '' : 'off'}">${face(p, 'mid')}<b>${esc(p.name)}</b></div>`).join('')}${n < MAX ? '<div class="empty"><span class="pf mid"><b>+</b></span><b>빈자리</b></div>' : ''}</div>
         <button data-do="selfie" class="ghost-btn">${pics[me] ? '얼굴 카드 다시 찍기' : '만화 얼굴 카드 찍기'}</button>${gunRow()}
         ${hub ? `<h4>종목</h4>${seg('kind', KINDS, S.kind)}<h4>방식</h4>${seg('form', FORMS, S.form)}${S.form === 'king' ? `<div class="seg s3">${GOALS.king.map(([g, t]) => `<button data-set="goal" data-v="${g}" class="${S.goal === g ? 'on' : ''}"><b>${t}</b><small>${g}점</small></button>`).join('')}</div>` : ''}
@@ -425,7 +433,7 @@ export function createParty(A) {
     }
   });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && on && !hub && !left && (!up || !up.open)) { tries = 0; join(code, true); } });
-  stayFound(() => (on && hub ? peer : null));
+  stayFound(() => (on && hub ? peer : null), () => (on && hub ? rly : null));
   addEventListener('pagehide', () => { if (on && hub) cast({ p: 'bye' }); });
 
   return {
@@ -435,7 +443,7 @@ export function createParty(A) {
     hide() { el.classList.add('hidden'); }, matchOver, forfeit,
     quit() {
       if (!on) return; if (hub) cast({ p: 'bye' }); else toHub({ p: 'leave' }); on = false; left = true; fighting = false; clearInterval(beatT); timers.forEach(clearTimeout); timers.clear(); clearAuto(); clearTimeout(join.t); store.set('yg-party', null);
-      const p = peer; peer = null; up = null; setTimeout(() => { if (p) try { p.destroy(); } catch (e) { /* gone */ } }, 250); conns.clear(); S = null; L = live = null; hub = false; fightNo = 0; fxSeen = 0; for (const k in pics) if (k !== me) delete pics[k]; el.classList.add('hidden'); document.querySelectorAll('.selfie').forEach(x => x.remove()); sel = false;
+      const p = peer, q = up, r = rly; peer = null; up = null; rly = null; setTimeout(() => { if (q) try { q.close(); } catch (e) { /* gone */ } if (r) r.end(); if (p) try { p.destroy(); } catch (e) { /* gone */ } }, 250); conns.clear(); S = null; L = live = null; hub = false; fightNo = 0; fxSeen = 0; for (const k in pics) if (k !== me) delete pics[k]; el.classList.add('hidden'); document.querySelectorAll('.selfie').forEach(x => x.remove()); sel = false;
     },
   };
 }
