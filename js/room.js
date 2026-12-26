@@ -3,7 +3,7 @@
 // at once; meanwhile the two phones look for a direct way (WebRTC) and move over to it, and back when it breaks.
 // A Line is what the game sees: open, send, close, on('data' | 'close'). Messages are numbered, kept until the other phone has
 // them and sent again after a change of way, so nothing is lost, doubled or out of order.
-const SERVER = 'wss://hexa-room.example.workers.dev';
+const SERVER = 'wss://hexa-room.eowns0606.workers.dev';
 const BEAT = 2000, QUIET = 14000, enc = new TextEncoder(), dec = new TextDecoder(), S = () => crypto.subtle;
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 const hex = b => [...new Uint8Array(b)].map(v => v.toString(16).padStart(2, '0')).join(''), rid = () => hex(crypto.getRandomValues(new Uint8Array(8)));
