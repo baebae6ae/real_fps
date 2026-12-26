@@ -73,7 +73,7 @@
 
 ### 여럿이 놀기
 
-- **파티 대회**: 한 명이 대회를 열면 QR 코드와 4자리 코드가 나옵니다. 친구가 폰 카메라로 QR을 찍으면 바로 들어옵니다. 방장 폰이 중심이라 방장이 나가면 대회가 끝납니다.
+- **파티 대회**: 한 명이 대회를 열면 QR 코드가 나옵니다. 친구가 폰 카메라로 QR을 찍거나, 보내 준 링크를 누르면 들어옵니다. 방장 폰이 중심이라 방장이 나가면 대회가 끝납니다.
   - 종목: 결투(2선승), 1:1 대전(단판), 돌발 대전(단판)
   - 왕좌전: 이긴 사람이 남고 진 사람은 줄 뒤로. 승리 2점, 예측 성공 1점, 연승을 끊으면 보너스. 3연승하면 명예 퇴장
   - 얼굴 카드: 앞면 카메라로 찍은 만화 얼굴. 방 안의 폰끼리만 주고받고 저장하지 않습니다
@@ -105,13 +105,12 @@
 
 ### 1:1 대전 하는 법
 
-1. 두 사람 모두 같은 주소로 접속한 뒤 **1:1 대전**을 누릅니다.
-2. 한 명이 **방 만들기**를 누르면 4자리 코드가 나옵니다.
-3. 다른 한 명이 그 코드를 입력하고 **참가**를 누릅니다.
-4. 방을 만든 사람이 **대전 시작**을 누릅니다.
+1. 한 명이 **1:1 대전**을 누르고 **방 만들기**를 누르면 QR 코드가 나옵니다.
+2. 친구는 폰 카메라로 그 QR을 찍거나, 게임 안에서 **QR 찍고 참가**를 누릅니다. 멀리 있으면 **링크 보내기**로 초대합니다.
+3. 방을 만든 사람이 **대전 시작**을 누릅니다.
 
-> 두 폰은 WebRTC로 직접 연결됩니다. 처음 연결할 때만 무료 PeerJS 서버(0.peerjs.com)를 거칩니다.
-> 연결이 잘 안 되면 두 폰을 **같은 Wi-Fi**에 연결해 보세요.
+> 방에 들어올 때는 우리 방 서버(`server/`, Cloudflare)를 거치고, 폰끼리 직접 이어지면(WebRTC) 자동으로 그쪽으로 옮겨 갑니다. LTE/5G처럼 직접 이어지지 않는 곳에서는 서버가 계속 전달합니다.
+> 서버를 거치는 내용은 암호화됩니다. 열쇠는 QR과 링크 안에만 있어서 서버도 읽을 수 없습니다. 얼굴 사진은 폰끼리 직접 이어졌을 때만 오갑니다.
 
 ### 혼자 결투 하는 법
 1. **혼자 결투**를 누르고 폰을 앞으로 들면, 현상수배 포스터가 나온 뒤 총잡이 로봇이 몇 걸음 앞에 서 있습니다. (AR, 로봇은 그 자리에 고정)
@@ -121,7 +120,7 @@
 
 ### 결투 하는 법
 
-1. 두 사람 모두 **결투**를 누르고, 1:1 대전과 같은 방법으로 방을 만들고 참가합니다. (방 코드는 1:1 대전과 따로입니다)
+1. 한 명이 **결투**를 누르고 방을 만들면, 친구는 1:1 대전과 같은 방법으로 참가합니다.
 2. 서로 3~5걸음 떨어져 마주 섭니다. 신호가 "발사!" 목소리로 나오니 **음량을 키우고, 아이폰은 무음 스위치를 끄세요.**
 3. 서부극풍 음악이 끝나면 **"폰을 내려주세요"** 알림이 나옵니다. 카메라가 바닥을 보게 팔을 내립니다.
 4. 심장 소리만 들리다가 2~6초 사이 아무 때나 **"발사!" 목소리**가 신호음과 함께 나옵니다. 그 전에 폰을 들면 **반칙패**입니다. 폰이 조금씩 올라오면 반칙이 되기 전에 소리와 함께 "더 내리세요!"가 뜹니다.
@@ -178,7 +177,10 @@ js/quality.js         프레임 속도에 맞춰 화질을 자동 조절
 js/pose.js            사람 인식 켜기와 결과 전달
 js/people.js          사람 찾기: 물체 인식(EfficientDet-Lite0)으로 사람인지 확인한 뒤 그 부분만 확대해 몸을 읽음(MoveNet Lightning)
 js/pose-worker.js     사람 인식을 게임과 다른 스레드에서 실행
-js/net.js             1:1 P2P 연결 (PeerJS / WebRTC)
+js/room.js            방 만들기와 들어가기, 암호화, 서버 경유 ↔ 폰끼리 직접 연결 갈아타기
+js/net.js             1:1 대전용 연결
+js/scan.js            게임 안에서 QR 찍기
+server/               방 서버 (Cloudflare Worker + Durable Object). 올리기: `cd server && npx wrangler deploy`
 js/party.js           파티 대회 (방장 폰이 중심인 방, 대진, 생중계, 예측, 응원)
 js/rules.js           돌발 규칙 11종과 규칙 뽑기 화면
 js/roulette.js        러시안룰렛 (장전 장면, 방아쇠, 얼굴 공개)
@@ -187,7 +189,7 @@ js/medals.js          메달과 총 도색
 js/qr.js              방 QR 코드 만들기
 tools/stamp.py        배포 전에 반드시 실행. 파일 주소에 지문(?v=…)을 붙여서, 전에 들어왔던 폰도 바뀐 파일을 바로 새로 받게 함
 version.txt           지금 사이트의 버전 (stamp.py가 씀). 옛 화면을 들고 있는 폰은 이걸 보고 스스로 새로 고침
-lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, three.js r170, TensorFlow.js 4.22.0(core·converter·wasm을 `lib/tf/tf.min.mjs` 하나로 묶음), 몸 읽기 모델(MoveNet Lightning), 사람 찾기 모델(EfficientDet-Lite0)
+lib/                  MediaPipe Tasks Vision 0.10.21, jsQR 1.4.0, three.js r170, TensorFlow.js 4.22.0(core·converter·wasm을 `lib/tf/tf.min.mjs` 하나로 묶음), 몸 읽기 모델(MoveNet Lightning), 사람 찾기 모델(EfficientDet-Lite0)
 ```
 
 ## 주의
@@ -199,7 +201,7 @@ lib/                  MediaPipe Tasks Vision 0.10.21, PeerJS 1.5.5, three.js r17
 ## 라이선스 고지
 
 - MediaPipe Tasks Vision / TensorFlow.js / MoveNet Lightning 모델 / EfficientDet-Lite0 모델: Apache License 2.0 (Google, `lib/tf/LICENSE`)
-- PeerJS: MIT License (`lib/peerjs.LICENSE`)
+- jsQR: Apache License 2.0 (`lib/jsqr/LICENSE`)
 - three.js: MIT License (`lib/three/LICENSE`)
 - 글꼴 Bangers, Black Han Sans, Noto Sans KR, Oswald: SIL Open Font License 1.1 (Google Fonts에서 불러옴)
 - 음성(`audio/fire.wav`, `audio/*.mp3`): Supertone의 Supertonic 3 모델(OpenRAIL-M)로 만든 합성 음성

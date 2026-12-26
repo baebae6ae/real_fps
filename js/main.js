@@ -1,7 +1,10 @@
 import { Sfx } from './audio.js';
 import { createGun, RL } from './gun.js';
 import { loadPose, detectPose, poseState } from './pose.js';
-import { Net, netErrorText } from './net.js';
+import { Net } from './net.js';
+import { link, readLink, whyText } from './room.js';
+import { scanQR } from './scan.js';
+import { drawQR } from './qr.js';
 import { createOutlaw, OUTLAWS, STAGE } from './outlaw.js';
 import { createToon } from './toon.js';
 import { Q } from './quality.js';
@@ -45,7 +48,7 @@ const D = {
   vbFoeBar: $('#vbFoeBar'), vbFoeVal: $('#vbFoeVal'),
   lSlot1: $('#lSlot1'), lSlot2: $('#lSlot2'), lErr: $('#lErr'),
   guide: $('#guide'), sound: $('#btnSound'), titleMsg: $('#titleMsg'),
-  lobby: $('#lobby'), lName: $('#lName'), lCode: $('#lCode'), lMenu: $('#lMenu'), lRoom: $('#lRoom'), lCodeShow: $('#lCodeShow'),
+  lobby: $('#lobby'), lName: $('#lName'), lMenu: $('#lMenu'), lRoom: $('#lRoom'),
   lStatus: $('#lStatus'), lStart: $('#lStart'),
   duel: $('#duel'), dSub: $('#dSub'), dMe: $('#dMe'), dFoe: $('#dFoe'), dBeat: $('#dBeat'), dHold: $('#duel .d-hold'), dHoldT: $('#duel .d-hold b'), dHoldS: $('#duel .d-hold span'), poster: $('#hPoster'), dTimes: $('#dTimes'), dMeT: $('#dMeT'), dFoeT: $('#dFoeT'),
   alert: $('#alert'), card: $('#card'), cardSmall: $('#cardSmall'), cardBig: $('#cardBig'), cardSub: $('#cardSub'),
@@ -3382,6 +3385,7 @@ function fillSlot(el, name, ready) {
   i.innerHTML = ready ? '준비!' : '<em></em><em></em><em></em>';
 }
 function updateSlots() {
+  $('#lInvite').classList.toggle('hidden', !net.isHost || net.connected);
   const foe = net.connected && G.foe && G.foeKnown ? G.foe.name : null;
   if (net.isHost) { fillSlot(D.lSlot1, myName(), true); fillSlot(D.lSlot2, foe || '대기 중', !!foe); }
   else { fillSlot(D.lSlot1, foe || '접속 중', !!foe); fillSlot(D.lSlot2, myName(), true); }
@@ -3390,7 +3394,7 @@ function showLobby(msg) {
   setRule(null);
   G.mode = 'lobby'; G.kind = 'versus'; setModeClasses('versus');
   duelStop();
-  net.room = G.duel ? 'd' : '';                       // duel rooms have their own codes
+  net.room = G.duel ? 'd' : 'v';                      // part of the invitation
   $('#lKicker').textContent = G.duel ? 'QUICK DRAW!' : 'VERSUS!'; $('#lHead').textContent = G.duel ? '결투' : '1:1 대전';
   $('#lStartB').textContent = G.duel ? '결투 시작' : '대전 시작'; $('#lStartS').textContent = G.duel ? '5판 3선승 · 한 방 승부' : '3판 2선승 · 체력 500';
   D.hud.classList.add('hidden'); D.result.classList.add('hidden'); D.pauseScr.classList.add('hidden');
@@ -3400,13 +3404,13 @@ function showLobby(msg) {
   D.lMenu.classList.toggle('hidden', connected);
   D.lRoom.classList.toggle('hidden', !connected);
   D.lStart.classList.toggle('hidden', !(connected && net.isHost)); syncRuleBtn();
-  lobbyErr(connected ? '' : msg);
+  lobbyErr(connected ? '' : msg); $('#lAgain').classList.add('hidden');
   if (msg && connected) lobbyStatus(msg, 'err');
   if (connected) updateSlots();
 }
 function onNetOpen() {
   net.send({ t: 'hello', name: myName(), v: 1, w: G.duel ? 'revolver' : G.weapon });
-  lobbyStatus('연결됨! 상대 정보 수신 중…', 'ok');
+  lobbyStatus('연결됨! 상대 정보 수신 중…', 'ok'); updateSlots();
 }
 function onNetData(m) {
   if (!m || typeof m !== 'object') return;
@@ -3418,7 +3422,7 @@ function onNetData(m) {
       else lobbyStatus(`「${G.foe.name}」의 방에 접속했어요. 호스트가 시작하길 기다리는 중…`, 'ok');
       Sfx.ui(1600);
       break;
-    case 'full': lobbyStatus('이미 대전 중인 방이에요.', 'err'); break;
+    case 'full': net.close(); onNetError('full'); break;
     case 'start':
       if (net.isHost) break;
       G.nextRule = m.rule || null; if (m.round === 1) startMatch(); else beginRound(m.round);
@@ -3452,13 +3456,13 @@ function onNetClose() {
   const inGame = G.mode === 'play' || G.mode === 'result';
   Sfx.stopMusic();
   G.foeKnown = false;
-  showLobby(inGame ? '상대와의 연결이 끊어졌어요.' : '연결이 종료됐어요.');
+  const msg = inGame ? '상대와의 연결이 끊어졌어요.' : '연결이 끊어졌어요.'; showLobby(msg);
+  // the room is still there: the host shows the same QR again, the guest can go straight back in
+  if (net.rm && net.isHost) { showRoom(); updateSlots(); lobbyStatus(msg + ' ' + WAIT, 'err'); } else if (net.rm) $('#lAgain').classList.remove('hidden');
 }
-function onNetError(e) {
+function onNetError(why) {
   if (G.kind !== 'versus' || G.mode !== 'lobby') return;
-  if (net.connected) { lobbyStatus(netErrorText(e), 'err'); return; }
-  D.lMenu.classList.remove('hidden'); D.lRoom.classList.add('hidden');
-  lobbyErr(netErrorText(e) + (e && e.type === 'peer-unavailable' ? (G.duel ? ' 상대도 「결투」로 들어왔는지 확인하세요.' : ' 상대도 「1:1 대전」으로 들어왔는지 확인하세요.') : ''));
+  D.lMenu.classList.remove('hidden'); D.lRoom.classList.add('hidden'); lobbyErr(why === 'full' ? '이미 두 명이 들어간 방이에요.' : whyText(why, '친구').replace(/<\/?b>/g, '')); $('#lAgain').classList.remove('hidden');
 }
 
 function endSolo() {
@@ -3639,7 +3643,7 @@ async function begin(mode) {
   if (kind === 'pve') newGame();
   else if (kind === 'solo') beginSolo();
   else if (G.hunt) startHunt();
-  else showLobby();
+  else { showLobby(); if (invite && invite.kind === net.room) joinLobby(invite.secret); }
 }
 
 function titleMsg(t) { const el = $('#titleMsg'); el.textContent = t; el.classList.toggle('hidden', !t); }
@@ -3781,7 +3785,7 @@ function goTitle() {
   for (const el of [D.result, D.pauseScr, D.lobby, D.hud, D.warning]) el.classList.add('hidden');
   body.classList.remove('od', 'danger', 'person', 'versus', 'solo', 'duel', 'hunt');
   D.title.classList.remove('hidden'); G.mode = 'title'; G.menuOpen = false; syncChapters();
-  stopCamera(); drawHero();
+  stopCamera(); drawHero(); setInvite(null);
 }
 
 // ================================================================ input wiring
@@ -4020,28 +4024,24 @@ $('#rRetry').addEventListener('click', () => {
 $('#rTitle').addEventListener('click', goTitle);
 $('#rBook').addEventListener('click', () => { Sfx.init(); issue.open(Sfx); });
 $('#rShare').addEventListener('click', () => shareText(G.shareLine));
+async function shareLink(url, b) { Sfx.ui(1400); try { if (navigator.share) { await navigator.share({ title: '헥사 스트라이크 초대', url }); return; } await navigator.clipboard.writeText(url); const t = b.textContent; b.textContent = '복사됨!'; setTimeout(() => { b.textContent = t; }, 1500); } catch (e) { /* closed the share sheet */ } }
 
 // lobby
 D.lName.addEventListener('change', () => localStorage.setItem('yg-name', myName()));
+const showRoom = () => { D.lMenu.classList.add('hidden'); D.lRoom.classList.remove('hidden'); D.lStart.classList.add('hidden'); G.foeKnown = false; lobbyErr(''); };
+const WAIT = '친구가 들어오길 기다리는 중… 이 화면을 켜 두세요.';
 $('#lHost').addEventListener('click', () => {
-  Sfx.ui(1200); localStorage.setItem('yg-name', myName());
-  D.lMenu.classList.add('hidden'); D.lRoom.classList.remove('hidden'); D.lStart.classList.add('hidden');
-  D.lCodeShow.textContent = '····'; G.foeKnown = false; lobbyErr('');
-  net.isHost = true; updateSlots();
-  lobbyStatus('서버 연결 중…');
-  net.host(code => { D.lCodeShow.textContent = code; lobbyStatus('상대 폰에서 이 코드를 입력하세요. 접속 대기 중…'); });
+  Sfx.ui(1200); localStorage.setItem('yg-name', myName()); showRoom(); lobbyStatus('방을 여는 중…');
+  const code = net.host(up => { if (net.connected || G.mode !== 'lobby') return; if (up) lobbyStatus(WAIT, 'ok'); else lobbyStatus('서버에 연결하는 중이에요. 인터넷이 켜져 있는지 봐 주세요.', 'err'); });
+  drawQR($('#lQr'), link(net.room, code)); updateSlots();
 });
-$('#lJoin').addEventListener('click', () => {
-  const code = D.lCode.value.trim();
-  if (!/^\d{4}$/.test(code)) { D.lCode.focus(); Sfx.ui(300); return; }
-  Sfx.ui(1200); localStorage.setItem('yg-name', myName());
-  D.lMenu.classList.add('hidden'); D.lRoom.classList.remove('hidden'); D.lStart.classList.add('hidden');
-  D.lCodeShow.textContent = code; G.foeKnown = false; lobbyErr('');
-  net.isHost = false; updateSlots();
-  lobbyStatus('방에 접속 중…');
-  net.join(code);
-});
-D.lCode.addEventListener('keydown', e => { if (e.key === 'Enter') $('#lJoin').click(); });
+function joinLobby(code) {
+  Sfx.ui(1200); localStorage.setItem('yg-name', myName()); showRoom(); net.isHost = false; updateSlots(); lobbyStatus('방에 들어가는 중…'); net.join(code);
+}
+// the camera is on already here, so the reader looks through the same picture
+$('#lJoin').addEventListener('click', async () => { Sfx.ui(1200); const r = await scanQR(cam.srcObject); if (!r || G.mode !== 'lobby') return; if (r.kind === net.room) joinLobby(r.secret); else { goTitle(); openInvite(r); } });
+$('#lAgain').addEventListener('click', () => joinLobby(net.code));
+$('#lShare').addEventListener('click', () => shareLink(link(net.room, net.code), $('#lShare')));
 D.lStart.addEventListener('click', () => {
   if (!net.connected) return;
   Sfx.ui(1500);
@@ -4054,15 +4054,16 @@ $('#lRule').addEventListener('click', () => { G.rulesOn = !G.rulesOn; Sfx.ui(G.r
 $('#lBack').addEventListener('click', goTitle);
 
 // ---------------- party cup: the room lives in party.js, its matches are ordinary 1:1 matches played over net.link
+let invite = readLink(location.href);
 const party = createParty({
   Sfx, net, ids: WPN_IDS, wname: id => wpnOf(id).kr, weapon: () => G.weapon, setWeapon,
   myName: raw => (raw ? localStorage.getItem('yg-name') || '' : (localStorage.getItem('yg-name') || '').slice(0, 10) || '파일럿'),
   setName: n => { D.lName.value = n.trim().slice(0, 10); localStorage.setItem('yg-name', D.lName.value); },
-  invite: () => { const c = new URLSearchParams(location.search).get('p') || ''; return /^\d{4}$/.test(c) ? c : ''; },
+  invite: () => (invite && invite.kind === 'p' ? invite.secret : ''), invited: r => { if (r) openInvite(r); else setInvite(null); },
   ruleName: m => (readRule(m, WPN_IDS) || {}).name || '', ruleHp: m => (readRule(m, WPN_IDS) || {}).hp || PV.hp,
   medal: (id, n) => medals.add(id, n), book: { reset: () => issue.reset(), get size() { return issue.size; }, finish: m => issue.finish(m), open: () => issue.open(Sfx) },
-  quiet: () => duelQuiet(), camera: startCamera, stopCamera, title: goTitle,
-  close: () => { $('#party').classList.add('hidden'); },
+  quiet: () => duelQuiet(), camera: startCamera, stopCamera, title: goTitle, stream: () => cam.srcObject, shareLink,
+  close: () => { $('#party').classList.add('hidden'); setInvite(null); },
   // inside the tap: sound, tilt permission, camera, body tracking
   async enter() {
     Sfx.init(); Sfx.loadVoice(); Sfx.loadLines(['next', 'final', 'ko', 'keep', 'king', 'champ', 'rule']);
@@ -4089,7 +4090,17 @@ function partyLeave() {
   G.mode = 'party'; keepAwake(true);
 }
 $('#pmCup').addEventListener('click', () => { Sfx.ui(1300); closeMenus(); party.sheet(); });
-if (/[?&]p=\d{4}(&|$)/.test(location.search)) party.sheet();          // came in through a room's QR code
+
+// ---------------- invitations: a QR code or link leads straight into the room (one tap is needed, phones ask for permissions only then)
+function setInvite(r) { invite = r; const u = new URL(location.href); if (r ? !readLink(u.href) || readLink(u.href).secret !== r.secret : u.hash) { u.hash = r ? r.kind + r.secret : ''; history.replaceState(null, '', u.href.replace(/#$/, '')); } }
+function openInvite(r) {
+  setInvite(r); if (r.kind === 'p') { party.sheet(); return; }
+  $('#party').classList.add('hidden'); $('#ivName').value = localStorage.getItem('yg-name') || ''; $('#ivHead').textContent = r.kind === 'd' ? '결투 신청!' : '1:1 대전 신청!'; $('#ivKick').textContent = r.kind === 'd' ? 'QUICK DRAW!' : 'VERSUS!'; $('#invite').classList.remove('hidden');
+}
+$('#ivGo').addEventListener('click', () => { D.lName.value = $('#ivName').value.trim().slice(0, 10); localStorage.setItem('yg-name', D.lName.value); $('#invite').classList.add('hidden'); begin(invite && invite.kind === 'd' ? 'duel' : 'versus'); });
+$('#ivClose').addEventListener('click', () => { Sfx.ui(800); $('#invite').classList.add('hidden'); setInvite(null); });
+addEventListener('hashchange', () => { const r = readLink(location.href); if (!r) return; if (G.mode === 'title') openInvite(r); else location.reload(); });
+if (invite) openInvite(invite);
 
 // ---------------- one phone, many players: 러시안룰렛 (roulette.js) and the bomb that is handed round (a variant of 원폰 모드)
 const roulette = createRoulette({ Sfx, cam, toon, gun, detect: (v, n) => detectPose(v, n, 'faces'), quality: () => Q.L, medal: id => medals.add(id), weapon: () => G.weapon, title: goTitle });
@@ -4114,7 +4125,7 @@ $('#paGot').addEventListener('click', passGot);
 })();
 
 // debug hook for automated checks
-window.__party = party; window.__roul = roulette;
+window.__party = party; window.__roul = roulette; window.__net = net; window.__joinLobby = joinLobby;
 window.__G = G;
 window.__view = view; window.__nades = nades; window.__incoming = incoming;
 window.__duel = { get s() { return DU; }, get h() { return HU; }, get o() { return outlaw; }, D: DUEL, ori };
