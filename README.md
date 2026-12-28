@@ -1,6 +1,6 @@
 # 헥사 스트라이크 HEXA STRIKE
 
-폰 카메라로 비친 **진짜 사람**을 쏘는 SF 만화풍 슈팅 게임. 브라우저에서 바로 실행되고, 앱 설치가 필요 없습니다.
+폰 카메라로 비친 **진짜 사람**을 쏘는 SF 만화풍 슈팅 게임. 브라우저에서 바로 실행되고, 같은 파일로 안드로이드 앱도 만듭니다.
 
 **▶ 플레이: https://baebae6ae.github.io/real_fps/**
 
@@ -197,6 +197,16 @@ lib/                  MediaPipe Tasks Vision 0.10.21, jsQR 1.4.0, three.js r170,
 - 장난감 게임입니다. 실제 사람을 향해 위험한 물건을 겨누지 마세요.
 - 밝은 곳에서 상대의 상반신이 화면에 들어올 때 인식이 잘 됩니다.
 - 오래된 폰에서는 인식이 느릴 수 있습니다.
+
+## 안드로이드 앱
+
+[Capacitor](https://capacitorjs.com/)로 웹 버전과 **똑같은 파일**을 앱 안에 담습니다. 웹과 앱에서 서로 같은 방에 들어갈 수 있습니다.
+
+- **만들기**: 게임을 고쳐서 올리면 깃허브 Actions의 `Android app`이 저절로 돌아 새 앱을 만들고, 가상 안드로이드 폰에서 켜서 점검합니다. 결과 페이지 아래 Artifacts에서 받습니다. `hexa-strike-playstore-번호`가 플레이스토어에 올릴 `.aab`, `hexa-strike-apk`가 직접 깔아 볼 `.apk`입니다.
+- **서명에 필요한 저장소 시크릿 3개**: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`. 키는 저장소에 넣지 않습니다.
+- **버전**: 버전 번호는 실행할 때마다 1씩 오르고, 보이는 버전 이름은 `app/package.json`의 `version`입니다.
+- **앱에서만 다른 것**(`js/native.js`): 공유 창, 사진첩 저장, 뒤로 가기, 초대 링크 주소. 글꼴은 앱 안에 들어 있습니다(`app/fonts`).
+- **스토어 자료**: `app/store/` (등록 문구, 아이콘, 그래픽 이미지, 스크린샷). 개인정보처리방침은 `privacy.html`.
 
 ## 라이선스 고지
 
