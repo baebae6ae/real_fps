@@ -15,9 +15,11 @@ const sheet = async () => { if (!process.env.PICS) return; const sharp = createR
 const step = async (n, f) => { try { res.push([true, n, await f() || '']); } catch (e) { res.push([false, n, String(e.message || e).split('\n')[0].slice(0, 300)]); } console.log(res.at(-1)); shot(n.replace(/\W+/g, '-')); };
 
 const focus = () => (adb('dumpsys window').match(/mCurrentFocus=(.*)/) || [])[1] || '', back = async () => { adb('input keyevent 4'); await sleep(1500); };
-sh(`adb install -r ${apk}`); if (!process.env.FIRST) adb('settings put secure immersive_mode_confirmations confirmed');   // Android's own "viewing full screen" note, shown once per phone adb('logcat -c'); const notes = [], note = t => { notes.push(t.trim().replace(/\s+/g, ' ').slice(0, 220)); console.log(t); };
-for (let i = 0; i < 20 && !/launcher/i.test(focus()); i++) await sleep(2000);   // a phone that is still starting up puts its home screen over the app
-await sleep(5000); for (let i = 0; i < 4; i++) { note(adb(`am start -W -n ${PKG}/.MainActivity`) + last); await sleep(6000); note(focus() + ' pid ' + adb(`pidof ${PKG}`)); if (focus().includes(PKG)) break; } shot('launch');
+process.on('uncaughtException', e => { console.log('::notice title=phone::stopped: ' + String(e.stderr || '') + (e.message + ' ' + notes.join(' | ')).replace(/\s+/g, ' ').slice(0, 1500)); process.exit(1); });
+const notes = [], note = t => { notes.push(t.trim().replace(/\s+/g, ' ').slice(0, 220)); console.log(t); };
+for (let i = 0; i < 20 && !/launcher/i.test(focus()); i++) await sleep(3000);   // a phone that is still starting up puts its home screen over the app
+await sleep(8000); note('home: ' + focus());
+for (let i = 0; ; i++) try { sh(`adb install -r ${apk}`); break; } catch (e) { note('install: ' + (e.stderr || e.message)); if (i > 5) throw e; await sleep(10000); } if (!process.env.FIRST) adb('settings put secure immersive_mode_confirmations confirmed');   // Android's own "viewing full screen" note, shown once per phone adb('logcat -c'); for (let i = 0; i < 4; i++) { note(adb(`am start -W -n ${PKG}/.MainActivity`) + last); await sleep(6000); note(focus() + ' pid ' + adb(`pidof ${PKG}`)); if (focus().includes(PKG)) break; } shot('launch');
 let c, why = ''; for (let i = 0; i < 20 && !c; i++) try {
   const pid = adb(`pidof ${PKG}`).trim(); sh(`adb forward tcp:9222 localabstract:webview_devtools_remote_${pid}`);
   const t = (await CDP.List({ port: 9222 })).find(x => x.type === 'page'); c = await CDP({ port: 9222, target: t.webSocketDebuggerUrl, local: true });
