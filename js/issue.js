@@ -1,6 +1,7 @@
 // "오늘의 만화책": the best moments of a match, taken from the game picture itself and printed as one comic page.
 // Everything stays in this phone's memory until the player saves or shares it.
 import * as K from './comic.js';
+import { APP, savePicture } from './native.js';
 const W0 = 1080, H0 = 1528, KEEP = 8, GAP = 1.6;
 const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0], clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // kind: weight, lettering, captions
@@ -37,18 +38,18 @@ export function createIssue({ grab }) {
     async open(Sfx) {
       if (!shots.length) return; box ||= build(); box.classList.remove('hidden'); const img = box.querySelector('img'), note = box.querySelector('p'); img.removeAttribute('src'); note.textContent = '그리는 중…';
       if (!url) { try { await document.fonts.ready; } catch (e) { /* system font */ } await new Promise(r => setTimeout(r, 40)); const c = compose(shots, meta || {}, ++num); blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88)); url = URL.createObjectURL(blob); }
-      img.src = url; note.textContent = '그림을 길게 누르면 사진첩에 저장할 수 있어요'; if (Sfx) { Sfx.whoosh(0.5); Sfx.ui(1500); }
+      img.src = url; note.textContent = APP ? '친구에게 보내거나 사진첩에 저장하세요' : '그림을 길게 누르면 사진첩에 저장할 수 있어요'; if (Sfx) { Sfx.whoosh(0.5); Sfx.ui(1500); }
     },
     async blob() { if (!blob) { const c = compose(shots, meta || {}, 1); return new Promise(r => c.toBlob(r, 'image/jpeg', 0.88)); } return blob; },
   };
   function drop() { if (url) URL.revokeObjectURL(url); url = ''; blob = null; }
   function build() {
     const b = document.createElement('div'); b.id = 'book'; b.className = 'hidden';
-    b.innerHTML = '<div class="bk-pic"><img alt="오늘의 만화책"></div><p></p><div class="bk-btns"><button class="cta" data-k="share"><b>보내기</b></button><button class="ghost-btn" data-k="save">파일로 저장</button><button class="ghost-btn" data-k="close">닫기</button></div>';
+    b.innerHTML = `<div class="bk-pic"><img alt="오늘의 만화책"></div><p></p><div class="bk-btns"><button class="cta" data-k="share"><b>보내기</b></button><button class="ghost-btn" data-k="save">${APP ? '사진첩에 저장' : '파일로 저장'}</button><button class="ghost-btn" data-k="close">닫기</button></div>`;
     b.addEventListener('click', e => {
       const k = e.target.closest('button')?.dataset.k; if (!k) return; if (k === 'close') { b.classList.add('hidden'); return; } if (!blob) return;
       const f = new File([blob], 'hexa-comics.jpg', { type: 'image/jpeg' });
-      const save = () => { const a = document.createElement('a'); a.href = url; a.download = f.name; a.click(); };
+      const save = () => { if (APP) { savePicture(f).then(ok => { if (ok) b.querySelector('p').textContent = '사진첩에 저장했어요!'; }).catch(() => { b.querySelector('p').textContent = '저장하지 못했어요. 보내기를 눌러 주세요.'; }); return; } const a = document.createElement('a'); a.href = url; a.download = f.name; a.click(); };
       if (k === 'share' && navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(() => {}); else save();
     });
     document.body.append(b); return b;

@@ -1,0 +1,7 @@
+{
+  "appId": "io.github.baebae6ae.hexastrike",
+  "appName": "헥사 스트라이크",
+  "webDir": "www",
+  "android": { "backgroundColor": "#ff7a00" },
+  "plugins": { "SystemBars": { "hidden": true } }
+}

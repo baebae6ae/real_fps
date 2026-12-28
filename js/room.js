@@ -3,6 +3,7 @@
 // at once; meanwhile the two phones look for a direct way (WebRTC) and move over to it, and back when it breaks.
 // A Line is what the game sees: open, send, close, on('data' | 'close'). Messages are numbered, kept until the other phone has
 // them and sent again after a change of way, so nothing is lost, doubled or out of order.
+import { PAGE } from './native.js';
 const SERVER = 'wss://hexa-room.eowns0606.workers.dev';
 const BEAT = 2000, QUIET = 14000, enc = new TextEncoder(), dec = new TextDecoder(), S = () => crypto.subtle;
 const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
@@ -12,10 +13,10 @@ const server = () => { const q = Q.get('srv'); return q && local.test(q) ? 'ws:/
 export const newSecret = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
 
 // ---- invitations: …/real_fps/#p<secret> (p party, v 1:1, d duel). What follows # stays in the phone, no server sees it
-export const link = (kind, secret) => { const u = new URL(location.href); u.hash = ''; if (!Q.has('srv')) u.search = ''; return u.href.replace(/#$/, '') + '#' + kind + secret; };
+export const link = (kind, secret) => (Q.has('srv') ? location.href.replace(/#.*$/, '') : PAGE) + '#' + kind + secret;
 export function readLink(url) {
   let u; try { u = new URL(url, location.href); } catch (e) { return null; }
-  const m = /^#([pvd])([\w-]{22})$/.exec(u.hash); return m && u.origin === location.origin && u.pathname.replace(/index\.html$/, '') === location.pathname.replace(/index\.html$/, '') ? { kind: m[1], secret: m[2] } : null;
+  const m = /^#([pvd])([\w-]{22})$/.exec(u.hash); return m && u.origin + u.pathname.replace(/index\.html$/, '') === PAGE ? { kind: m[1], secret: m[2] } : null;
 }
 
 async function keys(kind, secret) {

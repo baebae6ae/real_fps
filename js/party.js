@@ -367,7 +367,7 @@ export function createParty(A) {
     if (sel) return; sel = true; Sfx.ui(1200); const box = document.createElement('div'); box.className = 'selfie';
     box.innerHTML = '<div class="sf-in"><h4>얼굴 카드</h4><div class="sf-pic"><video playsinline muted autoplay></video></div><p>이 방에 있는 폰에만 보여요. 저장되지 않아요.</p><button class="cta"><b>찰칵!</b></button><button class="ghost-btn">그만두기</button></div>'; document.body.append(box);
     const v = box.querySelector('video'), [snap, stop] = box.querySelectorAll('button'), was = document.body.classList.contains('toon'); let st = null, raf = 0, last = performance.now(), shut = false;
-    const done = async () => { if (shut) return; shut = true; cancelAnimationFrame(raf); if (st) st.getTracks().forEach(t => t.stop()); if (toon2) toon2.set(false); document.body.classList.toggle('toon', was); box.remove(); sel = false; show(true); try { await A.camera(); } catch (e) { note = '뒷면 카메라를 다시 켜지 못했어요. 새로고침해 주세요.'; show(true); } };
+    const done = async () => { if (shut) return; shut = true; cancelAnimationFrame(raf); if (st) st.getTracks().forEach(t => t.stop()); if (toon2) toon2.set(false); document.body.classList.toggle('toon', was); box.remove(); sel = false; show(true); try { await A.camera(); } catch (e) { note = '뒷면 카메라를 다시 켜지 못했어요. 게임을 껐다가 다시 켜 주세요.'; show(true); } };
     stop.onclick = done;
     try {
       A.stopCamera(); st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }); if (shut) { st.getTracks().forEach(t => t.stop()); return; } v.srcObject = st; await v.play().catch(() => {}); if (shut) return;

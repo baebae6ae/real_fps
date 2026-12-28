@@ -20,8 +20,8 @@ export function scanQR(stream = null) {
         if (w && h) try {
           // what the square shows, and every third time the whole picture
           const s = Math.min(w, h), all = n++ % 3 === 2, sw = all ? w : s, sh = all ? h : s, k = Math.min(1, (all ? 800 : 560) / Math.max(sw, sh)); c.width = Math.round(sw * k); c.height = Math.round(sh * k); x.drawImage(v, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, c.width, c.height);
-          if (det) { const r = await det.detect(c); text = r.length ? r[0].rawValue : ''; } else { const d = x.getImageData(0, 0, c.width, c.height), r = js(d.data, c.width, c.height, { inversionAttempts: 'dontInvert' }); text = r ? r.data : ''; }
-        } catch (e) { /* next picture */ }
+          if (det) { const r = await det.detect(c); text = r.length ? r[0].rawValue : ''; } else if (js) { const d = x.getImageData(0, 0, c.width, c.height), r = js(d.data, c.width, c.height, { inversionAttempts: 'dontInvert' }); text = r ? r.data : ''; }
+        } catch (e) { if (det) { det = null; try { js = (await import('../lib/jsqr/jsqr.min.mjs')).default; } catch (x) { /* asks again */ } } /* the phone's own reader is there but does not work */ }
         if (over) return; const r = text && readLink(text); if (r) { box.classList.add('got'); t = setTimeout(() => done(r), 260); return; }
         if (text) p.textContent = '이 게임의 방 QR이 아니에요.'; t = setTimeout(look, 140);
       };

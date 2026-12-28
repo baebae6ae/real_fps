@@ -4,6 +4,7 @@ import { loadPose, detectPose, poseState } from './pose.js';
 import { Net } from './net.js';
 import { link, readLink, whyText } from './room.js';
 import { scanQR } from './scan.js';
+import { NO_CAM, PAGE, onBack } from './native.js';
 import { drawQR } from './qr.js';
 import { createOutlaw, OUTLAWS, STAGE } from './outlaw.js';
 import { createToon } from './toon.js';
@@ -255,7 +256,7 @@ function endDaily(win, total, acc) {
   showResult({
     head: win ? '작전 성공!!' : '작전 중단…', fail: !win, rank: win ? 'SAB'[3 - star] : 'C', sub: `${G.day.tw.name} · ${wpnOf(G.day.w).kr}${rec && total ? ' — 오늘 최고 점수!' : ''}`,
     stats: [['점수', total.toLocaleString()], ['오늘 최고', d.best.toLocaleString()], ['시간', fmtTime(G.t)], ['명중률', (acc * 100).toFixed(1) + '%'], ['최대 콤보', G.maxCombo]], retry: '다시 도전',
-    share: `헥사 스트라이크 오늘의 작전 ${md}\n${G.day.tw.name} · ${wpnOf(G.day.w).kr}\n${win ? '성공 ' + '★'.repeat(star) + '☆'.repeat(3 - star) : `${G.wave + 1}/5에서 중단`} ${total.toLocaleString()}점\n${location.origin + location.pathname}`,
+    share: `헥사 스트라이크 오늘의 작전 ${md}\n${G.day.tw.name} · ${wpnOf(G.day.w).kr}\n${win ? '성공 ' + '★'.repeat(star) + '☆'.repeat(3 - star) : `${G.wave + 1}/5에서 중단`} ${total.toLocaleString()}점\n${PAGE}`,
   });
 }
 async function shareText(text) {
@@ -3624,7 +3625,7 @@ async function begin(mode) {
   try { await startCamera(); }
   catch (e) {
     if (kind === 'pve' || G.hunt) G.sim = true;
-    else { G.duel = G.hunt = false; gun.setKind(G.weapon); titleMsg('카메라를 켤 수 없어요. 카메라 권한을 허용했는지, https 주소로 접속했는지 확인해 주세요.'); return; }
+    else { G.duel = G.hunt = false; gun.setKind(G.weapon); titleMsg('카메라를 켤 수 없어요. ' + NO_CAM); return; }
   }
   body.classList.toggle('sim', G.sim);
   G.gyroOn = null;
@@ -3876,6 +3877,7 @@ document.addEventListener('pointerlockchange', () => {
 });
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+onBack(() => { if (G.mode === 'title') return false; pause(); return true; });
 
 window.addEventListener('keydown', e => {
   if (keys[e.code]) return; keys[e.code] = true;
@@ -4068,7 +4070,7 @@ const party = createParty({
   async enter() {
     Sfx.init(); Sfx.loadVoice(); Sfx.loadLines(['next', 'final', 'ko', 'keep', 'king', 'champ', 'rule']);
     const ask = isTouch ? requestMotion() : null; G.duel = G.hunt = false; G.kind = 'versus'; G.sim = false; body.classList.remove('sim'); G.gyroOn = null; stopCamera();
-    try { await startCamera(); } catch (e) { G.kind = null; $('#party').classList.add('hidden'); titleMsg('카메라를 켤 수 없어요. 카메라 권한을 허용했는지, https 주소로 접속했는지 확인해 주세요.'); return false; }
+    try { await startCamera(); } catch (e) { G.kind = null; $('#party').classList.add('hidden'); titleMsg('카메라를 켤 수 없어요. ' + NO_CAM); return false; }
     if (ask) await ask; G.gyroOn = true; D.title.classList.add('hidden'); $('#party').classList.add('hidden');
     if (!(await boot('versus'))) { goTitle(); return false; }
     G.mode = 'party'; keepAwake(true); return true;
@@ -4106,7 +4108,7 @@ if (invite) openInvite(invite);
 const roulette = createRoulette({ Sfx, cam, toon, gun, detect: (v, n) => detectPose(v, n, 'faces'), quality: () => Q.L, medal: id => medals.add(id), weapon: () => G.weapon, title: goTitle });
 $('#pmRoul').addEventListener('click', async () => {
   Sfx.init(); Sfx.ui(1200); titleMsg(''); closeMenus(); G.duel = G.hunt = false; G.sim = false; body.classList.remove('sim'); G.gyroOn = null;
-  try { await startCamera('user'); } catch (e) { titleMsg('앞면 카메라를 켤 수 없어요. 카메라 권한을 허용했는지, https 주소로 접속했는지 확인해 주세요.'); return; }
+  try { await startCamera('user'); } catch (e) { titleMsg('앞면 카메라를 켤 수 없어요. ' + NO_CAM); return; }
   D.title.classList.add('hidden'); if (!(await boot('solo'))) { goTitle(); return; }
   G.mode = 'roul'; body.classList.add('roul'); keepAwake(true); roulette.start();
 });

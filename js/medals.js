@@ -38,5 +38,5 @@ export function createMedals({ Sfx, setPaint, quiet }) {
     },
     choose(id) { const p = PAINTS.find(x => x.id === id); if (!p || p.need > count()) return false; d.p = id; save(); X.apply(); return true; },
   };
-  addEventListener('pagehide', X.flush); return X;
+  addEventListener('pagehide', X.flush); document.addEventListener('visibilitychange', () => { if (document.hidden) X.flush(); }); return X;
 }
