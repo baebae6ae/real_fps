@@ -4104,9 +4104,9 @@ $('#ivClose').addEventListener('click', () => { Sfx.ui(800); $('#invite').classL
 addEventListener('hashchange', () => { const r = readLink(location.href); if (!r) return; if (G.mode === 'title') openInvite(r); else location.reload(); });
 if (invite) openInvite(invite);
 
-// ---------------- one phone, many players: 러시안룰렛 (roulette.js) and the bomb that is handed round (a variant of 원폰 모드)
+// ---------------- one phone, many players: 러시안룰렛 (roulette.js, not in the Android app) and the bomb that is handed round (a variant of 원폰 모드)
 const roulette = createRoulette({ Sfx, cam, toon, gun, detect: (v, n) => detectPose(v, n, 'faces'), quality: () => Q.L, medal: id => medals.add(id), weapon: () => G.weapon, title: goTitle });
-$('#pmRoul').addEventListener('click', async () => {
+$('#pmRoul')?.addEventListener('click', async () => {
   Sfx.init(); Sfx.ui(1200); titleMsg(''); closeMenus(); G.duel = G.hunt = false; G.sim = false; body.classList.remove('sim'); G.gyroOn = null;
   try { await startCamera('user'); } catch (e) { titleMsg('앞면 카메라를 켤 수 없어요. ' + NO_CAM); return; }
   D.title.classList.add('hidden'); if (!(await boot('solo'))) { goTitle(); return; }

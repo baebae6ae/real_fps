@@ -205,6 +205,7 @@ lib/                  MediaPipe Tasks Vision 0.10.21, jsQR 1.4.0, three.js r170,
 - **만들기**: 게임을 고쳐서 올리면 깃허브 Actions의 `Android app`이 저절로 돌아 새 앱을 만들고, 가상 안드로이드 폰에서 켜서 점검합니다. 결과 페이지 아래 Artifacts에서 받습니다. `hexa-strike-playstore-번호`가 플레이스토어에 올릴 `.aab`, `hexa-strike-apk`가 직접 깔아 볼 `.apk`입니다.
 - **서명에 필요한 저장소 시크릿 3개**: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD`. 키는 저장소에 넣지 않습니다.
 - **버전**: 버전 번호는 실행할 때마다 1씩 오르고, 보이는 버전 이름은 `app/package.json`의 `version`입니다.
+- **앱에서 빠진 것**: 러시안룰렛. 플레이스토어의 자해 관련 규정 때문에 앱을 만들 때 `tools/www.py`가 메뉴, 화면, 설명, 메달, 소리를 모두 뺍니다. 웹에는 그대로 있습니다.
 - **앱에서만 다른 것**(`js/native.js`): 공유 창, 사진첩 저장, 뒤로 가기, 초대 링크 주소. 글꼴은 앱 안에 들어 있습니다(`app/fonts`).
 - **스토어 자료**: `app/store/` (등록 문구, 아이콘, 그래픽 이미지, 스크린샷). 개인정보처리방침은 `privacy.html`.
 
