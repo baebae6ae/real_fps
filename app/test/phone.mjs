@@ -10,9 +10,9 @@ const finish = async () => { await sheet().catch(e => errs.push('pictures: ' + e
 const crash = () => { const l = adb('logcat -d -b crash,main'); return (l.match(/FATAL EXCEPTION[\s\S]{0,900}/) || l.match(/[^\n]*(Fatal signal|has died|lowmemorykiller: Kill)[^\n]*/g)?.slice(0, 4) || ['no crash noted']).toString().replace(/^.*?AndroidRuntime: /gm, ''); };
 setTimeout(() => { res.push([false, "took too long"]); finish(); }, 12 * 60000).unref();
 // with PICS set, one sheet of small pictures travels in the run's notes, in pieces (for machines that cannot fetch the full ones)
-const sheet = async () => { if (!process.env.PICS) return; const sharp = createRequire(import.meta.url)('sharp'), f = fs.readdirSync('out').filter(n => n.endsWith('.png')), W = 150, H = 334, N = 8, g = [];
+const sheet = async () => { if (!process.env.PICS) return; const sharp = createRequire(import.meta.url)('sharp'), f = fs.readdirSync('out').filter(n => /launch|camera-on|share\.|round\.|pause|question/.test(n)), W = 150, H = 334, N = 7, g = [];
   for (const [i, n] of f.entries()) g.push({ input: await sharp('out/' + n).resize(W, H, { fit: 'inside' }).toBuffer(), left: (i % N) * W, top: (i / N | 0) * H });
-  let q = 60, b; do { b = await sharp({ create: { width: W * N, height: H * Math.ceil(f.length / N), channels: 3, background: '#000' } }).composite(g).webp({ quality: q }).toBuffer(); q -= 6; } while (b.length > 24000 && q > 1);
+  let q = 63, b; do { b = await sharp({ create: { width: W * N, height: H * Math.ceil(f.length / N), channels: 3, background: '#000' } }).composite(g).webp({ quality: q }).toBuffer(); q -= 6; } while (b.length > 26000 && q > 3);
   const t = b.toString('base64'); for (let k = 0; k * 4000 < t.length && k < 9; k++) console.log(`::notice title=pics${k}::${t.slice(k * 4000, k * 4000 + 4000)}`); };
 const step = async (n, f) => { try { res.push([true, n, await f() || '']); } catch (e) { res.push([false, n, String(e.message || e).split('\n')[0].slice(0, 300)]); } res.at(-1)[2] += ' <' + focus().replace(/^.*u0 |}.*$/g, '').split('/').pop().split('.').pop() + '>'; console.log(res.at(-1)); shot(n.replace(/\W+/g, '-')); };
 
@@ -49,7 +49,7 @@ await step('a round alone', async () => { await ev(`(async () => { const w = ms 
 await step('screen stays on', async () => { if (!/KEEP_SCREEN_ON/.test(adb('dumpsys window ' + PKG))) throw new Error('not kept on'); });
 await step('back: pause', async () => { await back(); await until(open('#pause'), 5, 'the pause menu'); });
 await step('a picture goes to the gallery', async () => { const r = await ev(`(async () => { const c = document.createElement('canvas'); c.width = c.height = 64; c.getContext('2d').fillRect(0, 0, 40, 40); const b = await new Promise(r => c.toBlob(r, 'image/jpeg')); return (await import('./js/native.js')).savePicture(new File([b], 'a.jpg', { type: 'image/jpeg' })); })()`), q = adb('content query --uri content://media/external/images/media --projection _display_name:relative_path'); if (r !== true || !/hexa-comics/.test(q)) throw new Error(r + ' ' + q.slice(0, 150)); });
-await step('back: title leaves the app', async () => { await click('#pQuit'); await sleep(1500); await until(open('#title'), 5, 'the title'); await back(); if (focus().includes(PKG)) throw new Error('still in front'); });
+await step('back: title leaves the app', async () => { await click('#pQuit'); await sleep(1500); await until(open('#result'), 5, 'the result'); await back(); await until(open('#title'), 5, 'the title'); await back(); if (focus().includes(PKG)) throw new Error('still in front'); });
 await step('comes back as it was', async () => { adb(`am start -n ${PKG}/.MainActivity`); await sleep(2500); await until(open('#title'), 5, 'the title'); });
 await step('first time: asks for the camera', async () => {
   adb(`pm revoke ${PKG} android.permission.CAMERA`); adb(`am force-stop ${PKG}`); await sleep(1500); await start(); await connect(); if (!c) throw new Error('not running'); await until(`!document.getElementById('load')`, 60, 'the loading picture goes away');
