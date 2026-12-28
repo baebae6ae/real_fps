@@ -3,28 +3,29 @@ import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 const CDP = createRequire(import.meta.url)('chrome-remote-interface'), PKG = 'io.github.baebae6ae.hexastrike', apk = process.argv[2];
-const sh = c => execSync(c, { maxBuffer: 1e8, timeout: 60000 }), adb = c => { try { return sh(`adb shell "${c}"`).toString(); } catch (e) { return ''; } }, sleep = ms => new Promise(r => setTimeout(r, ms));
+let last = ''; const sh = c => execSync(c, { maxBuffer: 1e8, timeout: 60000 }), adb = c => { try { return sh(`adb shell "${c}"`).toString(); } catch (e) { last = String(e.stderr || e.message).slice(0, 200); return ''; } }, sleep = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync('out', { recursive: true }); const res = [], errs = []; let no = 0;
 const shot = n => { try { fs.writeFileSync(`out/${String(++no).padStart(2, '0')}-${n}.png`, sh('adb exec-out screencap -p')); } catch (e) { /* goes on */ } };
-const finish = async () => { await sheet().catch(e => console.log(e.message)); try { fs.writeFileSync('out/logcat.txt', sh('adb logcat -d')); } catch (e) { /* none */ } const bad = res.filter(r => !r[0]); console.log(`::notice title=phone::${res.map(r => `${r[0] ? 'ok' : 'BAD'} ${r[1]}${r[2] ? ` (${r[2]})` : ''}`).concat(errs.slice(0, 8).map(e => 'ERROR ' + e)).join('%0A').replace(/\n/g, ' ').slice(0, 6000)}`); process.exit(bad.length || errs.length ? 1 : 0); };
+const finish = async () => { await sheet().catch(e => errs.push('pictures: ' + e.message)); try { fs.writeFileSync('out/logcat.txt', sh('adb logcat -d')); } catch (e) { /* none */ } const bad = res.filter(r => !r[0]); console.log(`::notice title=phone::${res.map(r => `${r[0] ? 'ok' : 'BAD'} ${r[1]}${r[2] ? ` (${r[2]})` : ''}`).concat(errs.slice(0, 8).map(e => 'ERROR ' + e)).join('%0A').replace(/\n/g, ' ').slice(0, 6000)}`); process.exit(bad.length || errs.length ? 1 : 0); };
+const crash = () => { const l = adb('logcat -d -b crash,main'); return (l.match(/FATAL EXCEPTION[\s\S]{0,900}/) || l.match(/[^\n]*(Fatal signal|has died|lowmemorykiller: Kill)[^\n]*/g)?.slice(0, 4) || ['no crash noted']).toString().replace(/^.*?AndroidRuntime: /gm, ''); };
 setTimeout(() => { res.push([false, "took too long"]); finish(); }, 12 * 60000).unref();
 // with PICS set, small pictures of every step travel in the run's notes (for machines that cannot fetch the full ones)
 const sheet = async () => { if (!process.env.PICS) return; const sharp = createRequire(import.meta.url)('sharp'), f = fs.readdirSync('out').filter(n => n.endsWith('.png')), W = 216, H = 480, N = 8;
   for (let k = 0; k < f.length; k += N) { const g = await Promise.all(f.slice(k, k + N).map(async (n, i) => ({ input: await sharp('out/' + n).resize(W, H, { fit: 'inside' }).toBuffer(), left: i * W, top: 0 }))); let q = 50, b; do { b = await sharp({ create: { width: W * N, height: H, channels: 3, background: '#000' } }).composite(g).webp({ quality: q }).toBuffer(); q -= 8; } while (b.length > 46000 && q > 5); console.log(`::notice title=pics${k / N}::${b.toString('base64')}`); } };
 const step = async (n, f) => { try { res.push([true, n, await f() || '']); } catch (e) { res.push([false, n, String(e.message || e).split('\n')[0].slice(0, 300)]); } console.log(res.at(-1)); shot(n.replace(/\W+/g, '-')); };
 
-sh(`adb install -r ${apk}`); if (!process.env.FIRST) adb('settings put secure immersive_mode_confirmations confirmed');   // Android's own "viewing full screen" note, shown once per phone adb('logcat -c'); adb(`am start -W -n ${PKG}/.MainActivity`); await sleep(5000); shot('launch');
-let c; for (let i = 0; i < 20 && !c; i++) try {
+sh(`adb install -r ${apk}`); if (!process.env.FIRST) adb('settings put secure immersive_mode_confirmations confirmed');   // Android's own "viewing full screen" note, shown once per phone adb('logcat -c'); for (let i = 0; i < 3; i++) { console.log(adb(`am start -W -n ${PKG}/.MainActivity`), last); await sleep(5000); if (adb(`pidof ${PKG}`).trim()) break; } shot('launch');
+const focus = () => (adb('dumpsys window').match(/mCurrentFocus=(.*)/) || [])[1] || '', back = async () => { adb('input keyevent 4'); await sleep(1500); };
+let c, why = ''; for (let i = 0; i < 20 && !c; i++) try {
   const pid = adb(`pidof ${PKG}`).trim(); sh(`adb forward tcp:9222 localabstract:webview_devtools_remote_${pid}`);
   const t = (await CDP.List({ port: 9222 })).find(x => x.type === 'page'); c = await CDP({ port: 9222, target: t.webSocketDebuggerUrl, local: true });
-} catch (e) { await sleep(3000); }
-if (!c) { res.push([false, "the app is not running"]); await finish(); }
+} catch (e) { why = e.message; await sleep(3000); }
+if (!c) { res.push([false, "the app is not running", [why.slice(0, 200), last, focus(), crash()].join(" | ")]); await finish(); }
 const { Runtime } = c; await Runtime.enable(); Runtime.exceptionThrown(e => errs.push((e.exceptionDetails.exception?.description || e.exceptionDetails.text).slice(0, 300)));
 Runtime.consoleAPICalled(e => { if (e.type === 'error') { const t = e.args.map(a => a.value ?? a.description).join(' '); if (!/XNNPACK/.test(t)) errs.push(t.slice(0, 300)); } });
 const ev = async x => { const r = await Promise.race([Runtime.evaluate({ expression: x, awaitPromise: true, returnByValue: true, userGesture: true }), sleep(40000).then(() => { throw new Error('no answer: ' + x.slice(0, 80)); })]); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
 const until = async (x, s, what) => { for (const t = Date.now(); Date.now() - t < s * 1000; await sleep(500)) if (await ev(x)) return; throw new Error('never: ' + (what || x)); };
 const click = q => ev(`(() => { const e = document.querySelector(${JSON.stringify(q)}); if (!e) throw new Error('missing ' + ${JSON.stringify(q)}); e.click(); })()`), open = q => `(() => { const e = document.querySelector('${q}'); return !!e && !e.classList.contains('hidden') && e.getBoundingClientRect().width > 0; })()`;
-const focus = () => (adb('dumpsys window').match(/mCurrentFocus=(.*)/) || [])[1] || '', back = async () => { adb('input keyevent 4'); await sleep(1500); };
 // answers the system's own question by tapping the button with this text
 const tap = async re => { for (let i = 0; i < 8; i++) { adb('uiautomator dump /sdcard/u.xml'); const m = [...adb('cat /sdcard/u.xml').matchAll(/text="([^"]*)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].find(m => re.test(m[1])); if (m) { adb(`input tap ${(+m[2] + +m[4]) / 2 | 0} ${(+m[3] + +m[5]) / 2 | 0}`); return m[1]; } await sleep(1500); } throw new Error('no such question on the screen; in front: ' + focus() + ' ' + adb('uiautomator dump /sdcard/u.xml').slice(0, 80)); };
 
