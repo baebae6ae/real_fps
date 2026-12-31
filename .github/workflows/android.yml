@@ -57,7 +57,7 @@ jobs:
           rm -f "$RUNNER_TEMP/upload.keystore"
           AAB=app/build/outputs/bundle/release/app-release.aab
           SIGNED=$(jarsigner -verify "$AAB" 2>&1 | grep -c 'jar verified' || true)
-          echo "::notice title=app::version $VERSION_NAME ($VERSION_CODE), aab $(du -h "$AAB" | cut -f1), signed: $SIGNED"
+          echo "::notice title=app::version $VERSION_NAME ($VERSION_CODE), aab $(du -h "$AAB" | cut -f1), signed: $SIGNED, key $(keytool -printcert -jarfile "$AAB" 2>/dev/null | grep -m1 'SHA256:' | tr -d ' ' | cut -c8-30)"
       - uses: actions/upload-artifact@v6
         with:
           name: hexa-strike-playstore-${{ github.run_number }}
