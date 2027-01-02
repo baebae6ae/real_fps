@@ -482,7 +482,7 @@ function buildSniper(M, T) {
         H.cone(m, [sx, 0.25, 0.25], { len: 170, w: 40, life: 0.17, c });
         H.cone(m, [sx, -0.2, 0.5], { len: 110, w: 26, life: 0.13, c });
         H.jet(m, [sx, 0.2, 0.3], { n: 14, sp: [300, 1100], spread: 0.5, life: [0.15, 0.4], c: H.hot });
-        H.puff(m, [sx, 0.4, 0.2], { n: 4, sp: [60, 220], r: [16, 32], life: [0.6, 1.1], a: 0.34 });
+        H.puff(m, [sx, 0.4, 0.2], { n: 4, sp: [60, 220], r: [9, 18], life: [0.42, 0.77], a: 0.34 });
       }
       H.ring(m, { r0: 12, r1: 190, life: 0.36, c, w: 6 });
       H.ring(m, { r0: 6, r1: 110, life: 0.26, c: '255,255,255', w: 3, hex: true });
@@ -759,7 +759,7 @@ function buildShotgun(M, T) {
       for (const sx of [-1, 1]) H.cone([sx * PW / 2, PV, -0.62], [sx, 0.7, 0.1], { len: 74, w: 18, life: 0.12, c });
       H.jet(m, [0, 0, -1], { n: 26, sp: [250, 1200], spread: 1.1, life: [0.12, 0.38], c: H.hot });
       H.jet(m, [0, 0.4, -1], { n: 12, sp: [60, 260], spread: 2.4, life: [0.5, 0.9], c: '255,140,50', g: 0.25 });
-      H.puff(m, [0, 0.5, -0.6], { n: 8, sp: [40, 200], r: [18, 36], life: [0.6, 1.1], a: 0.34, c: '235,222,205' });
+      H.puff(m, [0, 0.5, -0.6], { n: 8, sp: [40, 200], r: [10, 20], life: [0.42, 0.77], a: 0.34, c: '235,222,205' });
       H.ring(m, { r0: 10, r1: 130, life: 0.24, c, w: 6, hex: true });
     },
     rfx(p, H) {
@@ -991,7 +991,7 @@ function buildSwarm(M, T) {
       H.cone(b, [rnd(-0.2, 0.2), 0.35, 1], { len: 150, w: 46, life: 0.16, c, min: 0.7 });
       H.jet(b, [0, 0.3, 1], { n: 16, sp: [200, 800], spread: 0.9, life: [0.15, 0.4], c: H.hot });
       H.puff(b, [0, 0.4, 1], { n: 7, sp: [60, 240], r: [16, 32], life: [0.5, 0.9], a: 0.3 });
-      H.puff(m, [0, 0.4, -1], { n: 5, sp: [40, 160], r: [12, 24], life: [0.6, 1.1], a: 0.32 });
+      H.puff(m, [0, 0.4, -1], { n: 5, sp: [40, 160], r: [7, 13], life: [0.42, 0.77], a: 0.32 });
       H.jet(m, [0, 0, -1], { n: 12, sp: [200, 800], spread: 0.8, life: [0.12, 0.35], c: H.hot });
       H.ring(m, { r0: 6, r1: 80, life: 0.24, c, w: 5 });
     },
@@ -1176,7 +1176,7 @@ function buildGravity(M, T) {
     fire(k, H) {
       const m = this.muzzle, c = H.col; for (let i = 0; i < 3; i++) H.ring(m, { r0: 10 + i * 14, r1: 90 + i * 45, life: 0.26 + i * 0.07, c: i % 2 ? '255,255,255' : c, w: 6 - i });
       for (const q of [0, 1, 2]) { const a = PI / 2 + q * TAU / 3; H.bolt([Math.cos(a) * 0.05, V + Math.sin(a) * 0.05, -0.84], [Math.cos(a + 2.1) * 0.07, V + Math.sin(a + 2.1) * 0.07, -0.68], { n: 1, life: 0.2, c, w: 2 }); }
-      H.jet(m, [0, 0, -1], { n: 18, sp: [150, 760], spread: 2.4, life: [0.15, 0.42], c: H.hot, g: 0.2 }); H.puff(m, [0, 0.4, -0.8], { n: 5, sp: [40, 160], r: [14, 28], life: [0.5, 0.9], a: 0.3 });
+      H.jet(m, [0, 0, -1], { n: 18, sp: [150, 760], spread: 2.4, life: [0.15, 0.42], c: H.hot, g: 0.2 }); H.puff(m, [0, 0.4, -0.8], { n: 5, sp: [40, 160], r: [8, 15], life: [0.35, 0.63], a: 0.3 });
     },
     idle(s, H) { if ((s.since ?? 9) > 0.8 && H.chance(5)) H.suck(this.muzzle, { c: H.col, r: 70 }); },
     rfx(p, H) {
@@ -1381,7 +1381,7 @@ function buildRevolver(M, T) {
       for (const sx of [-1, 1]) { H.cone([sx * 0.02, BV, -0.152], [sx, 0.35, 0], { len: 95, w: 15, life: 0.12, c }); H.jet([sx * 0.02, BV, -0.152], [sx, 0.3, 0], { n: 8, sp: [200, 800], spread: 0.5, life: [0.1, 0.3], c: H.hot }); }
       H.jet(m, [0, 0.1, -1], { n: 28, sp: [250, 1300], spread: 0.9, life: [0.12, 0.42], c: H.hot });
       H.jet(m, [0, 0.4, -1], { n: 12, sp: [60, 280], spread: 2.2, life: [0.5, 1], c: '255,140,50', g: 0.25 });
-      H.puff(m, [0, 0.5, -0.5], { n: 9, sp: [40, 220], r: [18, 40], life: [0.7, 1.3], a: 0.4, c: '238,226,208' });
+      H.puff(m, [0, 0.5, -0.5], { n: 9, sp: [40, 220], r: [10, 22], life: [0.49, 0.91], a: 0.4, c: '238,226,208' });
       H.ring(m, { r0: 10, r1: 170, life: 0.28, c, w: 6 });
       H.ring(m, { r0: 5, r1: 90, life: 0.2, c: '255,255,255', w: 3, hex: true });
     },
@@ -1402,7 +1402,149 @@ function buildRevolver(M, T) {
   };
 }
 
+// DM-2 "SOL & LUNA": a pair of flintlock muskets, one in each hand. Right: crimson lacquer and gold, left: navy and silver.
+// The guns fire in turn. To reload both are thrown in the air, catch a new flint crystal up there and are caught again.
+function buildMusket(M, T, hands) {
+  const g = new THREE.Group(), BV = 0.046, GY = -0.012, GZ = -0.034, GR = -0.3;
+  const tube = (pts, r, n = 24) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q))), n, r, 6);
+  function pistol(s, wood, gold, fine, gemM) {                    // s: side (x) of the lock, the one that faces the player
+    const side = part(g), gun = part(side), barrel = part(gun);
+    // stock: a slim forend that swells at the lock and runs into the bird's-head grip
+    mesh(prism([[0.004, 0.0], [-0.012, 0.022], [-0.004, 0.04], [0.04, 0.046], [0.43, 0.043], [0.447, 0.034], [0.43, 0.022], [0.22, 0.014], [0.14, 0.0], [0.1, -0.014], [0.04, -0.018]], 0.028, 0.007), wood, gun);
+    const grip = new THREE.Group(); grip.position.set(0, GY, GZ); grip.rotation.x = GR; gun.add(grip);
+    mesh(prism([[-0.02, 0.03], [0.03, 0.03], [0.022, -0.01], [0.014, -0.05], [0.018, -0.088], [0.03, -0.108], [0.012, -0.128], [-0.014, -0.124], [-0.022, -0.09], [-0.022, -0.04]], 0.03, 0.009), wood, grip);
+    const pom = new THREE.SphereGeometry(0.026, 14, 10); pom.scale(0.92, 0.8, 1.1); pom.translate(0, -0.122, -0.008); mesh(pom, gold, grip);
+    const pg = new THREE.OctahedronGeometry(0.013, 0); pg.translate(0, -0.143, -0.008); mesh(pg, gemM, grip);
+    for (const v of [-0.006, -0.098]) mesh(boxAt(0.0325, 0.006, 0.044, 0, v, v > -0.05 ? 0.002 : -0.001), gold, grip);
+    // barrel: blued octagon, then round
+    mesh(cylAt(0.0195, 0.0165, 0.2, 0, BV, 0.125, 8), M.blued, barrel); mesh(cylAt(0.0142, 0.0128, 0.28, 0, BV, 0.36, 18), M.blued, barrel);
+    // straight to the very end: a slim octagon again, engraved gold bands and a plain ring round the bore
+    mesh(cylAt(0.0143, 0.0143, 0.088, 0, BV, 0.531, 8), M.blued, barrel); mesh(cylAt(0.0166, 0.0166, 0.012, 0, BV, 0.573, 8), gold, barrel); mesh(cylAt(0.0158, 0.0158, 0.005, 0, BV, 0.552, 8), gold, barrel);
+    const bore = new THREE.CircleGeometry(0.0098, 18); bore.rotateY(PI); bore.translate(0, BV, -0.5795); mesh(bore, M.black, barrel);
+    for (const x of [-1, 1]) { const d = new THREE.OctahedronGeometry(0.0078, 0); d.scale(0.3, 0.8, 1.9); d.translate(x * 0.0138, BV, -0.522); mesh(d, fine, barrel); }
+    for (const u of [0.452, 0.468]) mesh(cylAt(0.0158, 0.0158, 0.0045, 0, BV, u, 18), gemM, barrel);
+    for (const [u, r] of [[0.03, 0.0235], [0.218, 0.0198], [0.232, 0.018], [0.34, 0.0166], [0.46, 0.0172], [0.485, 0.0172]]) mesh(cylAt(r, r, 0.008, 0, BV, u, u < 0.22 ? 8 : 18), gold, barrel);
+    // vines wound around it, with leaves
+    for (const h of [0, PI]) {
+      const p = []; for (let i = 0; i <= 26; i++) { const q = i / 26, a = h + q * TAU * 1.75, r = q < 0.44 ? 0.0198 - q * 0.004 : 0.0152; p.push([Math.cos(a) * r, BV + Math.sin(a) * r, -(0.045 + q * 0.4)]); }
+      mesh(tube(p, 0.0026, 64), fine, barrel);
+      for (let i = 1; i < 9; i++) { const q = p[i * 3 - 1], l = new THREE.OctahedronGeometry(0.0092, 0); l.scale(0.55, 0.55, 1.4); l.rotateY(i % 2 ? 0.7 : -0.7); l.translate(q[0] * 1.14, BV + (q[1] - BV) * 1.14, q[2]); mesh(l, fine, barrel); }
+    }
+    mesh(prism([[0.545, BV + 0.013], [0.566, BV + 0.013], [0.56, BV + 0.027], [0.555, BV + 0.027]], 0.005, 0.001), gold, barrel);
+    // ramrod, trigger guard with a curled tail, trigger
+    mesh(cylAt(0.0038, 0.0038, 0.28, 0, 0.015, 0.33, 8), gold, gun); mesh(cylAt(0.0064, 0.0046, 0.018, 0, 0.015, 0.475, 10), gold, gun); for (const u of [0.22, 0.4]) mesh(cylAt(0.007, 0.007, 0.016, 0, 0.0145, u, 10), gold, gun);
+    const guard = new THREE.TorusGeometry(0.027, 0.0044, 8, 20, PI); guard.rotateY(PI / 2); guard.rotateX(PI); guard.translate(0, -0.02, -0.084); mesh(guard, gold, gun);
+    mesh(tube([[0, -0.02, -0.11], [0, -0.03, -0.128], [0, -0.022, -0.144], [0, -0.012, -0.134], [0, -0.018, -0.127]], 0.004), gold, gun);
+    mesh(prism([[0.074, -0.018], [0.081, -0.018], [0.087, -0.044], [0.079, -0.047]], 0.007, 0.0015), gold, gun);
+    for (const x of [-1, 1]) {
+      // scrollwork on both flanks: a spiral with a runner along the forend, and a fan of three feathers
+      const sp = []; for (let i = 0; i <= 22; i++) { const a = i / 22 * TAU * 1.25, r = 0.0135 * (1 - i / 27); sp.push([x * 0.0152, 0.027 + Math.sin(a) * r, -(0.168 + Math.cos(a) * r)]); } mesh(tube(sp, 0.0027, 44), fine, gun);
+      mesh(tube([[x * 0.0152, 0.0385, -0.17], [x * 0.0152, 0.034, -0.21], [x * 0.0152, 0.024, -0.245], [x * 0.0152, 0.031, -0.285], [x * 0.0152, 0.037, -0.32], [x * 0.0152, 0.028, -0.355], [x * 0.0152, 0.033, -0.395], [x * 0.0152, 0.036, -0.42]], 0.0027, 40), fine, gun);
+      for (let i = 0; i < 7; i++) { const u = 0.19 + i * 0.034, l = new THREE.OctahedronGeometry(0.0085, 0); l.scale(0.3, 0.5, 1.3); l.rotateX(i % 2 ? 0.8 : -0.8); l.translate(x * 0.0152, [0.031, 0.022, 0.03, 0.038, 0.029, 0.034, 0.036][i] + (i % 2 ? 0.005 : -0.005), -u - 0.012); mesh(l, fine, gun); }
+      for (const [v, w, r] of [[-0.03, 0.002, 0.0085], [-0.055, 0.0, 0.0062], [-0.076, 0.003, 0.0046]]) { const d = new THREE.OctahedronGeometry(r, 0); d.scale(0.35, 1.25, 0.9); d.translate(x * 0.0155, v, -w); mesh(d, fine, grip); };
+      for (let i = 0; i < 3; i++) { const f = mesh(prism([[0.0, 0], [-0.03, 0.006], [-0.074 + i * 0.012, 0.024], [-0.052 + i * 0.01, 0.005], [-0.02, -0.008]], 0.005, 0.0012), gold, gun); f.position.set(x * (0.017 + i * 0.0016), 0.052 - i * 0.0125, -0.155 + i * 0.01); f.rotation.set(-0.5 + i * 0.26, x * 0.34, 0); }
+    }
+    // lock: plate, pan, frizzen, and the cock that holds a glowing flint crystal
+    mesh(prism([[-0.004, 0.012], [-0.006, 0.032], [0.022, 0.042], [0.1, 0.04], [0.126, 0.028], [0.108, 0.012], [0.05, 0.006]], 0.007, 0.002), gold, gun).position.x = s * 0.0155;
+    const hub = new THREE.CylinderGeometry(0.008, 0.008, 0.012, 12); hub.rotateZ(PI / 2); hub.translate(s * 0.022, 0.028, -0.036); mesh(hub, M.dark, gun);
+    mesh(boxAt(0.016, 0.006, 0.022, s * 0.024, 0.046, 0.088), M.dark, gun); mesh(boxAt(0.011, 0.003, 0.015, s * 0.024, 0.0495, 0.088), gemM, gun);
+    mesh(prism([[0.098, 0.046], [0.105, 0.046], [0.112, 0.064], [0.104, 0.078], [0.098, 0.077], [0.103, 0.063]], 0.013, 0.002), M.metal, gun).position.x = s * 0.024;
+    const cock = part(gun); cock.position.set(s * 0.024, 0.028, -0.036);
+    mesh(prism([[-0.005, 0], [0.006, -0.002], [0.004, 0.015], [0.016, 0.026], [0.014, 0.036], [0.028, 0.04], [0.028, 0.045], [0.0, 0.046], [-0.007, 0.056], [-0.012, 0.054], [-0.007, 0.042], [-0.003, 0.03], [-0.009, 0.016]], 0.008, 0.0016), gold, cock);
+    const fl = new THREE.OctahedronGeometry(0.0085, 0); fl.scale(0.7, 0.8, 1.5); fl.translate(0, 0.05, -0.022); mesh(fl, gemM, cock);
+    // the jewel on top of the breech: it holds the shots, and is thrown out when they are gone
+    const seat = new THREE.CylinderGeometry(0.0125, 0.017, 0.01, 8); seat.translate(0, BV + 0.024, -0.052); mesh(seat, gold, gun);
+    const gem = part(gun); gem.position.set(0, BV + 0.036, -0.052);
+    const gm = new THREE.OctahedronGeometry(0.0142, 0); gm.scale(0.86, 1, 1.1); mesh(gm, gemM, gem);
+    // tassel
+    const tas = part(gun); tas.position.set(0, -0.116, 0.008); const cord = new THREE.CylinderGeometry(0.002, 0.002, 0.03, 6); cord.translate(0, -0.015, 0); mesh(cord, gold, tas); const bead = new THREE.SphereGeometry(0.0072, 10, 8); bead.translate(0, -0.032, 0); mesh(bead, gold, tas); const fr = new THREE.CylinderGeometry(0.0055, 0.0115, 0.044, 9); fr.translate(0, -0.058, 0); mesh(fr, M.orange, tas);
+    // its own hand (a mirrored right hand for the left one)
+    const hand = hands.R.clone(); hand.userData.keep = true; hand.position.set(0, GY, GZ); hand.rotation.set(GR, 0, 0); if (s > 0) hand.scale.x = -1; side.add(hand);
+    return { side, gun, barrel, cock, gem, tas, hand, pan: [s * 0.024, 0.052, -0.088], t: 9, v: 0 };
+  }
+  const P = [pistol(-1, M.crimson, M.brass, M.goldF, M.gemR), pistol(1, M.navy, M.silver, M.silverF, M.gemL)], COL = ['255,176,50', '90,190,255'], HOT = ['255,236,170', '215,242,255'];
+  const mag = part(g), muz = new THREE.Vector3(0, BV, -0.584), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), O = { x: 0.1, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };
+  return {
+    group: g, muzzle: new THREE.Vector3(0, BV, -0.584), loader: true, twin: [new THREE.Vector3(), new THREE.Vector3()], dir: new THREE.Vector3(0, 0, -1), dirs: [new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -1)], own: P.map(p => p.hand), now: 0,
+    grip: { pos: new THREE.Vector3(0, 0, 0), rot: 0 }, fore: { pos: new THREE.Vector3(0, 0, 0) }, sight: new THREE.Vector3(0, 0.17, 0), reticle: null, focus: new THREE.Vector3(0, 0.06, -0.12),
+    hip: HIP(0, -0.155, -0.43), hipLand: HIP(0, -0.15, -0.43), hipRot: [0.06, 0, 0], adsDepth: 0.4, ads: 'sight', mag, magDepth: 0.02, shadowR: 0.5,
+    rl: { gun: [[0], [1]], hand: [[0], [1]] }, glow: [1, 0.7, 0.24], kick: [0.012, 0.03], flashI: 4.2, muzS: 1.4, title: 'DM-2 · SOL & LUNA', imp: [0.35, 1.1, 0.5], lockTxt: 'SOL & LUNA', word: '탁! 탁!',
+    rlT: { eject: 0.12, fetch: 0.2, seat: 0.53, rack: 0.77, ready: 0.92 }, grab: [0.5, 0.6], parts: P.flatMap(p => [p.side, p.gun, p.barrel, p.cock, p.gem, p.tas]), shotAt: null,
+    // where each barrel points from, in the space of the whole weapon
+    aimAt() { P.forEach((p, i) => { m4.multiplyMatrices(p.side.matrix, p.gun.matrix); this.twin[i].copy(muz).applyMatrix4(m4); q4.setFromRotationMatrix(m4); this.dirs[i].set(0, 0, -1).applyQuaternion(q4); }); this.muzzle.copy(this.twin[this.now]); this.dir.copy(this.dirs[this.now]); },
+    at(i, v) { return new THREE.Vector3(...v).applyMatrix4(P[i].gun.matrix).applyMatrix4(P[i].side.matrix); },
+    anim(s, st) {
+      if (s.shot !== undefined && s.shot !== this.shotAt) { if (this.shotAt !== null) P[this.now = s.side ? 1 : 0].t = 0; this.shotAt = s.shot; }
+      const a = s.aim || 0, rl = st.reloading ? s.rl : -1;
+      P.forEach((p, i) => {
+        const S = i ? -1 : 1, t = (p.t += st.dt), up = t < 0.045 ? easeOut(t / 0.045) : Math.exp(-(t - 0.045) / 0.1), bob = Math.sin(s.t * 1.7 + i * 2.2) * 0.0022 * (1 - a);
+        O.x = lerp(lerp(st.land ? 0.26 : 0.1, st.land ? 0.17 : 0.083, st.up), st.land ? 0.2 : 0.092, a); O.y = bob + 0.014 * up; O.z = 0.075 * up; O.rx = 0.3 * up; O.ry = lerp(lerp(0, st.land ? 0.16 : 0.055, st.up), 0.02, a); O.rz = lerp(0.24, 0.1, a) + 0.12 * up; let spin = 0, hy = 0, hr = 0, lift = 0, lx = 0, far = 0;
+        let ck = t < 0.02 ? 1 - t / 0.02 : t < 0.2 ? 0 : easeOut(clamp((t - 0.2) / 0.12, 0, 1)), gem = !st.dead;
+        if (rl >= 0) {
+          const d = i * 0.03, q = clamp((rl - 0.17 - d) / (RL.seat - 0.17 - (i ? 0 : 0.03)), 0, 1), air = q > 0 && q < 1, catchK = spike(rl, RL.seat - (i ? 0 : 0.03) + d * 0, 0.05);
+          // muzzles up, spent jewels out, then up they go
+          const lean = smooth(0, 0.09, rl) * (1 - smooth(0.15, 0.24, rl)); O.rx += 0.62 * lean; O.y += 0.012 * lean - 0.05 * smooth(0.1, 0.165, rl) * (1 - smooth(0.165, 0.22, rl)); O.rz += 0.35 * lean;
+          if (air) { const w = Math.sin(q * PI); lift = 4 * q * (1 - q) * 0.3; lx = -S * 0.012 * w; far = 0.34 * w; O.x = lerp(O.x, 0.07, w); O.ry *= 1 - w; O.rz *= 1 - w; spin = S * TAU * 2 * (q < 0.5 ? easeOut(q * 2) * 0.55 : 0.55 + 0.45 * ((q - 0.5) * 2)); hy = -0.2 * Math.sin(q * PI); hr = -0.3 * Math.sin(q * PI); }
+          O.y -= 0.045 * catchK; O.rx -= 0.16 * catchK;
+          gem = rl < RL.eject || rl > 0.37 + d; ck = rl < RL.rack - 0.03 ? 0.1 : clamp((rl - RL.rack + 0.03) / 0.03, 0, 1);
+          // one turn around the finger each, in opposite directions, then the barrels are struck together
+          const w = clamp((rl - 0.58) / 0.13, 0, 1); if (w > 0 && w < 1) { spin = -S * TAU * easeInOut(w); O.z -= 0.2 * Math.sin(w * PI); O.y += 0.04 * Math.sin(w * PI); }
+          const X = smooth(0.69, RL.rack, rl) * (1 - smooth(RL.rack + 0.03, 0.93, rl)); O.x = lerp(O.x, 0.052, X); O.rz = lerp(O.rz, 0.85, X); O.ry = lerp(O.ry, 0.3, X); O.y += 0.05 * X; O.rx += 0.3 * X; const hit = spike(rl, RL.rack, 0.03); O.x += 0.02 * hit; O.rx += 0.1 * hit;
+        }
+        p.side.position.set(S * O.x, O.y, O.z); p.side.rotation.set(O.rx, S * O.ry, -S * O.rz, 'YXZ');
+        hinge(p.gun, GY, GZ, spin); p.gun.position.y += lift; p.gun.position.x = lx; p.gun.position.z -= far; p.hand.position.set(0, GY + hy, GZ - hy * 0.2); p.hand.rotation.set(GR + hr, 0, 0);
+        p.cock.rotation.x = -0.35 + 0.95 * ck; p.gem.visible = gem; p.gem.rotation.y = s.t * 1.6 + i; p.tas.rotation.x = -(O.rx + spin) * 0.8 + Math.sin(s.t * 3 + i) * 0.12 + 0.5 * up;
+        this.spinning = rl > 0.17 && rl < 0.71;
+      });
+      const lit = st.dead ? 0.3 : 0.9 + 0.1 * Math.sin(s.t * 6), od = s.od; M.gemR.color.setRGB(1 * lit, (od ? 0.1 : 0.2) * lit, 0.16 * lit); M.gemL.color.setRGB((od ? 1 : 0.16) * lit, (od ? 0.1 : 0.72) * lit, (od ? 0.3 : 1) * lit);
+    },
+    reload() {},
+    fire(k, H) {
+      const i = this.now, m = this.muzzle, D = this.dir, c = H.od ? H.col : COL[i], hot = H.od ? H.hot : HOT[i], pan = this.at(i, P[i].pan), S = i ? -1 : 1;
+      // the pan flashes first: a spit of fire beside the barrel, then the barrel
+      H.cone(pan, [-S * 0.5, 1, 0.1], { len: 78, w: 17, life: 0.13, c }); H.jet(pan, [-S * 0.4, 1, 0.2], { n: 9, sp: [120, 620], spread: 0.8, life: [0.14, 0.36], c: hot }); H.puff(pan, [0, 1, 0.2], { n: 3, sp: [50, 150], r: [9, 18], life: [0.5, 0.9], a: 0.4, c: '244,238,228' });
+      for (let j = 0; j < 5; j++) H.cone(m, [D.x + (j - 2) * 0.22, D.y + rnd(-0.12, 0.3), D.z], { len: rnd(90, 160) * (j === 2 ? 1.25 : 1), w: rnd(20, 34), life: rnd(0.1, 0.18), c: j % 2 ? c : hot, min: 0.85 });
+      H.jet(m, [D.x, D.y + 0.1, D.z], { n: 26, sp: [240, 1250], spread: 1, life: [0.14, 0.45], c: hot }); H.jet(m, [D.x, D.y + 0.5, D.z], { n: 12, sp: [60, 300], spread: 2.4, life: [0.5, 1.1], c, g: 0.25 });
+      H.puff(m, [S * 0.9, 0.6, -0.2], { n: 7, sp: [90, 300], r: [9, 20], life: [0.35, 0.7], a: 0.42, c: '244,238,228' });
+      H.ring(m, { r0: 8, r1: 140, life: 0.26, c, w: 6 }); H.ring(m, { r0: 5, r1: 80, life: 0.2, c: '255,255,255', w: 3, hex: true });
+    },
+    idle(s, H) { P.forEach((p, i) => { if (p.t > 0.1 && p.t < 1.8 && H.chance(13)) H.puff(this.twin[i], [0, 1, 0], { n: 1, sp: [24, 60], r: [5, 10], life: [0.6, 1.1], a: 0.26, c: '240,235,226' }); }); },
+    rfx(p, H) {
+      const jewel = i => this.at(i, [0, BV + 0.036, -0.052]);
+      if (H.at(RL.eject)) [0, 1].forEach(i => { const q = jewel(i), S = i ? -1 : 1; H.toss(P[i].gem, q, [S * rnd(0.1, 0.3), rnd(1.1, 1.5), rnd(0.2, 0.5)], [rnd(6, 12), rnd(-8, 8), 5]); H.flash(q, { r: 62, life: 0.16, c: COL[i] }); H.jet(q, [S * 0.3, 1, 0], { n: 14, sp: [200, 760], spread: 1, life: [0.16, 0.4], c: HOT[i] }); H.puff(this.twin[i], [0, 1, 0], { n: 4, sp: [60, 200], r: [10, 20], life: [0.5, 0.9], a: 0.36, c: '240,235,226' }); });
+      if (p > 0.18 && p < 0.53) [0, 1].forEach(i => { if (H.chance(38)) H.jet(this.twin[i], [0, 0, -1], { n: 1, sp: [20, 160], spread: 3, life: [0.25, 0.6], c: COL[i], g: 0.25 }); if (p > 0.24 && p < 0.37 && H.chance(46)) H.suck(jewel(i), { c: COL[i], r: 70 }); });
+      [0, 1].forEach(i => { if (H.at(0.375 + i * 0.03)) { const q = jewel(i); H.flash(q, { r: 80, life: 0.18, c: COL[i] }); H.ring(q, { r0: 6, r1: 96, life: 0.28, c: COL[i], w: 5, hex: true }); H.jet(q, [0, 1, 0], { n: 12, sp: [160, 620], spread: 3.1, life: [0.15, 0.4], c: HOT[i] }); } });
+      [0, 1].forEach(i => { if (H.at(RL.seat - (i ? 0 : 0.03))) { const q = this.at(i, [0, 0, -0.05]); H.ring(q, { r0: 10, r1: 120, life: 0.3, c: COL[i], w: 6 }); H.jet(q, [0, 1, 0], { n: 12, sp: [160, 600], spread: 2.4, life: [0.15, 0.35], c: HOT[i] }); } });
+      if (H.at(RL.rack)) { const q = this.twin[0].clone().add(this.twin[1]).multiplyScalar(0.5); q.z += 0.12; H.flash(q, { r: 150, life: 0.2, c: '255,240,190' }); H.ring(q, { r0: 10, r1: 190, life: 0.34, c: COL[0], w: 7, hex: true }); H.ring(q, { r0: 6, r1: 130, life: 0.28, c: COL[1], w: 5, hex: true }); for (const c of HOT) H.jet(q, [0, 1, 0], { n: 18, sp: [260, 1050], spread: 3.1, life: [0.18, 0.5], c }); }
+    },
+    // emblem for the cards: crossed, without hands
+    show(on) {
+      for (const p of P) { p.hand.visible = !on; p.gem.visible = true; p.cock.rotation.x = 0.5; p.tas.rotation.x = 0; hinge(p.gun, GY, GZ, 0); p.gun.position.x = 0; }
+      if (!on) return; M.gemR.color.setRGB(1, 0.2, 0.16); M.gemL.color.setRGB(0.16, 0.72, 1);
+      P[0].side.position.set(-0.06, 0, 0); P[0].side.rotation.set(0.26, 0, 0); P[1].side.position.set(0.06, 0, -0.44); P[1].side.rotation.set(0, 0, 0); P[1].side.quaternion.setFromEuler(new THREE.Euler(0, PI, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0.26, 0, 0)));
+    },
+    status: () => 'DUET',
+  };
+}
+
 // ------------------------------------------------------------------ factory
+// How every gun is held while it is ready: low and to the side, the barrel straight ahead, so that the muzzle stays well
+// away from the crosshair, the target can be seen and a shot has a way to fly. For a reload the gun comes up to hip/hipRot.
+// upright phone: position, angles; lying phone: position, angles
+const HV = new THREE.Vector3();
+const REST = {
+  rifle: [[0.222, -0.26, -0.6], [0.107, 0.109, 0.1], [0.42, -0.24, -0.6], [-0.02, -0.021, 0.1]],
+  sniper: [[0.222, -0.255, -0.56], [0.025, 0.037, 0.08], [0.42, -0.22, -0.55], [-0.082, -0.111, 0.08]],
+  rail: [[0.222, -0.255, -0.6], [0.057, 0.065, 0.08], [0.42, -0.23, -0.6], [-0.058, -0.08, 0.08]],
+  shotgun: [[0.222, -0.285, -0.62], [0.056, 0.049, 0.09], [0.42, -0.26, -0.62], [-0.086, -0.108, 0.09]],
+  arc: [[0.222, -0.255, -0.6], [0.084, 0.093, 0.1], [0.42, -0.235, -0.6], [-0.036, -0.042, 0.1]],
+  swarm: [[0.222, -0.285, -0.62], [0.022, 0.102, 0.09], [0.42, -0.26, -0.62], [-0.124, -0.054, 0.09]],
+  gatling: [[0.222, -0.255, -0.62], [0.053, 0.085, 0.09], [0.42, -0.235, -0.6], [-0.064, -0.05, 0.09]],
+  gravity: [[0.222, -0.255, -0.62], [0.106, 0.096, 0.1], [0.42, -0.235, -0.6], [-0.021, -0.007, 0.1]],
+  disc: [[0.222, -0.245, -0.6], [0.055, 0.073, 0.12], [0.42, -0.235, -0.6], [-0.055, -0.042, 0.12]],
+  revolver: [[0.1, -0.165, -0.5], [0.014, 0.022, 0.05], [0.27, -0.2, -0.5], [-0.015, -0.108, 0.05]],
+  musket: [[0, -0.16, -0.45], [-0.02, 0, 0], [0, -0.17, -0.47], [-0.05, 0, 0]],
+};
 export function createGun() {
   let renderer;
   try {
@@ -1455,6 +1597,7 @@ export function createGun() {
     reticle: null, screen: null,
     red: lac(0xe0203c),
     blued: steel(0x4d63a0),
+    crimson: lac(0xc01433), navy: lac(0x2347b8), silver: steel(0xdfe8f6, { metal: 0.8 }), goldF: toon(0xffcf3c, { ao: true, gloss: 0.3, fine: true }), silverF: toon(0xe6f0ff, { ao: true, gloss: 0.3, fine: true }), gemR: flat(0xff4a3a), gemL: flat(0x46c8ff),       // the musket pair
     brass: steel(0xffc23d, { metal: 0.8 }),
     brassLit: toon(0xffcf52, { gloss: 0.8, metal: 0.8 }),
     walnut: lac(0xb4581f, { gloss: 0.5 }),
@@ -1548,7 +1691,7 @@ export function createGun() {
 
   const hands = buildHands(M);
   bake(hands.R); bake(hands.L);
-  const weapons = { rifle: buildRifle(M, T), sniper: buildSniper(M, T), rail: buildRail(M, T), shotgun: buildShotgun(M, T), arc: buildArc(M, T), swarm: buildSwarm(M, T), gatling: buildGatling(M, T), gravity: buildGravity(M, T), disc: buildDisc(M, T), revolver: buildRevolver(M, T) };
+  const weapons = { rifle: buildRifle(M, T), sniper: buildSniper(M, T), rail: buildRail(M, T), shotgun: buildShotgun(M, T), arc: buildArc(M, T), swarm: buildSwarm(M, T), gatling: buildGatling(M, T), gravity: buildGravity(M, T), disc: buildDisc(M, T), revolver: buildRevolver(M, T), musket: buildMusket(M, T, hands) };
   Object.assign(weapons.rifle, { glow: [0.55, 1, 0.3], kick: [0.035, 0.07], flashI: 2.2, muzS: 1, title: 'HX-02 · EM-PULSE' });
   Object.assign(weapons.sniper, { glow: [0.55, 1, 0.3], kick: [0.06, 0.16], flashI: 4, muzS: 1.3, title: 'LX-09 · POSITRON' });
   for (const w of Object.values(weapons)) {
@@ -1578,6 +1721,7 @@ export function createGun() {
     cur.group.add(hands.R); cur.group.add(hands.L);
     hands.R.position.copy(cur.grip.pos); hands.R.rotation.set(cur.grip.rot, 0, 0);
     hands.L.position.copy(cur.fore.pos); hands.L.rotation.set(0, 0, 0);
+    hands.R.visible = hands.L.visible = !cur.twin; if (cur.show) cur.show(false);
     for (const w of Object.values(weapons)) { hands.L.remove(w.spare); if (w.held) { hands.L.remove(w.held); w.held.visible = false; } }
     hands.L.add(cur.spare); cur.spare.visible = false; if (cur.held) hands.L.add(cur.held);
     hands.R.quaternion.identity(); hands.R.rotation.set(cur.grip.rot, 0, 0); cur.group.position.set(0, 0, 0); cur.group.rotation.set(0, 0, 0);
@@ -1817,7 +1961,7 @@ export function createGun() {
   // the part of the screen the weapon and hands cover: only that is drawn, inked and copied
   const pC = new THREE.Vector3(), mC = new THREE.Matrix4();
   function bounds(Wd, Hd, u, dpr) {
-    if (!cur.hull) {
+    if (!cur.hull || cur.twin) {                            // the pair moves apart and together: measured every time
       cur.hull = []; mC.copy(cur.group.matrixWorld).invert();
       cur.group.traverse(o => {
         if (!o.isMesh) return; for (let p = o; p && p !== cur.group; p = p.parent) if (!p.visible) return;
@@ -1859,7 +2003,8 @@ export function createGun() {
     const rl = s.rl ?? -1, reloading = rl >= 0;
     const a = s.aim;
     // ---- pose
-    const hip = land ? cur.hipLand : cur.hip;
+    const up = reloading ? smooth(0, 0.1, rl) * (1 - smooth(0.9, 1, rl)) : 0, rest = REST[kind], hp = land ? cur.hipLand : cur.hip, r0 = rest[land ? 2 : 0], r1 = rest[land ? 3 : 1];
+    const hip = HV.set(lerp(r0[0], hp.x, up), lerp(r0[1], hp.y, up), lerp(r0[2], hp.z, up));
     let px, py, pz, rx = 0, ry = 0, rz = 0;
     if (cur.ads === 'sight') {
       // centre the holo sight on the crosshair
@@ -1873,14 +2018,14 @@ export function createGun() {
     px += s.swayX * 0.012 + Math.sin(s.t * 1.3) * 0.002 * bob;
     py += s.swayY * 0.008 + Math.sin(s.t * 2.1) * 0.0025 * bob;
     pz += s.recoil * cur.kick[0];
-    const hr = cur.hipRot;
-    rx = lerp(hr[0], 0, a) + s.recoil * cur.kick[1] + s.swayY * 0.02;
-    ry = lerp(hr[1], 0, a) + s.swayX * 0.03;
-    rz = lerp(hr[2], 0, a);
+    const hr = i => lerp(r1[i], cur.hipRot[i], up);
+    rx = lerp(hr(0), 0, a) + s.recoil * cur.kick[1] + s.swayY * 0.02;
+    ry = lerp(hr(1), 0, a) + s.swayX * 0.03;
+    rz = lerp(hr(2), 0, a);
     // ---- weapon-specific moving parts (pump, drum, charge glow, missile tubes)
     const mag0 = s.mag || 30, ammo0 = s.ammo ?? mag0;
     st.dead = reloading ? rl >= RL.eject && rl < RL.seat : ammo0 === 0 && !s.od;
-    st.reloading = reloading; st.dt = dt; st.jitter = 0; st.tilt = 0; st.handOff.set(0, 0, 0);
+    st.reloading = reloading; st.dt = dt; st.jitter = 0; st.tilt = 0; st.land = land; st.up = up; st.handOff.set(0, 0, 0);
     if (cur.anim) cur.anim(s, st);
     if (st.jitter) { px += rnd(-1, 1) * st.jitter; py += rnd(-1, 1) * st.jitter; }
     rx += st.tilt;
@@ -1979,7 +2124,7 @@ export function createGun() {
     }
     if (cur.reticle) cur.reticle.material.opacity = 0.35 + 0.65 * a;
     // muzzle light
-    cur.group.updateMatrixWorld(true);
+    cur.group.updateMatrixWorld(true); if (cur.twin) cur.aimAt();
     v3.copy(cur.muzzle); cur.group.localToWorld(v3); muzW.copy(v3);
     flashL.position.copy(v3).add(new THREE.Vector3(0.03, 0.04, 0.12));
     flashL.intensity = s.flash * cur.flashI * 0.05;
@@ -1994,6 +2139,7 @@ export function createGun() {
     scrW = Wd; scrH = Hd; fu = u; dtH = dt; trailT -= dt;
     const c3 = (s.od ? [1, 0.3, 0.4] : cur.glow.map(v => Math.min(1, v * 1.05 + 0.05))).map(v => Math.round(v * 255));
     H.col = c3.join(','); H.hot = c3.map(v => Math.round(lerp(v, 255, 0.6))).join(',');
+    H.od = !!s.od;
     const scoped = cur.ads === 'scope' && a > 0.7;
     if (s.shot !== undefined && s.shot !== shotN) {
       if (shotN !== null) {
@@ -2055,6 +2201,7 @@ export function createGun() {
     out.muzzle.x = (v3.x * 0.5 + 0.5) * Wd;
     out.muzzle.y = (-v3.y * 0.5 + 0.5) * Hd;
     out.muzzle.s = Math.min(Wd, Hd) / 600 * cur.muzS;
+    out.twin = cur.twin ? cur.twin.map(v => toScreen(cur.group.localToWorld(vB.copy(v)), Wd, Hd, { x: 0, y: 0 })) : null;
     if (cur.ads === 'scope' && a > 0.7) { out.muzzle.x = Wd * 0.62; out.muzzle.y = Hd * 1.02; }
     if (!hidden) {
       const cv = renderer.domElement, [x, y, w, h] = crop, kx = Wd / cv.width, ky = Hd / cv.height, top = cv.height - y - h;
@@ -2115,6 +2262,7 @@ export function createGun() {
     rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); cur.mag.visible = !cur.loader; if (cur.reticle) cur.reticle.visible = false;
     const fl = [flashL.intensity, fxL.intensity]; flashL.intensity = fxL.intensity = 0;
     M.glow.color.setRGB(...cur.glow); M.glowHot.color.setRGB(...cur.glow.map(v => lerp(v, 1, 0.6))); M.cell.color.setRGB(...cur.glow); M.cellFull.color.setRGB(...cur.glow);
+    if (cur.show) cur.show(true);
     paintScreen({ t: 0 }); ink.tint.set(1.04, 1.03, 1); scene.updateMatrixWorld(true);
     box.makeEmpty(); g.traverse(o => { if (!o.isMesh || !o.castShadow) return; for (let q = o; q; q = q.parent) if (!q.visible) return; o.geometry.computeBoundingBox(); box.union(b1.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld)); });
     const c = box.getCenter(new THREE.Vector3()), dir = new THREE.Vector3(-Math.cos(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.sin(yaw) * Math.cos(pitch));
@@ -2139,7 +2287,7 @@ export function createGun() {
 
   // paint job: only the coloured armour plates change (null = as designed)
   // a paint job recolours the body (a), the second colour (b) and the small accents (o) of every gun, whatever its own colours are
-  const COATS = { a: ['armor', 'armorDS', 'snow', 'red', 'olive', 'blue', 'teal', 'blued'], b: ['armor2', 'sand', 'trim', 'red2', 'walnut'], o: ['orange'] }, factory = {};
+  const COATS = { a: ['armor', 'armorDS', 'snow', 'red', 'olive', 'blue', 'teal', 'blued'], b: ['armor2', 'sand', 'trim', 'red2', 'walnut', 'crimson', 'navy'], o: ['orange'] }, factory = {};
   for (const k in COATS) for (const n of COATS[k]) factory[n] = M[n].color.getHex();
   function setPaint(p) { for (const k in COATS) for (const n of COATS[k]) M[n].color.set(p ? p[k] : factory[n]); }
   return { draw, out, setKind, portrait, setPaint, stage, unstage, is3d: true, RL };

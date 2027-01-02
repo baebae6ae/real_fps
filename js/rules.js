@@ -6,7 +6,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // w: weapons the round may force on both players (null = everyone keeps their own)
 export const RULES = [
-  { id: 'head', name: '머리만!', sub: '몸은 맞아도 안 아프다', voice: 'r_head', col: '#ffd91a', w: ['rifle', 'sniper', 'rail', 'disc', 'gatling', 'revolver'] },
+  { id: 'head', name: '머리만!', sub: '몸은 맞아도 안 아프다', voice: 'r_head', col: '#ffd91a', w: ['rifle', 'sniper', 'rail', 'disc', 'gatling', 'revolver', 'musket'] },
   { id: 'glass', name: '유리 인간', sub: '체력이 120뿐이다', voice: 'r_glass', col: '#7fe6ff', hp: 120, w: null },
   { id: 'same', name: '같은 총!', sub: '둘 다 뽑힌 총으로', voice: 'r_same', col: '#7dff2e', w: 'any' },
   { id: 'ammo', name: '무한 탄창', sub: '장전은 잊어라', voice: 'r_ammo', col: '#ff9a1a', w: null },

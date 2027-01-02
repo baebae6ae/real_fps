@@ -51,8 +51,9 @@ const FLAT = `
     gLine = vec4(0.0);
   #endif
 }`;
-function patch(mat, code, { ao = false, gloss = 0, metal = 0, far = 1.3 }) {
-  const u = { uId: { value: 0.2 + 0.8 * ((nextId++ * 0.381966) % 1) }, uFar: { value: far }, uGloss: { value: gloss }, uMetal: { value: metal }, ...shared };
+// fine: thin ornaments keep their own colour, no ink is drawn on them (see `in2` in createInk)
+function patch(mat, code, { ao = false, gloss = 0, metal = 0, far = 1.3, fine = false }) {
+  const u = { uId: { value: fine ? 0.1 : 0.2 + 0.8 * ((nextId++ * 0.381966) % 1) }, uFar: { value: far }, uGloss: { value: gloss }, uMetal: { value: metal }, ...shared };
   if (ao) mat.defines = { ...mat.defines, TOON_AO: '' };
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
@@ -64,12 +65,12 @@ function patch(mat, code, { ao = false, gloss = 0, metal = 0, far = 1.3 }) {
   mat.customProgramCacheKey = () => 'toon' + (ao ? 1 : 0) + (code === LIT ? 'l' : 'f');
   // clones (cooling magazines, spare cells) need the same treatment
   const clone = mat.clone.bind(mat);
-  mat.clone = () => patch(clone(), code, { ao, gloss, metal, far });
+  mat.clone = () => patch(clone(), code, { ao, gloss, metal, far, fine });
   return mat;
 }
 export function toon(color, o = {}) {
-  const { ao, gloss, metal, far, ...rest } = o, m = new THREE.MeshLambertMaterial({ color, ...rest });
-  m.isToon = true; return patch(m, LIT, { ao, gloss, metal, far });
+  const { ao, gloss, metal, far, fine, ...rest } = o, m = new THREE.MeshLambertMaterial({ color, ...rest });
+  m.isToon = true; return patch(m, LIT, { ao, gloss, metal, far, fine });
 }
 export const flat = (color, o = {}) => { const { far, ...rest } = o; return patch(new THREE.MeshBasicMaterial({ color, toneMapped: false, ...rest }), FLAT, { far }); };
 

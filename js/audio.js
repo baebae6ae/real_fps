@@ -225,6 +225,18 @@ export const Sfx = {
     noise(d, 0.42, 'bandpass', 3200, 140, 1.3); noise(0.12, 0.7, 'lowpass', 2400, 200, 0.7);
     tone('sawtooth', 70, 34, d, 0.14);
   },
+  // DM-2: the pan spits, then a deep black-powder boom; the right gun sits lower than the left
+  musket(h = 0) {
+    if (!ok()) return;
+    const t = T(), k = h ? 1.18 : 1;
+    noise(0.05, 0.5, 'highpass', 6500, 3500, 1, sfx, t); noise(0.03, 1, 'highpass', 8000, 4200, 0.7, sfx, t + 0.018);
+    noise(0.34, 1, 'lowpass', 5200 * k, 110, 0.6, sfx, t + 0.018); tone('sine', 178 * k, 34, 0.4, 0.95, sfx, t + 0.018); tone('sawtooth', 520 * k, 48, 0.16, 0.24, sfx, t + 0.018);
+    noise(0.42, 0.2, 'highpass', 4200, 2400, 0.7, sfx, t + 0.1); tone('triangle', h ? 1568 : 1175, h ? 1560 : 1170, 0.3, 0.07, sfx, t + 0.03);
+  },
+  gemOut() { if (ok()) for (const [d, f] of [[0, 1760], [0.06, 2349]]) { const t = T() + d; noise(0.03, 0.6, 'highpass', 5000, 3200, 1, sfx, t); tone('triangle', f, f * 1.4, 0.32, 0.16, sfx, t); tone('square', 420, 160, 0.05, 0.16, sfx, t); } },
+  gemIn(i) { if (ok()) { const f = i ? 1976 : 1480; tone('sine', f, f, 0.4, 0.16); tone('triangle', f * 1.5, f * 1.5, 0.28, 0.08, sfx, T() + 0.03); noise(0.2, 0.16, 'highpass', 5200, 8000, 1); } },
+  palm(i = 0) { if (ok()) { noise(0.05, 0.9, 'bandpass', i ? 1500 : 1900, 700, 1.1); tone('sine', i ? 150 : 180, 55, 0.14, 0.8); tone('square', 520, 210, 0.05, 0.18, sfx, T() + 0.01); } },
+  clash() { if (ok()) { this.cock(); const t = T() + 0.02; noise(0.05, 1, 'highpass', 5200, 3000, 0.9, sfx, t); tone('sine', 210, 60, 0.16, 0.7, sfx, t); for (const [f, v] of [[1245, 0.16], [1865, 0.13], [2794, 0.1], [4186, 0.06]]) tone('triangle', f, f * 0.995, 0.8, v, sfx, t); } },
   // RB-5: ringing steel
   discThrow() {
     if (!ok()) return;
@@ -383,6 +395,7 @@ export const Sfx = {
     else if (id === 'gatling') { this.nadePop(0.7); tone('square', 1300, 2600, 0.5, 0.05); }
     else if (id === 'gravity') { this.well(0.5); noise(0.5, 0.9, 'lowpass', 1800, 40, 0.7, sfx, t + 0.42); tone('sine', 90, 22, 0.8, 1, sfx, t + 0.42); }
     else if (id === 'revolver') { this.explode(1.2); for (const [d, v] of [[0.2, 0.3], [0.42, 0.16]]) noise(0.5, v, 'lowpass', 1700, 100, 0.6, sfx, t + d); tone('triangle', 1320, 1310, 0.5, 0.12); }
+    else if (id === 'musket') { this.explode(0.8); tone('triangle', 1175, 1160, 0.5, 0.14); noise(0.5, 0.9, 'lowpass', 3600, 60, 0.6, sfx, t + 0.6); tone('sine', 190, 30, 0.6, 0.9, sfx, t + 0.6); tone('triangle', 1568, 1550, 0.6, 0.16, sfx, t + 0.6); }
     else if (id === 'disc') { this.discThrow(); noise(0.8, 0.35, 'bandpass', 2600, 4200, 5); tone('sawtooth', 420, 620, 0.42, 0.12); tone('sawtooth', 640, 400, 0.4, 0.12, sfx, t + 0.42); }
     else { this.explode(1); noise(0.05, 0.8, 'highpass', 5000, 2000); }
   },
